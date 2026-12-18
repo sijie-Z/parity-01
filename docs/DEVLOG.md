@@ -2,6 +2,40 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-19 · 工程基线 v0.2.0 — Git Flow、质量门禁、E2E 与首次正式发布
+
+### 今天做了什么
+
+- 建立 Git Flow：新增 `develop` 并设为默认分支，`main` 只保留稳定发布版本；`feature/* → develop`、`release/* → main`、`hotfix/* → main` 与回合并流程写入 `docs/GIT_FLOW.md`、`CONTRIBUTING.md`、PR 模板与 `CLAUDE.md`。
+- 接入代码质量：ESLint 10 扁平配置 + Prettier 3；为满足 `typescript-eslint@8.76` 的 peer 范围（`>=4.8.4 <6.1.0`）把 TypeScript 由 7.1.2 固定到 6.0.3；`npm run check` 串联格式检查、Lint、类型检查与覆盖率单测。
+- 单测与覆盖率：新增 `tests/storage.test.ts`、`tests/share.test.ts`，共 61 项；Vitest v8 覆盖率覆盖 `src/core/**`、`src/save/**`、`src/ui/share.ts`，门槛 90/85/90/90，实测语句 91.51%、分支 86.79%、函数 94.25%、行 93.84%（核心层 93.63/87.31/95.06/96.53）。
+- Playwright E2E：`@playwright/test` 最终为 1.66.1，9 项测试分 `desktop`（1280×800）与 `mobile`（390×844 触摸）两个项目；`e2e/helpers.ts` 在 Node 侧导入纯函数核心，按固定日期种子用 A* / BFS 离线规划整局 6 层动作序列，再用真实键盘/触屏事件驱动生产构建。覆盖：每日 6 层完整通关（清层面板、结算、连胜与最佳分写入 `localStorage`、复制战绩、返回标题）、自定义种子校验、自由模式与退出确认、完整度归零结算、帮助页状态保持、音效开关持久化、移动端方向键/点按/滑动/翻转按钮与溢出检查。
+- CI 拆分：`lint`、`unit`、`build`、`e2e` 四个必需检查 job，`e2e` 复用 `build` 上传的 `dist` 工件，失败时上传 Playwright 报告；`push` 仅触发 `main`/`develop`，PR 触发全部，避免 feature 分支重复跑两套。
+- 机器人与仓库配置：CodeQL、Dependabot（npm + Actions 分组周更）、CodeRabbit 配置、Labeler、CODEOWNERS、Release 工作流与 `.github/release.yml`；启用漏洞警报、自动安全修复、私密漏洞报告；创建 `gameplay / balance / tests / ci / release / dependencies` 标签。
+- 社区文件：`CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`、`docs/GIT_FLOW.md`、PR 模板、Bug / 功能建议 Issue 表单、`.nvmrc`、README 徽章与工程章节。
+
+### 过程中发现并处理的问题
+
+- **真实键盘 `Esc` 被默认行为立刻关掉确认框**：E2E 桌面测试发现，`showModal()` 在 `keydown` 中打开对话框后，同一按键的浏览器默认行为会马上把它关闭；在 `src/ui/input.ts` 对已处理的 `Escape` 调用 `preventDefault()` 修复并回归。（通过 `window.dispatchEvent` 的合成事件无法发现这个问题。）
+- **CI 的 `e2e` 在 Ubuntu 26.04 上失败**：Playwright 1.58.0 报 `does not support chromium on ubuntu26.04-x64`；升级到 `@playwright/test@1.66.1` 后本地 9 项与 CI 均通过（CI 用时约 56 秒）。
+- **并行跑全量 E2E 超时**：本机默认 worker 过多导致 60 秒超时，统一限制 `workers: 2` 并把测试超时提升到 120 秒；每日 6 层真实按键测试本地约 60 秒。
+- **Dependabot 第一个 PR（TypeScript 7.0.2）被 CI 拦下**：`npm ci` 因 typescript-eslint peer 冲突 `ERESOLVE` 失败，符合门禁预期；已在 PR #2 说明并关闭，`.github/dependabot.yml` 增加 TypeScript `semver-major` 忽略，路线图新增 D6 跟踪升级时机。
+- **Labeler `startup_failure`**：2026-12-02 起 GitHub 默认禁止公开仓库使用 `pull_request_target` 触发工作流；`actions/labeler` 不检出 PR 代码，改用 `pull_request` 事件即可，无需放宽仓库权限设置（未修改默认只读工作流权限）。
+
+### Git Flow 与发布记录
+
+- PR #1 `feature/dev-infrastructure → develop`：`lint / unit / build / e2e` 与 CodeQL 全部通过后 squash 合并为 `41d976a`，远端分支自动删除。
+- 分支保护：`main` 与 `develop` 禁止直接推送与强推/删除；必需检查 `lint`、`unit`、`build`、`e2e`（strict 同步基线）；需要解决对话；允许 0 个批准、squash + merge commit、auto-merge、合并后自动删除分支。
+- PR #3 `release/v0.2.0 → main`：检查全绿后 merge commit 合并为 `119a172`；在 `main` 打附注标签 `v0.2.0` 并推送。
+- Release 工作流成功：生成 GitHub Release `PARITY//01 v0.2.0`，附 `parity-01-v0.2.0.zip`（32,944 字节）与 `.github/release.yml` 分类说明；Deploy 工作流成功，线上页脚已显示 `v0.2.0`。
+- PR #4 `main → develop` 回合并完成（`81d2c18`）。
+- CodeRabbit：App 已安装并读取 `.coderabbit.yaml`；仓库少于 10 星时默认跳过自动审查，手动 `@coderabbitai review` 可触发，PR #1 上生成了变更讲评（合并后才完成，未产生行内评论）；后续在 PR 上继续观察。
+
+### 下一步
+
+- 路线图推荐顺序：**A1** 层间模块三选一 → **A2** 哨兵 → **B1** 每日评级与分享 → **B3** 续玩存档 → **D2** 平衡模拟报告。
+- 每日迭代改为 Git Flow：`feature/daily-* → develop`（PR + auto-merge，CI 全绿才合入）；发版走 `release/* → main` + tag。
+
 ## 2026-12-19 · Day 1 — 从空文件夹到 v0.1.0
 
 ### 今天做了什么

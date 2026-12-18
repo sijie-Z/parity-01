@@ -1,4 +1,3 @@
-name: Labeler rules
 gameplay:
   - changed-files:
       - any-glob-to-any-file:
@@ -27,3 +26,7 @@ documentation:
       - any-glob-to-any-file:
           - '**/*.md'
           - docs/**
+release:
+  - head-branch:
+      - '^release/'
+      - '^hotfix/'

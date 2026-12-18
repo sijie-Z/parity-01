@@ -90,6 +90,8 @@
   - 仓库 <https://github.com/sijie-Z/parity-01>；GitHub Actions 方式部署 Pages：<https://sijie-z.github.io/parity-01/>；CI 与 Deploy 工作流通过，线上桌面 / 移动端冒烟通过。
 - [ ] **D5 性能与体积预算**
   - 记录构建体积基线（当前 JS gzip ≈ 19 KB、CSS gzip ≈ 7 KB）；新增 `npm run size` 检查，超出预算时提醒。
+- [ ] **D6 升级 TypeScript 7**
+  - 等待 `typescript-eslint` 发布支持 TypeScript 7 的版本后，将 `typescript` 升到 7.x、移除 `.github/dependabot.yml` 中的 TypeScript semver-major ignore，并复跑 `npm run check`、`npm run build`、`npm run test:e2e`。
 
 ### E. 内容与氛围
 

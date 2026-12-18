@@ -70,14 +70,14 @@ feature/*         ●──●         ●──●
 
 ## 仓库机器人
 
-| 机器人 / 自动化            | 作用                                                                      | 配置                                                                                                            |
-| -------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| **CodeRabbit**             | 对 PR 做中文自动代码审查与摘要                                            | [`.coderabbit.yaml`](.coderabbit.yaml)（需仓库管理员在 GitHub 安装 CodeRabbit App）                             |
-| **Dependabot**             | 每周一（Asia/Shanghai）分组更新 npm 与 GitHub Actions 依赖                | [`.github/dependabot.yml`](.github/dependabot.yml)                                                              |
-| **CodeQL**                 | 对 `main`/`develop` 的推送、PR 与每周一扫描 JavaScript/TypeScript         | [`.github/workflows/codeql.yml`](.github/workflows/codeql.yml)                                                  |
-| **Labeler**                | 按改动路径自动给 PR 打 `gameplay` / `tests` / `ci` / `documentation` 标签 | [`.github/labeler.yml`](.github/labeler.yml)                                                                    |
-| **Release**                | 推送 `v*.*.*` 标签时测试、构建、打包 zip 并生成分类 Release Notes         | [`.github/workflows/release.yml`](.github/workflows/release.yml) + [`.github/release.yml`](.github/release.yml) |
-| **Deploy to GitHub Pages** | `main` 更新后部署在线试玩                                                 | [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)                                                  |
+| 机器人 / 自动化            | 作用                                                                      | 配置                                                                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **CodeRabbit**             | 对 PR 做中文自动代码审查与摘要                                            | [`.coderabbit.yaml`](.coderabbit.yaml)。App 已安装并读取仓库配置；仓库少于 10 星时默认跳过自动审查，可在 PR 评论 `@coderabbitai review` 手动触发 |
+| **Dependabot**             | 每周一（Asia/Shanghai）分组更新 npm 与 GitHub Actions 依赖                | [`.github/dependabot.yml`](.github/dependabot.yml)                                                                                               |
+| **CodeQL**                 | 对 `main`/`develop` 的推送、PR 与每周一扫描 JavaScript/TypeScript         | [`.github/workflows/codeql.yml`](.github/workflows/codeql.yml)                                                                                   |
+| **Labeler**                | 按改动路径自动给 PR 打 `gameplay` / `tests` / `ci` / `documentation` 标签 | [`.github/labeler.yml`](.github/labeler.yml)                                                                                                     |
+| **Release**                | 推送 `v*.*.*` 标签时测试、构建、打包 zip 并生成分类 Release Notes         | [`.github/workflows/release.yml`](.github/workflows/release.yml) + [`.github/release.yml`](.github/release.yml)                                  |
+| **Deploy to GitHub Pages** | `main` 更新后部署在线试玩                                                 | [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)                                                                                   |
 
 ## 发布流程（维护者）
 
