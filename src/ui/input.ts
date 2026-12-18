@@ -75,6 +75,9 @@ export function installInput(options: {
     }
 
     if (event.code === 'Escape') {
+      // Prevent the browser's default Escape handling from immediately closing a
+      // dialog that onEscape opens during this same keydown.
+      event.preventDefault();
       handlers.onEscape();
     }
   });

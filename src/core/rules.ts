@@ -112,9 +112,10 @@ export function previewMove(floor: FloorState, dir: Direction): MovePreview {
   const kills = Boolean(enemy);
   const willHurt = tile.type === 'static' && tile.parity === nextParity;
   const willCharge = tile.type === 'capacitor' && tile.parity === nextParity && !tile.spent;
-  const collectsLastShard = floor.items.some(
-    (item) => item.kind === 'shard' && !item.collected && item.pos.x === to.x && item.pos.y === to.y,
-  ) && remainingShards(floor) === 1;
+  const collectsLastShard =
+    floor.items.some(
+      (item) => item.kind === 'shard' && !item.collected && item.pos.x === to.x && item.pos.y === to.y,
+    ) && remainingShards(floor) === 1;
   const exitOpenAfterMove = floor.exitOpen || collectsLastShard;
   const clearsFloor = to.x === floor.exit.x && to.y === floor.exit.y && exitOpenAfterMove;
 

@@ -1,0 +1,29 @@
+name: Labeler rules
+gameplay:
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/core/**
+          - src/render/**
+          - src/audio/**
+          - src/ui/**
+          - index.html
+          - src/styles.css
+tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - tests/**
+          - e2e/**
+          - playwright.config.ts
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/**
+          - eslint.config.js
+          - .prettierrc.json
+          - vite.config.ts
+          - tsconfig.json
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '**/*.md'
+          - docs/**

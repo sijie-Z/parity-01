@@ -14,9 +14,11 @@
   --danger-rgb: 255, 77, 122;
   --exit: #c9ff5e;
   --exit-rgb: 201, 255, 94;
-  --font-display: "Bahnschrift", "DIN Alternate", "Arial Narrow", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
-  --font-mono: "Cascadia Mono", "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --font-body: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif;
+  --font-display:
+    'Bahnschrift', 'DIN Alternate', 'Arial Narrow', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC',
+    sans-serif;
+  --font-mono: 'Cascadia Mono', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --font-body: 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans SC', sans-serif;
   --page-pad: clamp(16px, 4vw, 40px);
   color-scheme: dark;
 }
@@ -35,9 +37,7 @@ body {
   margin: 0;
   min-height: 100dvh;
   overflow-x: hidden;
-  background:
-    radial-gradient(90% 60% at 50% -10%, rgba(30, 52, 96, 0.35), transparent 62%),
-    var(--bg);
+  background: radial-gradient(90% 60% at 50% -10%, rgba(30, 52, 96, 0.35), transparent 62%), var(--bg);
   color: var(--text);
   font-family: var(--font-body);
   font-size: 15px;
@@ -46,7 +46,7 @@ body {
 }
 
 body::after {
-  content: "";
+  content: '';
   position: fixed;
   inset: 0;
   z-index: 0;
@@ -142,7 +142,9 @@ b.o,
   padding: 14px var(--page-pad);
   border-bottom: 1px solid transparent;
   background: linear-gradient(to bottom, rgba(5, 8, 15, 0.92), rgba(5, 8, 15, 0.55) 70%, rgba(5, 8, 15, 0));
-  transition: background 0.2s ease, border-color 0.2s ease;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
 }
 
 body.is-scrolled .topbar {
@@ -222,7 +224,11 @@ body.is-scrolled .topbar {
   white-space: nowrap;
   cursor: pointer;
   backdrop-filter: blur(8px);
-  transition: border-color 0.18s, background 0.18s, color 0.18s, transform 0.18s;
+  transition:
+    border-color 0.18s,
+    background 0.18s,
+    color 0.18s,
+    transform 0.18s;
 }
 
 .chip-btn:hover {
@@ -255,7 +261,11 @@ body.is-scrolled .topbar {
   letter-spacing: 0.02em;
   white-space: nowrap;
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, border-color 0.16s ease,
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease,
+    background 0.16s ease,
+    border-color 0.16s ease,
     color 0.16s ease;
 }
 
@@ -280,11 +290,15 @@ body.is-scrolled .topbar {
 .btn-primary {
   color: #03161b;
   background: linear-gradient(120deg, #7df8e5 0%, var(--zero) 55%, #2ad9bf 100%);
-  box-shadow: 0 10px 28px rgba(var(--zero-rgb), 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow:
+    0 10px 28px rgba(var(--zero-rgb), 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
 .btn-primary:hover {
-  box-shadow: 0 14px 34px rgba(var(--zero-rgb), 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  box-shadow:
+    0 14px 34px rgba(var(--zero-rgb), 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .btn-secondary {
@@ -540,12 +554,14 @@ body.is-scrolled .topbar {
   border: 1px solid var(--line);
   border-radius: 20px;
   background: linear-gradient(155deg, rgba(17, 29, 54, 0.9), rgba(8, 14, 27, 0.93));
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
   backdrop-filter: blur(14px);
 }
 
 .daily-card::before {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0 0 auto 0;
   height: 2px;
@@ -554,7 +570,7 @@ body.is-scrolled .topbar {
 }
 
 .daily-card::after {
-  content: "";
+  content: '';
   position: absolute;
   top: -110px;
   right: -90px;
@@ -687,7 +703,9 @@ body.is-scrolled .topbar {
   font-family: var(--font-mono);
   font-size: 12px;
   letter-spacing: 0.04em;
-  transition: border-color 0.16s, background 0.16s;
+  transition:
+    border-color 0.16s,
+    background 0.16s;
 }
 
 .seed-input::placeholder {
@@ -825,7 +843,9 @@ body.is-scrolled .topbar {
   height: 8px;
   border-radius: 2px;
   background: rgba(126, 160, 220, 0.18);
-  transition: background 0.2s, box-shadow 0.2s;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
 }
 
 .integrity .pip.on {
@@ -887,7 +907,9 @@ body.is-scrolled .topbar {
   border: 1px solid rgba(126, 160, 220, 0.2);
   border-radius: 22px;
   background: radial-gradient(120% 120% at 50% 0%, rgba(22, 36, 64, 0.7), rgba(6, 10, 20, 0.94) 72%);
-  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow:
+    0 32px 80px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -938,7 +960,9 @@ body.is-scrolled .topbar {
   pointer-events: none;
   opacity: 0;
   transform: translate(-50%, -6px);
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
   backdrop-filter: blur(8px);
 }
 
@@ -966,7 +990,9 @@ body.is-scrolled .topbar {
   pointer-events: none;
   opacity: 0;
   transform: translate(-50%, 8px);
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
   backdrop-filter: blur(8px);
 }
 
@@ -1041,9 +1067,9 @@ body.is-scrolled .topbar {
   grid-template-columns: repeat(3, 62px);
   grid-template-rows: repeat(3, 54px);
   grid-template-areas:
-    ". up ."
-    "left wait right"
-    ". down .";
+    '. up .'
+    'left wait right'
+    '. down .';
   gap: 8px;
   margin: 2px auto 0;
   touch-action: manipulation;
@@ -1062,7 +1088,11 @@ body.is-scrolled .topbar {
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
-  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease, opacity 0.12s;
+  transition:
+    transform 0.08s ease,
+    background 0.12s ease,
+    border-color 0.12s ease,
+    opacity 0.12s;
 }
 
 .dpad:active {
@@ -1132,12 +1162,14 @@ body.is-scrolled .topbar {
   border: 1px solid rgba(var(--next-rgb), 0.3);
   border-radius: 18px;
   background: linear-gradient(155deg, rgba(18, 30, 55, 0.94), rgba(8, 14, 27, 0.94));
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
   transition: border-color 0.2s ease;
 }
 
 .next-card::before {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0 0 auto 0;
   height: 2px;
@@ -1200,13 +1232,13 @@ body.is-scrolled .topbar {
   line-height: 1;
 }
 
-.next-current b[data-parity="0"],
-.next-target b[data-parity="0"] {
+.next-current b[data-parity='0'],
+.next-target b[data-parity='0'] {
   color: var(--zero);
 }
 
-.next-current b[data-parity="1"],
-.next-target b[data-parity="1"] {
+.next-current b[data-parity='1'],
+.next-target b[data-parity='1'] {
   color: var(--one);
 }
 
@@ -1228,7 +1260,9 @@ body.is-scrolled .topbar {
   border: 1px solid rgba(var(--next-rgb), 0.36);
   border-radius: 13px;
   background: rgba(var(--next-rgb), 0.1);
-  transition: background 0.2s, border-color 0.2s;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
 }
 
 .next-target span {
@@ -1386,7 +1420,11 @@ body.is-scrolled .topbar {
 
 .glyph-static {
   border: 1.5px solid rgba(var(--danger-rgb), 0.55);
-  background: repeating-linear-gradient(135deg, rgba(var(--danger-rgb), 0.26) 0 3px, rgba(11, 18, 34, 0.9) 3px 6px);
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(var(--danger-rgb), 0.26) 0 3px,
+    rgba(11, 18, 34, 0.9) 3px 6px
+  );
   color: #ffdbe4;
 }
 
@@ -1464,12 +1502,14 @@ kbd {
   border: 1px solid var(--line-strong);
   border-radius: 24px;
   background: linear-gradient(155deg, rgba(17, 29, 54, 0.95), rgba(7, 12, 24, 0.97));
-  box-shadow: 0 34px 90px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow:
+    0 34px 90px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
   animation: popIn 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15);
 }
 
 .result-card::before {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0 0 auto 0;
   height: 3px;
@@ -1782,7 +1822,9 @@ kbd {
   pointer-events: none;
   opacity: 0;
   transform: translate(-50%, 10px);
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
 }
 
 .toast.show {

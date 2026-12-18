@@ -96,7 +96,9 @@ describe('floor generator', () => {
         const shards = floor.items.filter((item) => item.kind === 'shard').length;
         expect(gates, `seed ${seed} floor ${floorNumber} gates`).toBe(params.gates);
         expect(floor.capacitorsTotal, `seed ${seed} floor ${floorNumber} caps`).toBe(params.capacitors);
-        expect(statics, `seed ${seed} floor ${floorNumber} statics`).toBeGreaterThanOrEqual(params.hazardPatches);
+        expect(statics, `seed ${seed} floor ${floorNumber} statics`).toBeGreaterThanOrEqual(
+          params.hazardPatches,
+        );
         expect(shards, `seed ${seed} floor ${floorNumber} shards`).toBe(params.shards);
         expect(floor.motesTotal, `seed ${seed} floor ${floorNumber} motes`).toBe(params.motes);
         expect(floor.enemies.length, `seed ${seed} floor ${floorNumber} enemies`).toBe(params.enemies);
