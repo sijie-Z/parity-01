@@ -6,7 +6,7 @@
 
 - **项目**：《PARITY//01 · 零一回路》——每一步都在 `0` 与 `1` 之间翻转的轻量回合制 Roguelike 解谜游戏。
 - **目录**：`D:\Desktop\MyProjects\Game\01`（Git 仓库根目录 = 项目根目录）。**所有产出必须留在这个目录内**，不要写改目录外的文件。
-- **技术栈**：Vite 8 + TypeScript 6.0 + Vitest 5 + ESLint 10 + Prettier 3 + Playwright 1.58 + Canvas 2D + WebAudio；零运行时依赖。Node ≥ 22.12（见 `.nvmrc`）。
+- **技术栈**：Vite 8 + TypeScript 6.0 + Vitest 5 + ESLint 10 + Prettier 3 + Playwright 1.66 + Canvas 2D + WebAudio；零运行时依赖。Node ≥ 22.12（见 `.nvmrc`）。
 - **远端**：`origin` → `git@github.com:sijie-Z/parity-01.git`（SSH）；默认分支 `develop`（集成分支），`main` 只放稳定发布版本。
 - **在线地址**：https://sijie-z.github.io/parity-01/ （GitHub Pages，GitHub Actions 部署；推送到 `main` 后由 `deploy.yml` 自动发布）。
 - **仓库**：https://github.com/sijie-Z/parity-01 （public）。

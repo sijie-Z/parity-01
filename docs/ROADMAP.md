@@ -10,7 +10,7 @@
 - [x] 分支保护：`main` / `develop` 禁止直接推送；PR 必须通过 `lint`、`unit`、`build`、`e2e` 四个必需检查（严格同步基线）；开启 squash、merge commit、auto-merge 与合并后删分支
 - [x] ESLint 10 扁平配置 + Prettier 3（`format:check` 与 `lint --max-warnings=0`）；TypeScript 固定 6.0.3 以兼容 typescript-eslint
 - [x] Vitest v8 覆盖率门槛（语句/函数/行 ≥ 90%，分支 ≥ 85%）与存档/战绩测试（共 61 项单元测试）
-- [x] Playwright 1.58 E2E 9 项（桌面 + 移动端，生产构建）；CI 拆分 `lint / unit / build / e2e` 并上传覆盖率、构建与 Playwright 报告
+- [x] Playwright 1.66 E2E 9 项（桌面 + 移动端，生产构建）；CI 拆分 `lint / unit / build / e2e` 并上传覆盖率、构建与 Playwright 报告
 - [x] 发布自动化：`v*.*.*` 标签触发测试、构建、zip 打包与分类 Release Notes（`.github/workflows/release.yml` + `.github/release.yml`）
 - [x] 仓库机器人：CodeQL、Dependabot（npm + Actions 分组周更）、CodeRabbit 配置、Labeler、CODEOWNERS
 - [x] 社区文件：CONTRIBUTING、CODE_OF_CONDUCT、SECURITY、PR 模板、Bug / 功能 Issue 表单、`.nvmrc`
