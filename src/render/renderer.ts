@@ -1,0 +1,996 @@
+import { CARDINALS, DIR_VECTORS, idx, manhattan } from '../core/grid';
+import { flip, previewMove } from '../core/rules';
+import type { Enemy, FloorState, GameEvent, Item, Parity, Pos, RunState, Tile } from '../core/types';
+import { ParticleSystem } from './particles';
+import { COLORS, FONT_DISPLAY, FONT_MONO, parityAlpha, parityColor } from './theme';
+
+interface Geometry {
+  cell: number;
+  ox: number;
+  oy: number;
+}
+
+interface Vec {
+  x: number;
+  y: number;
+}
+
+function roundRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function drawText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  font: string,
+  color: string,
+  align: CanvasTextAlign = 'center',
+  baseline: CanvasTextBaseline = 'middle',
+): void {
+  ctx.font = font;
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.textBaseline = baseline;
+  ctx.fillText(text, x, y);
+}
+
+function floorKey(state: RunState): string {
+  return `${state.mode}:${state.seed}:${state.floor.index}`;
+}
+
+/** Canvas 2D board renderer with smooth movement, particles, and screen shake. */
+export class Renderer {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly wrap: HTMLElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly particles = new ParticleSystem();
+  private readonly resizeObserver: ResizeObserver;
+  private reducedMotion: boolean;
+
+  private state: RunState | null = null;
+  private key = '';
+  private dpr = 1;
+  private width = 0;
+  private height = 0;
+  private geom: Geometry = { cell: 40, ox: 0, oy: 0 };
+  private raf = 0;
+  private running = false;
+  private lastTime = 0;
+  private clock = 0;
+  private playerV: Vec = { x: 0, y: 0 };
+  private readonly enemyV = new Map<number, Vec>();
+  private shake = 0;
+  private intro = 1;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const wrap = canvas.parentElement;
+    if (!wrap) throw new Error('Renderer: canvas needs a parent element');
+    this.wrap = wrap;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Renderer: 2D context unavailable');
+    this.ctx = ctx;
+    const motionQuery =
+      typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    this.reducedMotion = motionQuery?.matches ?? false;
+    motionQuery?.addEventListener?.('change', (event) => {
+      this.reducedMotion = event.matches;
+    });
+
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(this.wrap);
+    window.addEventListener('resize', () => this.resize());
+    this.resize();
+  }
+
+  attach(state: RunState): void {
+    this.state = state;
+    this.resetForFloor(state, true);
+    this.resize();
+    this.start();
+  }
+
+  update(state: RunState): void {
+    const key = floorKey(state);
+    if (key !== this.key || !this.state) {
+      this.state = state;
+      this.resetForFloor(state, false);
+    } else {
+      this.state = state;
+      this.syncEnemies(state.floor);
+    }
+    this.start();
+  }
+
+  stop(): void {
+    this.running = false;
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+
+  private start(): void {
+    if (this.running) return;
+    this.running = true;
+    this.lastTime = performance.now();
+    this.raf = requestAnimationFrame(this.frame);
+  }
+
+  private resetForFloor(state: RunState, initial: boolean): void {
+    this.key = floorKey(state);
+    this.playerV = { ...state.floor.player.pos };
+    this.enemyV.clear();
+    for (const enemy of state.floor.enemies) this.enemyV.set(enemy.id, { ...enemy.pos });
+    this.intro = initial ? 1 : 0;
+    this.shake = initial ? 0 : this.shake;
+    this.particles.clear();
+    this.computeGeometry(state.floor);
+  }
+
+  private syncEnemies(floor: FloorState): void {
+    const alive = new Set(floor.enemies.map((enemy) => enemy.id));
+    for (const id of [...this.enemyV.keys()]) {
+      if (!alive.has(id)) this.enemyV.delete(id);
+    }
+    for (const enemy of floor.enemies) {
+      if (!this.enemyV.has(enemy.id)) this.enemyV.set(enemy.id, { ...enemy.pos });
+    }
+  }
+
+  private resize(): void {
+    const rect = this.wrap.getBoundingClientRect();
+    this.width = Math.max(1, rect.width);
+    this.height = Math.max(1, rect.height);
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.round(this.width * this.dpr);
+    this.canvas.height = Math.round(this.height * this.dpr);
+    if (this.state) this.computeGeometry(this.state.floor);
+  }
+
+  private computeGeometry(floor: FloorState): void {
+    const pad = Math.max(8, Math.min(this.width, this.height) * 0.042);
+    const inner = Math.max(40, Math.min(this.width, this.height) - pad * 2);
+    const cell = inner / Math.max(floor.width, floor.height);
+    this.geom = {
+      cell,
+      ox: (this.width - cell * floor.width) / 2,
+      oy: (this.height - cell * floor.height) / 2,
+    };
+  }
+
+  private readonly frame = (now: number): void => {
+    if (!this.running) return;
+    const dt = Math.min(0.05, Math.max(0, (now - this.lastTime) / 1000));
+    this.lastTime = now;
+    this.clock += dt;
+
+    if (this.state) {
+      const floor = this.state.floor;
+      const k = 1 - Math.exp(-dt * 24);
+      this.lerpVec(this.playerV, floor.player.pos, k);
+      for (const enemy of floor.enemies) {
+        const v = this.enemyV.get(enemy.id);
+        if (v) this.lerpVec(v, enemy.pos, k);
+      }
+      this.intro = Math.min(1, this.intro + dt / 0.36);
+    }
+
+    this.particles.update(dt);
+    this.shake *= Math.exp(-dt * 11);
+    if (this.shake < 0.05) this.shake = 0;
+
+    this.draw();
+    this.raf = requestAnimationFrame(this.frame);
+  };
+
+  private lerpVec(current: Vec, target: Pos, k: number): void {
+    current.x += (target.x - current.x) * k;
+    current.y += (target.y - current.y) * k;
+    if (Math.abs(target.x - current.x) < 0.002) current.x = target.x;
+    if (Math.abs(target.y - current.y) < 0.002) current.y = target.y;
+  }
+
+  handleEvents(events: readonly GameEvent[], state: RunState): void {
+    const floor = state.floor;
+    for (const event of events) {
+      switch (event.type) {
+        case 'move': {
+          this.particles.burst(event.from.x, event.from.y, parityColor(event.parity), 3, {
+            speed: 1.2,
+            size: 0.05,
+            life: 0.26,
+            drag: 3,
+          });
+          break;
+        }
+        case 'wait': {
+          const pos = floor.player.pos;
+          const color = parityColor(event.parity);
+          this.particles.ring(pos.x, pos.y, color, { size: 0.85, life: 0.36 });
+          this.particles.burst(pos.x, pos.y, color, 7, { speed: 2.3, size: 0.055, life: 0.4 });
+          break;
+        }
+        case 'blocked': {
+          if (event.dir) {
+            const p = floor.player.pos;
+            const v = DIR_VECTORS[event.dir];
+            this.particles.text(p.x + v.dx * 0.58, p.y + v.dy * 0.58, '×', COLORS.danger, {
+              size: 0.34,
+              life: 0.45,
+              rise: 0.12,
+            });
+          }
+          this.shake = Math.max(this.shake, 2.6);
+          break;
+        }
+        case 'shard': {
+          this.particles.burst(event.pos.x, event.pos.y, COLORS.shard, 16, {
+            speed: 3.6,
+            size: 0.075,
+            life: 0.6,
+            colors: [COLORS.shard, COLORS.zero],
+          });
+          this.particles.ring(event.pos.x, event.pos.y, COLORS.shard, { size: 1.15, life: 0.5 });
+          this.particles.text(event.pos.x, event.pos.y - 0.12, `+${event.value}`, COLORS.shard, { size: 0.26 });
+          break;
+        }
+        case 'mote': {
+          this.particles.burst(event.pos.x, event.pos.y, COLORS.mote, 7, {
+            speed: 2.4,
+            size: 0.055,
+            life: 0.45,
+            colors: [COLORS.mote, '#d9e5ff'],
+          });
+          this.particles.text(event.pos.x, event.pos.y - 0.08, `+${event.value}`, COLORS.mote, {
+            size: 0.24,
+            life: 0.75,
+          });
+          break;
+        }
+        case 'charge': {
+          const tile = floor.tiles[idx(floor.width, event.pos.x, event.pos.y)];
+          const parity = tile?.parity ?? 0;
+          const color = parityColor(parity);
+          this.particles.burst(event.pos.x, event.pos.y, color, 10, { speed: 2.8, size: 0.065, life: 0.5 });
+          this.particles.ring(event.pos.x, event.pos.y, color, { size: 1, life: 0.45 });
+          this.particles.text(event.pos.x, event.pos.y - 0.1, `+${event.value}`, color, { size: 0.25 });
+          break;
+        }
+        case 'exitOpen': {
+          this.particles.ring(floor.exit.x, floor.exit.y, COLORS.exit, { size: 1.7, life: 0.65 });
+          this.particles.burst(floor.exit.x, floor.exit.y, COLORS.exit, 18, {
+            speed: 3.8,
+            size: 0.07,
+            life: 0.65,
+          });
+          this.particles.text(floor.exit.x, floor.exit.y - 0.7, '出口解锁', COLORS.exit, {
+            size: 0.24,
+            life: 1.2,
+            rise: 0.32,
+          });
+          break;
+        }
+        case 'hurt': {
+          this.particles.burst(event.pos.x, event.pos.y, COLORS.danger, 14, {
+            speed: 4,
+            size: 0.085,
+            life: 0.55,
+            colors: [COLORS.danger, '#ffb3c4'],
+          });
+          this.particles.text(event.pos.x, event.pos.y - 0.1, `-${event.amount}`, COLORS.danger, {
+            size: 0.34,
+            life: 0.72,
+            rise: 0.55,
+          });
+          this.shake = Math.max(this.shake, event.source === 'glitch' ? 8 : 9);
+          break;
+        }
+        case 'enemyKilled': {
+          const color = parityColor(event.parity);
+          this.particles.burst(event.pos.x, event.pos.y, color, 20, {
+            speed: 4.2,
+            size: 0.08,
+            life: 0.6,
+            colors: [color, COLORS.danger, COLORS.white],
+          });
+          this.particles.ring(event.pos.x, event.pos.y, color, { size: 1.2, life: 0.5 });
+          this.particles.text(event.pos.x, event.pos.y - 0.25, '击破', color, { size: 0.26 });
+          this.shake = Math.max(this.shake, 5);
+          break;
+        }
+        case 'enemyFizzle': {
+          const enemy = floor.enemies.find((e) => e.id === event.enemyId);
+          const color = enemy ? parityColor(enemy.parity) : COLORS.muted;
+          this.particles.ring(event.pos.x, event.pos.y, color, { size: 0.55, life: 0.3 });
+          this.particles.text(event.pos.x, event.pos.y - 0.02, '抵消', COLORS.muted, {
+            size: 0.19,
+            life: 0.62,
+            rise: 0.35,
+          });
+          break;
+        }
+        case 'floorClear': {
+          this.particles.burst(floor.exit.x, floor.exit.y, COLORS.exit, 26, {
+            speed: 4.4,
+            size: 0.08,
+            life: 0.7,
+            colors: [COLORS.exit, COLORS.white, COLORS.zero],
+          });
+          this.particles.ring(floor.exit.x, floor.exit.y, COLORS.exit, { size: 1.9, life: 0.7 });
+          this.shake = Math.max(this.shake, 3);
+          break;
+        }
+        case 'win': {
+          const pos = floor.player.pos;
+          this.particles.burst(pos.x, pos.y, COLORS.exit, 30, {
+            speed: 4.8,
+            size: 0.085,
+            life: 0.8,
+            colors: [COLORS.exit, COLORS.white, COLORS.zero, COLORS.one],
+          });
+          this.particles.ring(pos.x, pos.y, COLORS.exit, { size: 2.1, life: 0.8 });
+          this.shake = Math.max(this.shake, 3);
+          break;
+        }
+        case 'gameOver': {
+          const pos = floor.player.pos;
+          this.particles.burst(pos.x, pos.y, COLORS.danger, 26, {
+            speed: 4.4,
+            size: 0.09,
+            life: 0.75,
+            colors: [COLORS.danger, '#ffb3c4', COLORS.white],
+          });
+          this.particles.ring(pos.x, pos.y, COLORS.danger, { size: 1.8, life: 0.7 });
+          this.shake = Math.max(this.shake, 14);
+          break;
+        }
+        default:
+          break;
+      }
+    }
+  }
+
+  private draw(): void {
+    const { ctx, width, height, dpr } = this;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const state = this.state;
+    if (!state) return;
+    const floor = state.floor;
+    const g = this.geom;
+    const t = this.clock;
+
+    const shakeAmt = this.reducedMotion ? 0 : this.shake;
+    ctx.save();
+    if (shakeAmt > 0.05) {
+      ctx.translate((Math.random() * 2 - 1) * shakeAmt, (Math.random() * 2 - 1) * shakeAmt);
+    }
+
+    const boardX = g.ox;
+    const boardY = g.oy;
+    const boardW = floor.width * g.cell;
+    const boardH = floor.height * g.cell;
+    const nextParity = flip(floor.player.parity);
+    const framePad = Math.max(6, g.cell * 0.22);
+
+    // Frame plate with a faint tint matching the upcoming parity.
+    roundRectPath(
+      ctx,
+      boardX - framePad,
+      boardY - framePad,
+      boardW + framePad * 2,
+      boardH + framePad * 2,
+      Math.max(14, g.cell * 0.42),
+    );
+    const plate = ctx.createLinearGradient(boardX, boardY - framePad, boardX, boardY + boardH + framePad);
+    plate.addColorStop(0, 'rgba(20, 34, 62, 0.92)');
+    plate.addColorStop(1, 'rgba(6, 10, 20, 0.96)');
+    ctx.fillStyle = plate;
+    ctx.fill();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = parityAlpha(nextParity, 0.26);
+    ctx.stroke();
+
+    // Board content, clipped to a rounded square.
+    ctx.save();
+    roundRectPath(ctx, boardX, boardY, boardW, boardH, Math.max(10, g.cell * 0.3));
+    ctx.clip();
+    ctx.fillStyle = '#060a14';
+    ctx.fillRect(boardX, boardY, boardW, boardH);
+
+    for (let y = 0; y < floor.height; y += 1) {
+      for (let x = 0; x < floor.width; x += 1) {
+        const tile = floor.tiles[y * floor.width + x]!;
+        if (tile.type === 'void') continue;
+        this.drawTile(ctx, floor, tile, x, y, nextParity, t);
+      }
+    }
+
+    if (state.phase === 'playing') this.drawHints(ctx, floor, nextParity, t);
+
+    for (const item of floor.items) {
+      if (!item.collected) this.drawItem(ctx, item, t);
+    }
+
+    for (const enemy of floor.enemies) {
+      this.drawEnemy(ctx, enemy, nextParity, t, floor.player.pos);
+    }
+
+    this.drawPlayer(ctx, floor.player.parity, t);
+
+    if (this.intro < 1) {
+      const fade = (1 - this.intro) * (1 - this.intro);
+      ctx.fillStyle = `rgba(5, 8, 15, ${(fade * 0.88).toFixed(3)})`;
+      ctx.fillRect(boardX, boardY, boardW, boardH);
+    }
+    ctx.restore();
+
+    this.drawParticles(ctx);
+    ctx.restore();
+  }
+
+  private drawTile(
+    ctx: CanvasRenderingContext2D,
+    floor: FloorState,
+    tile: Tile,
+    x: number,
+    y: number,
+    nextParity: Parity,
+    t: number,
+  ): void {
+    const { cell, ox, oy } = this.geom;
+    const px = ox + x * cell;
+    const py = oy + y * cell;
+    const inset = cell * 0.07;
+
+    switch (tile.type) {
+      case 'wall': {
+        roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.14);
+        ctx.fillStyle = '#101c34';
+        ctx.fill();
+        ctx.lineWidth = Math.max(1, cell * 0.024);
+        ctx.strokeStyle = 'rgba(126, 160, 220, 0.17)';
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.lineWidth = Math.max(1, cell * 0.02);
+        ctx.beginPath();
+        ctx.moveTo(px + inset + cell * 0.16, py + inset + Math.max(1.5, cell * 0.055));
+        ctx.lineTo(px + cell - inset - cell * 0.16, py + inset + Math.max(1.5, cell * 0.055));
+        ctx.stroke();
+        break;
+      }
+      case 'floor': {
+        const base = (x + y) % 2 === 0 ? 0.022 : 0.062;
+        roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.12);
+        ctx.fillStyle = `rgba(255, 255, 255, ${base})`;
+        ctx.fill();
+        break;
+      }
+      case 'gate': {
+        this.drawGate(ctx, tile, px, py, nextParity, t);
+        break;
+      }
+      case 'static': {
+        this.drawStatic(ctx, tile, px, py, nextParity, t);
+        break;
+      }
+      case 'capacitor': {
+        this.drawCapacitor(ctx, tile, px, py, nextParity, t);
+        break;
+      }
+      case 'exit': {
+        this.drawExit(ctx, floor.exitOpen, px, py, t);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  private drawGate(
+    ctx: CanvasRenderingContext2D,
+    tile: Tile,
+    px: number,
+    py: number,
+    nextParity: Parity,
+    t: number,
+  ): void {
+    const { cell } = this.geom;
+    const parity = tile.parity ?? 0;
+    const armed = parity === nextParity;
+    const inset = cell * 0.105;
+
+    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+    ctx.fillStyle = parityAlpha(parity, armed ? 0.13 : 0.045);
+    ctx.fill();
+    ctx.save();
+    if (armed) {
+      ctx.shadowColor = parityAlpha(parity, 0.65);
+      ctx.shadowBlur = cell * 0.28 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 3));
+    }
+    ctx.lineWidth = Math.max(1.6, cell * 0.045);
+    ctx.strokeStyle = parityAlpha(parity, armed ? 0.95 : 0.5);
+    ctx.stroke();
+    ctx.restore();
+
+    // Door seam marks.
+    ctx.strokeStyle = parityAlpha(parity, armed ? 0.7 : 0.32);
+    ctx.lineWidth = Math.max(1, cell * 0.028);
+    ctx.beginPath();
+    ctx.moveTo(px + cell / 2, py + inset * 1.35);
+    ctx.lineTo(px + cell / 2, py + inset * 2.05);
+    ctx.moveTo(px + cell / 2, py + cell - inset * 1.35);
+    ctx.lineTo(px + cell / 2, py + cell - inset * 2.05);
+    ctx.stroke();
+
+    drawText(
+      ctx,
+      String(parity),
+      px + cell / 2,
+      py + cell / 2 + cell * 0.02,
+      `700 ${Math.round(cell * 0.42)}px ${FONT_DISPLAY}`,
+      parityAlpha(parity, armed ? 1 : 0.62),
+    );
+  }
+
+  private drawStatic(
+    ctx: CanvasRenderingContext2D,
+    tile: Tile,
+    px: number,
+    py: number,
+    nextParity: Parity,
+    t: number,
+  ): void {
+    const { cell } = this.geom;
+    const parity = tile.parity ?? 0;
+    const armed = parity === nextParity;
+    const inset = cell * 0.105;
+
+    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+    ctx.fillStyle = '#0b1222';
+    ctx.fill();
+
+    ctx.save();
+    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+    ctx.clip();
+    ctx.strokeStyle = parityAlpha(parity, armed ? 0.24 : 0.11);
+    ctx.lineWidth = Math.max(2, cell * 0.055);
+    ctx.beginPath();
+    for (let k = -2; k <= 4; k += 1) {
+      const offset = k * cell * 0.3;
+      ctx.moveTo(px + offset, py + cell);
+      ctx.lineTo(px + offset + cell, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    if (armed) {
+      ctx.shadowColor = `rgba(${COLORS.dangerRgb}, 0.7)`;
+      ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 5));
+    }
+    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+    ctx.lineWidth = Math.max(1.6, cell * 0.045);
+    ctx.strokeStyle = armed ? `rgba(${COLORS.dangerRgb}, 0.95)` : parityAlpha(parity, 0.42);
+    ctx.stroke();
+    ctx.restore();
+
+    drawText(
+      ctx,
+      String(parity),
+      px + cell / 2,
+      py + cell / 2 + cell * 0.02,
+      `700 ${Math.round(cell * 0.4)}px ${FONT_DISPLAY}`,
+      armed ? '#ffdfe6' : parityAlpha(parity, 0.62),
+    );
+
+    if (armed) {
+      drawText(
+        ctx,
+        '-1',
+        px + cell - inset * 1.1,
+        py + inset * 1.12,
+        `700 ${Math.round(cell * 0.2)}px ${FONT_MONO}`,
+        COLORS.danger,
+        'right',
+        'top',
+      );
+    }
+  }
+
+  private drawCapacitor(
+    ctx: CanvasRenderingContext2D,
+    tile: Tile,
+    px: number,
+    py: number,
+    nextParity: Parity,
+    t: number,
+  ): void {
+    const { cell } = this.geom;
+    const parity = tile.parity ?? 0;
+    const cx = px + cell / 2;
+    const cy = py + cell / 2;
+    const r = cell * 0.21;
+
+    if (tile.spent) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.PI / 4);
+      ctx.strokeStyle = 'rgba(133, 149, 180, 0.28)';
+      ctx.lineWidth = Math.max(1.2, cell * 0.028);
+      const s = r * 0.55;
+      ctx.strokeRect(-s, -s, s * 2, s * 2);
+      ctx.restore();
+      return;
+    }
+
+    const armed = parity === nextParity;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.PI / 4);
+    if (armed) {
+      ctx.shadowColor = parityAlpha(parity, 0.75);
+      ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 4));
+    }
+    ctx.fillStyle = parityAlpha(parity, armed ? 0.26 : 0.09);
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.lineWidth = Math.max(1.4, cell * 0.04);
+    ctx.strokeStyle = parityAlpha(parity, armed ? 1 : 0.62);
+    ctx.strokeRect(-r, -r, r * 2, r * 2);
+    ctx.restore();
+
+    drawText(
+      ctx,
+      String(parity),
+      cx,
+      cy + cell * 0.01,
+      `700 ${Math.round(cell * 0.25)}px ${FONT_DISPLAY}`,
+      parityAlpha(parity, armed ? 1 : 0.72),
+    );
+    if (armed) {
+      drawText(
+        ctx,
+        '+',
+        px + cell * 0.82,
+        py + cell * 0.2,
+        `700 ${Math.round(cell * 0.22)}px ${FONT_MONO}`,
+        parityColor(parity),
+      );
+    }
+  }
+
+  private drawExit(ctx: CanvasRenderingContext2D, open: boolean, px: number, py: number, t: number): void {
+    const { cell } = this.geom;
+    const cx = px + cell / 2;
+    const cy = py + cell / 2;
+    const inset = cell * 0.11;
+
+    if (open) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 4);
+      ctx.save();
+      ctx.shadowColor = `rgba(${COLORS.exitRgb}, ${(0.5 + 0.25 * pulse).toFixed(3)})`;
+      ctx.shadowBlur = cell * (0.32 + 0.1 * pulse);
+      roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.18);
+      ctx.fillStyle = `rgba(${COLORS.exitRgb}, 0.1)`;
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.8, cell * 0.05);
+      ctx.strokeStyle = COLORS.exit;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 0.7);
+      const r = cell * 0.16;
+      ctx.strokeStyle = `rgba(${COLORS.exitRgb}, 0.75)`;
+      ctx.lineWidth = Math.max(1.2, cell * 0.03);
+      ctx.strokeRect(-r, -r, r * 2, r * 2);
+      ctx.restore();
+
+      ctx.fillStyle = COLORS.exit;
+      ctx.beginPath();
+      ctx.arc(cx, cy, cell * 0.052, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (cell >= 34) {
+        drawText(
+          ctx,
+          'EXIT',
+          cx,
+          py + cell - inset * 1.25,
+          `700 ${Math.round(cell * 0.15)}px ${FONT_MONO}`,
+          `rgba(${COLORS.exitRgb}, 0.95)`,
+        );
+      }
+    } else {
+      roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.18);
+      ctx.fillStyle = 'rgba(133, 149, 180, 0.05)';
+      ctx.fill();
+      ctx.save();
+      ctx.setLineDash([Math.max(3, cell * 0.1), Math.max(2, cell * 0.07)]);
+      ctx.lineWidth = Math.max(1.3, cell * 0.035);
+      ctx.strokeStyle = 'rgba(133, 149, 180, 0.4)';
+      ctx.stroke();
+      ctx.restore();
+
+      const lockW = cell * 0.24;
+      const lockH = cell * 0.18;
+      const ly = cy - lockH * 0.12;
+      ctx.fillStyle = 'rgba(133, 149, 180, 0.58)';
+      roundRectPath(ctx, cx - lockW / 2, ly, lockW, lockH, cell * 0.04);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(133, 149, 180, 0.58)';
+      ctx.lineWidth = Math.max(1.5, cell * 0.04);
+      ctx.beginPath();
+      ctx.arc(cx, ly, lockW * 0.3, Math.PI, 0);
+      ctx.stroke();
+
+      if (cell >= 34) {
+        drawText(
+          ctx,
+          'LOCK',
+          cx,
+          py + cell - inset * 1.25,
+          `700 ${Math.round(cell * 0.15)}px ${FONT_MONO}`,
+          'rgba(133, 149, 180, 0.72)',
+        );
+      }
+    }
+  }
+
+  private drawHints(
+    ctx: CanvasRenderingContext2D,
+    floor: FloorState,
+    nextParity: Parity,
+    t: number,
+  ): void {
+    const { cell, ox, oy } = this.geom;
+    for (const cardinal of CARDINALS) {
+      const preview = previewMove(floor, cardinal.dir);
+      if (!preview.valid) continue;
+      const px = ox + preview.to.x * cell;
+      const py = oy + preview.to.y * cell;
+      const inset = cell * 0.1;
+      let color = parityAlpha(nextParity, 0.32 + 0.08 * Math.sin(t * 3));
+      let width = Math.max(1.2, cell * 0.03);
+      if (preview.kills) {
+        color = parityAlpha(nextParity, 0.86);
+        width = Math.max(1.8, cell * 0.045);
+      }
+      if (preview.willHurt) {
+        color = `rgba(${COLORS.dangerRgb}, 0.58)`;
+      }
+      if (preview.clearsFloor) {
+        color = `rgba(${COLORS.exitRgb}, 0.86)`;
+        width = Math.max(1.8, cell * 0.045);
+      }
+      roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+  }
+
+  private drawItem(ctx: CanvasRenderingContext2D, item: Item, t: number): void {
+    const { cell, ox, oy } = this.geom;
+    const cx = ox + (item.pos.x + 0.5) * cell;
+    const cy = oy + (item.pos.y + 0.5) * cell + Math.sin(t * 2.6 + item.id * 1.7) * cell * 0.045;
+
+    if (item.kind === 'shard') {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.sin(t * 1.4 + item.id) * 0.16);
+      ctx.shadowColor = `rgba(${COLORS.zeroRgb}, 0.85)`;
+      ctx.shadowBlur = cell * 0.36;
+      const r = cell * 0.25;
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r * 0.72, 0);
+      ctx.lineTo(0, r);
+      ctx.lineTo(-r * 0.72, 0);
+      ctx.closePath();
+      ctx.fillStyle = COLORS.shard;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = Math.max(1.2, cell * 0.03);
+      ctx.strokeStyle = '#8ff7ef';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.45);
+      ctx.lineTo(r * 0.3, 0);
+      ctx.lineTo(0, r * 0.5);
+      ctx.lineTo(-r * 0.3, 0);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(10, 24, 40, 0.55)';
+      ctx.fill();
+      ctx.restore();
+
+      const twinkle = 0.5 + 0.5 * Math.sin(t * 5 + item.id);
+      ctx.strokeStyle = `rgba(${COLORS.zeroRgb}, ${(0.22 + twinkle * 0.45).toFixed(3)})`;
+      ctx.lineWidth = Math.max(1, cell * 0.025);
+      const s = cell * 0.33;
+      const ray = cell * 0.05;
+      ctx.beginPath();
+      ctx.moveTo(cx - s - ray, cy);
+      ctx.lineTo(cx - s + ray, cy);
+      ctx.moveTo(cx + s - ray, cy);
+      ctx.lineTo(cx + s + ray, cy);
+      ctx.moveTo(cx, cy - s - ray);
+      ctx.lineTo(cx, cy - s + ray);
+      ctx.moveTo(cx, cy + s - ray);
+      ctx.lineTo(cx, cy + s + ray);
+      ctx.stroke();
+    } else {
+      ctx.save();
+      ctx.shadowColor = 'rgba(156, 188, 255, 0.8)';
+      ctx.shadowBlur = cell * 0.22;
+      const r = cell * 0.115;
+      ctx.fillStyle = COLORS.mote;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r);
+      ctx.quadraticCurveTo(cx + r * 0.2, cy - r * 0.2, cx + r, cy);
+      ctx.quadraticCurveTo(cx + r * 0.2, cy + r * 0.2, cx, cy + r);
+      ctx.quadraticCurveTo(cx - r * 0.2, cy + r * 0.2, cx - r, cy);
+      ctx.quadraticCurveTo(cx - r * 0.2, cy - r * 0.2, cx, cy - r);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  private drawEnemy(
+    ctx: CanvasRenderingContext2D,
+    enemy: Enemy,
+    nextParity: Parity,
+    t: number,
+    playerPos: Pos,
+  ): void {
+    const { cell, ox, oy } = this.geom;
+    const v = this.enemyV.get(enemy.id) ?? enemy.pos;
+    const cx = ox + (v.x + 0.5) * cell;
+    const cy = oy + (v.y + 0.5) * cell;
+    const parity = enemy.parity;
+    const armed = parity === nextParity;
+    const radius = cell * 0.32;
+    const rot = t * 0.5 + enemy.id * 0.7;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.beginPath();
+    for (let i = 0; i < 8; i += 1) {
+      const angle = rot + (i / 8) * Math.PI * 2;
+      const rr = radius * (i % 2 === 0 ? 1 : 0.82);
+      const x = Math.cos(angle) * rr;
+      const y = Math.sin(angle) * rr;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#0a0f1e';
+    if (armed) {
+      ctx.shadowColor = parityAlpha(parity, 0.8);
+      ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 4 + enemy.id));
+    }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = Math.max(1.8, cell * 0.045);
+    ctx.strokeStyle = parityAlpha(parity, armed ? 1 : 0.65);
+    ctx.stroke();
+
+    const flicker = Math.abs(Math.sin(t * 9 + enemy.id * 3.1));
+    const barW = cell * 0.16;
+    const barH = Math.max(1.5, cell * 0.035);
+    ctx.fillStyle = parityAlpha(parity, 0.75);
+    ctx.fillRect(-radius * 0.9 + flicker * cell * 0.12, radius * 0.55, barW, barH);
+    ctx.fillRect(radius * 0.25 - flicker * cell * 0.1, -radius * 0.62, barW * 0.7, barH);
+    ctx.restore();
+
+    drawText(
+      ctx,
+      String(parity),
+      cx,
+      cy + cell * 0.01,
+      `800 ${Math.round(cell * 0.36)}px ${FONT_DISPLAY}`,
+      parityAlpha(parity, armed ? 1 : 0.8),
+    );
+
+    if (armed && manhattan(enemy.pos, playerPos) === 1) {
+      const px = ox + enemy.pos.x * cell;
+      const py = oy + enemy.pos.y * cell;
+      const inset = cell * 0.08;
+      roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.18);
+      ctx.strokeStyle = parityAlpha(parity, 0.85);
+      ctx.lineWidth = Math.max(1.6, cell * 0.04);
+      ctx.stroke();
+    }
+  }
+
+  private drawPlayer(ctx: CanvasRenderingContext2D, parity: Parity, t: number): void {
+    const { cell, ox, oy } = this.geom;
+    const cx = ox + (this.playerV.x + 0.5) * cell;
+    const cy = oy + (this.playerV.y + 0.5) * cell;
+    const color = parityColor(parity);
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+
+    roundRectPath(ctx, cx - cell * 0.41, cy - cell * 0.41, cell * 0.82, cell * 0.82, cell * 0.24);
+    ctx.strokeStyle = parityAlpha(parity, 0.18 + pulse * 0.14);
+    ctx.lineWidth = Math.max(1.2, cell * 0.028);
+    ctx.stroke();
+
+    const size = cell * 0.66;
+    const half = size / 2;
+    ctx.save();
+    ctx.shadowColor = parityAlpha(parity, 0.75);
+    ctx.shadowBlur = cell * 0.42 * (this.reducedMotion ? 0.6 : 1);
+    roundRectPath(ctx, cx - half, cy - half, size, size, cell * 0.2);
+    const gradient = ctx.createLinearGradient(cx - half, cy - half, cx + half, cy + half);
+    gradient.addColorStop(0, parity === 0 ? '#8ff9e8' : '#ffd596');
+    gradient.addColorStop(1, color);
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    ctx.restore();
+
+    roundRectPath(ctx, cx - half + 2, cy - half + 2, size - 4, size * 0.3, cell * 0.14);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.17)';
+    ctx.fill();
+
+    drawText(
+      ctx,
+      String(parity),
+      cx,
+      cy + cell * 0.015,
+      `800 ${Math.round(cell * 0.43)}px ${FONT_DISPLAY}`,
+      '#041018',
+    );
+  }
+
+  private drawParticles(ctx: CanvasRenderingContext2D): void {
+    const { cell, ox, oy } = this.geom;
+    for (const particle of this.particles.items) {
+      const alpha = Math.max(0, Math.min(1, particle.life / particle.maxLife));
+      const cx = ox + (particle.x + 0.5) * cell;
+      const cy = oy + (particle.y + 0.5) * cell;
+      if (particle.kind === 'dot') {
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = particle.color;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(0.8, particle.size * cell * (0.5 + 0.5 * alpha)), 0, Math.PI * 2);
+        ctx.fill();
+      } else if (particle.kind === 'ring') {
+        const progress = 1 - alpha;
+        const radius = cell * (0.2 + progress * 0.78 * particle.size);
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.strokeStyle = particle.color;
+        ctx.lineWidth = Math.max(1.4, cell * 0.045 * alpha);
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (particle.kind === 'text' && particle.text) {
+        ctx.globalAlpha = Math.min(1, alpha * 1.8);
+        ctx.font = `800 ${Math.round(cell * particle.size)}px ${FONT_DISPLAY}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = Math.max(3, cell * 0.07);
+        ctx.strokeStyle = 'rgba(5, 8, 15, 0.82)';
+        ctx.strokeText(particle.text, cx, cy);
+        ctx.fillStyle = particle.color;
+        ctx.fillText(particle.text, cx, cy);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+}

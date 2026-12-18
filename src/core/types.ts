@@ -1,0 +1,104 @@
+export type Parity = 0 | 1;
+export type Mode = 'daily' | 'free';
+export type Direction = 'up' | 'down' | 'left' | 'right';
+export type Action = Direction | 'wait';
+export type TileType = 'void' | 'wall' | 'floor' | 'gate' | 'static' | 'capacitor' | 'exit';
+
+export interface Pos {
+  x: number;
+  y: number;
+}
+
+export interface Tile {
+  type: TileType;
+  parity?: Parity;
+  spent?: boolean;
+}
+
+export type ItemKind = 'shard' | 'mote';
+
+export interface Item {
+  id: number;
+  kind: ItemKind;
+  pos: Pos;
+  collected: boolean;
+}
+
+export type EnemyKind = 'glitch';
+
+export interface Enemy {
+  id: number;
+  kind: EnemyKind;
+  pos: Pos;
+  parity: Parity;
+}
+
+export interface PlayerState {
+  pos: Pos;
+  parity: Parity;
+  integrity: number;
+  maxIntegrity: number;
+  flips: number;
+}
+
+export interface FloorState {
+  index: number;
+  width: number;
+  height: number;
+  tiles: Tile[];
+  player: PlayerState;
+  enemies: Enemy[];
+  items: Item[];
+  exit: Pos;
+  exitOpen: boolean;
+  turn: number;
+  shardsTotal: number;
+  motesTotal: number;
+  capacitorsTotal: number;
+}
+
+export type RunPhase = 'playing' | 'floorClear' | 'gameOver' | 'won';
+
+export interface RunState {
+  version: 1;
+  mode: Mode;
+  seed: number;
+  dayKey: string | null;
+  floorNumber: number;
+  targetFloors: number | null;
+  floor: FloorState;
+  phase: RunPhase;
+  score: number;
+  steps: number;
+  shardsCollected: number;
+  shardsAvailable: number;
+  motesCollected: number;
+  motesAvailable: number;
+  capacitorsCharged: number;
+  kills: number;
+  integrityLost: number;
+}
+
+export type BlockReason = 'wall' | 'gate' | 'enemy' | 'flips';
+
+export type GameEvent =
+  | { type: 'move'; from: Pos; to: Pos; parity: Parity }
+  | { type: 'wait'; parity: Parity }
+  | { type: 'blocked'; reason: BlockReason; dir?: Direction }
+  | { type: 'shard'; pos: Pos; value: number; remaining: number }
+  | { type: 'mote'; pos: Pos; value: number }
+  | { type: 'charge'; pos: Pos; value: number }
+  | { type: 'exitOpen' }
+  | { type: 'hurt'; pos: Pos; amount: number; source: 'static' | 'glitch'; remaining: number }
+  | { type: 'enemyKilled'; enemyId: number; pos: Pos; parity: Parity }
+  | { type: 'enemyFizzle'; enemyId: number; pos: Pos }
+  | { type: 'enemyMove'; enemyId: number; from: Pos; to: Pos }
+  | { type: 'exitLocked'; pos: Pos }
+  | { type: 'floorClear'; floor: number; bonus: number }
+  | { type: 'win'; floor: number; bonus: number }
+  | { type: 'gameOver'; floor: number };
+
+export interface Transition {
+  state: RunState;
+  events: GameEvent[];
+}

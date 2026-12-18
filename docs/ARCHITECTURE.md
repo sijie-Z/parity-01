@@ -1,0 +1,222 @@
+# 架构设计
+
+> 适用版本：v0.1.0（2026-12-19）
+
+## 1. 目标与约束
+
+PARITY//01 是一个「小但完整」的浏览器游戏，架构围绕五个目标：
+
+1. **确定性**：同样的种子 + 同样的操作序列，永远得到完全相同的结果。每日回路与自定义种子都依赖这一点。
+2. **纯核心**：规则、生成、计分、存档合并全部是可单测的纯 TypeScript，不引用 DOM、Canvas、时间或随机数。
+3. **表现与规则解耦**：规则层只返回 `{ state, events }`；Canvas、粒子、震屏、音效、DOM 提示都消费事件流。
+4. **零运行时依赖**：运行时只有浏览器 API；Vite、TypeScript、Vitest 都只是开发依赖。
+5. **易扩展**：数值集中、内容边界清晰，方便每天做一个小而完整的增量。
+
+非目标（至少 v0.1 阶段）：账号系统、后端服务、在线排行榜、实时对战、重型游戏引擎。
+
+## 2. 分层与依赖方向
+
+```mermaid
+flowchart LR
+  subgraph pure["core/ — 纯函数核心"]
+    types --> grid
+    rng --> daily
+    rng --> generator
+    balance --> generator
+    grid --> solver
+    grid --> rules
+    balance --> rules
+    daily --> rules
+    generator --> rules
+    daily --> progress
+  end
+  rules --> app
+  progress --> app
+  app --> renderer
+  app --> sfx
+  app --> save
+  input --> app
+  renderer --> theme
+  renderer --> particles
+  app --> ambient
+```
+
+- `core/` **不能**导入 `render/`、`ui/`、`audio/`、`save/`，也不能访问 `window` / `document`。
+- `ui/app.ts` 是唯一的编排者：持有 `RunState`、当前屏幕、存档，并把用户输入转换成核心调用，再把结果分发给渲染器和音效。
+- `render/renderer.ts` 只读取 `RunState` 与 `GameEvent`；它不修改状态。
+- `save/storage.ts` 只负责 `localStorage` 的读写和异常兜底，数据结构与合并规则在 `core/progress.ts`。
+
+## 3. 数据模型
+
+核心类型在 `src/core/types.ts`：
+
+- `Parity = 0 | 1`。
+- `FloorState`：单个扇区的完整快照——扁平的 `tiles` 数组、玩家、故障体、物品、出口位置、出口开关、回合数、总数统计。
+- `RunState`：整局快照——模式、种子、每日日期键、当前层、目标层数（自由模式为 `null`）、累计分数/步数/收集数、阶段 `playing | floorClear | gameOver | won`。
+- `Action = 'up' | 'down' | 'left' | 'right' | 'wait'`。
+- `GameEvent`：`move`、`wait`、`blocked`、`shard`、`mote`、`charge`、`exitOpen`、`hurt`、`enemyKilled`、`enemyFizzle`、`enemyMove`、`exitLocked`、`floorClear`、`win`、`gameOver`。
+- `Transition = { state, events }`。
+
+所有状态都是可 `structuredClone` 的普通对象/数组，方便测试、未来做存档续玩与回放。
+
+### 关键不变量
+
+- 玩家形态只会在**有效行动**后翻转；被阻挡的行动不消耗回合、不消耗翻转次数、不改变状态引用。
+- `player.flips` 每层从 `BALANCE.startFlips`（3）开始，原地翻转 −1，最小为 0。
+- 棋盘是棋盘染色网格且每次移动必翻转形态，因此只有「原地翻转」能改变玩家相对于格色的相位——这正是翻转次数成为资源的原因。
+- 出口只有在 `remainingShards === 0` 时打开；`floorClear` 只在「出口已开且玩家踏入」时进入。
+- 故障体按 `id` 顺序依次行动；它们不能穿过墙与闸门，但玩家站在闸门上时仍可被相邻故障体攻击。
+
+## 4. 回合结算管线（`applyAction`）
+
+一次有效行动的固定顺序：
+
+1. **校验阶段**：`wait` 检查 `flips > 0`；方向行动用 `previewMove` 检查墙、闸门（按新形态）、目标格故障体（新形态不同则被弹开）。失败时只返回 `blocked` 事件，原状态不变。
+2. **玩家阶段**：新形态 `nextParity = 1 - parity`。方向行动先处理击破（同形态走入故障体 → 移除、`kills+1`、`+40`），再移动；`wait` 扣 1 次翻转。`steps` 与 `turn` 递增，产生 `move` / `wait` 事件。
+3. **落点图块**：按新形态结算。
+   - 干扰区同号：完整度 −1，产生 `hurt`；归零则立即 `gameOver` 并返回（不再有敌人阶段）。
+   - 电容格同号且未充能：充能、`+20`，产生 `charge`。
+4. **拾取**：校验位 `+50`、剩余数减一；归零时打开出口并产生 `exitOpen`。数据核 `+25`。
+5. **出口**：站在出口且已开 → `floorClear`，加 `100 × floorNumber` 分并返回。出口未开时，方向行动踏入会产生 `exitLocked`。
+6. **故障体阶段**：
+   - 对每个存活故障体做 BFS（墙、`gate` 阻挡；玩家所在格始终视为可达目标，其他故障体视为占位）。
+   - 路径长度为 1（相邻）：若故障体形态 === 玩家当前形态 → 玩家 −1 完整度（归零则 `gameOver`）；否则 `enemyFizzle`。
+   - 路径长度 > 1：沿路径走一步，产生 `enemyMove`。
+   - 路径不存在：原地不动。
+7. 返回 `{ state, events }`。`state` 是深拷贝，输入状态永不被修改。
+
+`advanceFloor` 只接受 `phase === 'floorClear'`：
+
+- 若达到 `targetFloors`（每日模式第 6 层）：阶段变为 `won`，加 `100 × 剩余完整度`，产生 `win`。
+- 否则生成下一层，继承完整度并恢复 1 点（不超过上限），翻转次数回满，玩家形态重置为 0，累计可用校验位/数据核总数。
+
+`previewMove(floor, dir)` 与结算共享同一套判定，并额外给出 `kills / willHurt / willCharge / clearsFloor`，供 UI 描边提示与测试使用。
+
+## 5. 生成器与求解器
+
+### 生成流程（`core/generator.ts`）
+
+对每层用 `deriveSeed(runSeed, "floor:<n>:<attempt>")` 派生独立 RNG，失败则 `attempt + 1` 重试，最多 48 次，最后有确定性的兜底空房间。
+
+1. **尺寸与预算**：1–2 层 9×9，3–6 层 11×11，7 层起 13×13；墙密度、闸门、干扰区、电容格、数据核、校验位（1/2/3 枚）与故障体数量随层数增长。
+2. **墙体**：随机 2–4 格直线墙簇，避开起点周围；洪泛清理不可达孤岛，保证主区域连通且面积足够。
+3. **出口**：放在距起点最远的一批可达地格中。
+4. **闸门**：优先放在贴墙位置，形态随机。
+5. **干扰区**：2–3 格连通小片，同片同形态，避开起点 2 格内与出口邻格。
+6. **电容格**：彼此尽量分散，形态随机，`spent=false`。
+7. **校验位**：以「起点、出口、已放置校验位」为锚点，按 `2 × 最近锚点距离 + 距起点距离` 排序，在前 25% 中随机选取，保证分散。
+8. **数据核**与**故障体**：故障体距起点 ≥ 4、彼此间隔 ≥ 2，形态交替分布，不占用任何物品/特殊格。
+9. **可解性校验**：交给 `solveFloor`。
+
+### 求解器（`core/solver.ts`）
+
+状态空间为 `(格子, 形态, 已收集校验位掩码, 剩余翻转次数)`。代价只计「完整度损失」（进入或停在同号干扰区 +1），使用按代价分层的 0-1 BFS：
+
+- 方向移动：受墙、闸门（新形态）、故障体初始位置（保守视为障碍）阻挡。
+- 原地翻转：仅当 `flipsLeft > 0`。
+- 目标：在出口格且校验位掩码全满，总代价 ≤ `budget`。
+
+生成时 `budget = 3`，即保证存在一条**不需要击破故障体、最多损失 3 点完整度、不超过 3 次翻转**的静态路线。测试用 30 个种子 × 前 6 层验证：每层配置数量达标、且全部可解，因此正常流程不会落入兜底地图。
+
+## 6. 渲染层
+
+`render/renderer.ts` 是单个 Canvas 2D 类：
+
+- **尺寸**：容器为正方形，`ResizeObserver` 触发重设 canvas 像素尺寸（DPR 上限 2）与棋盘几何；格子尺寸由可用空间自动计算，支持 9/11/13 尺寸。
+- **平滑**：玩家与故障体保存平滑坐标，每帧以 `1 - e^(-24·dt)` 插值到逻辑位置；新层淡入 0.36 秒。
+- **棋盘图块**：地面使用极低透明度的棋盘染色（帮助判断格色/相位），墙、闸门、干扰区、电容格、出口与物品均为程序化矢量绘制。
+- **「下一次落点」高亮**：绘制层直接读取 `previewMove` 与 `flip(player.parity)`。同号的闸门/电容/故障体发亮；同号干扰区变为危险红框并显示 `-1`；可走的相邻格描边；相邻且可击破的故障体显示准星框。
+- **粒子**：`ParticleSystem` 用格子坐标保存 `dot / ring / text` 三类粒子，绘制时换算为像素；`handleEvents` 按事件类型触发爆发、文字与震屏。
+- **可访问性**：`prefers-reduced-motion` 会关闭震屏、缩小发光并减少/取消 CSS 动画；棋盘带随状态更新的 `aria-label`，HUD 数值同步到 DOM。
+- 所有主题色、字体栈集中在 `render/theme.ts`，与 `styles.css` 中的 CSS 变量保持一致（0 青色、1 琥珀色、危险粉红、出口黄绿）。
+
+环境背景 `render/ambient.ts` 是独立的固定全屏 canvas：柔和的双色光晕、缓慢移动的暗网格与漂浮的 0/1 比特；同样尊重减少动态偏好。
+
+## 7. UI 状态机与输入
+
+`ui/app.ts` 管理四个屏幕：`title`、`game`、`result`、`help`。
+
+- **开始**：`startRun` 创建 `RunState` → 显示 game → `renderer.attach` → 更新 HUD → 显示扇区横幅。标题页、重玩、帮助页 CTA 都走这一入口。
+- **游戏中**：`handleAction` 调 `applyAction` → 播放事件音效 → `renderer.update` + `renderer.handleEvents` → 更新 HUD → `processUiEvents` 处理提示、受击暗角、清层面板与结算调度。
+- **清层**：`floorClear` 事件弹出棋盘内面板并聚焦主按钮；按钮 / `Space` / `Enter` 触发 `advance`。最终层 `advance` 后进入 `won` 并展示结算。
+- **失败**：`gameOver` 后延迟 760ms 展示结算，让受击粒子与震屏播完；若此时确认弹窗打开则顺延。
+- **结算**：`recordResultIfNeeded` 只执行一次，合并进度并写入 `localStorage`，随后停止渲染循环。
+- **帮助**：记录来源屏幕，关闭后原路返回（游戏进度保持不变）。
+- **退出**：游戏中点击品牌、退出按钮或按 `Esc` 打开原生 `<dialog>` 确认。
+
+输入层 `ui/input.ts`：
+
+- 键盘：方向键/WASD 仅在「游戏进行中」被拦截，标题与帮助页保留正常滚动；`Space` / `.` / `E` 在游戏进行中始终是原地翻转（即使焦点停留在顶栏按钮上也不会误触按钮）；`Enter` / `Space` 在清层面板可继续；`Esc` 退出/返回。
+- 触屏：`data-action` 方向键按钮、棋盘指针滑动（阈值 22px）与短按点按（< 450ms → 原地翻转）。`pointerdown` 首次交互同时解锁 WebAudio。
+
+## 8. 音效
+
+`audio/sfx.ts` 是纯 WebAudio 合成器：首次用户手势时创建 `AudioContext` 与主增益；每个音效由若干振荡器 + 指数包络组成（移动按新形态使用不同音高、校验位琶音、受击下滑锯齿波、通关六音上行等）。`playEvents` 把事件映射到音效并对同名音效做 24ms 节流与每次最多 2 次触发。任何音频异常都被吞掉，不影响游戏。
+
+## 9. 存档与进度
+
+`SaveData`（`core/progress.ts`）：
+
+```ts
+{
+  version: 1,
+  settings: { sound: boolean },
+  progress: {
+    bestFree: number,
+    dailyStreak: number,
+    lastDailyDay: string | null,
+    dailyBest: Record<string, number>, // 最多保留最近 30 天
+    totalRuns: number,
+    totalWins: number
+  }
+}
+```
+
+- `applyRunResult` 是纯函数：自由模式取最高分；每日模式仅通关时更新连胜与当日最佳；失败只增加 `totalRuns`。
+- 连胜规则（`core/daily.ts`）：同日重复通关不重复计数；上次完成日是昨天则 +1；否则重置为 1。标题页显示「有效连胜」——上次完成日早于昨天则显示 0。
+- `normalizeSave` 对未知/损坏数据做逐字段校验与回退；`save/storage.ts` 捕获 `localStorage` 不可用与 JSON 解析错误，始终返回可用存档。
+
+## 10. 测试策略
+
+- `tests/rng.test.ts`：确定性、范围、洗牌不修改入参、种子码往返。
+- `tests/daily.test.ts`：日期键、跨月/跨年相邻判断、连胜与有效连胜。
+- `tests/solver.test.ts`：寻路、故障体阻挡、伤害预算、翻转次数上限。
+- `tests/generator.test.ts`：参数随深度增长、确定性、结构约束、5 个种子 × 8 层可解性、30 个种子 × 6 层「零兜底」质量测试、每日同图。
+- `tests/rules.test.ts`：移动/翻转/阻挡、闸门、干扰区与死亡、电容一次性、校验位与出口锁、故障体击破/反击/抵消/移动/被闸门阻挡、预览、层间推进与每日胜利。`tests/helpers.ts` 提供 ASCII 地图 DSL（`# . S E 0 1 x y c d a m g h`）。
+- `tests/progress.test.ts`：自由/每日成绩合并、连胜与断签、最佳分保护、30 天裁剪、损坏存档归一化。
+
+E2E 验证（开发期）通过浏览器实际驱动完成：每日 6 层由页面内 A* 规划并逐键输入通关，覆盖清层面板、结算、连胜写入、自由模式自定义种子、失败结算、复制战绩、退出确认、触屏滑动/点按/方向键与移动端布局。v0.1.0 未把 E2E 脚本纳入仓库，作为路线图的自动化项。
+
+## 11. 扩展指南
+
+### 新增一种图块
+
+1. `core/types.ts` 的 `TileType` 增加类型；若需要，在 `Tile` 增加字段。
+2. `core/rules.ts`：在 `previewMove` 与 `applyAction` 的落点结算中加入规则；确保 `advanceFloor`/克隆逻辑兼容。
+3. `core/solver.ts`：同步移动成本、阻挡与能力变化（若引入新的状态维度，扩展状态编码）。
+4. `core/generator.ts`：放置逻辑与数量参数；保证 `solveFloor` 通过。
+5. `render/renderer.ts`：`drawTile` 与 `drawHints`；`ui/app.ts` 的提示文案；`index.html` 图例与帮助页。
+6. 测试：`helpers.ts` 增加地图字符，补规则、求解器与生成器测试。
+
+### 新增一种敌人
+
+1. `types.ts` 扩展 `EnemyKind`（如需要增加字段）。
+2. `rules.ts` 的 `resolveEnemyPhase` 与 `previewMove` 增加行为；保持按 `id` 顺序结算。
+3. `solver.ts`/`generator.ts` 的保守假设需更新（目前把所有故障体当成静止障碍）。
+4. `renderer.ts` 增加外观与事件表现；`sfx.ts` 可增加音效；补测试。
+
+### 局间强化 / 模块
+
+建议在 `RunState` 增加 `modules: ModuleId[]`，把 `balance.ts` 中的固定值改为由纯函数计算（例如 `maxIntegrity(state)`、`startFlips(state)`），`advanceFloor` 增加可选选择步骤，`solver/generator` 仍按基础值验证可解性（额外强化只会让关卡更容易）。UI 在 `phase === 'floorClear'` 与下一层之间插入选择面板。
+
+### 新屏幕 / 新流程
+
+优先在 `ui/app.ts` 扩展 `Screen` 联合类型与 `showScreen`，保持「核心纯函数 → 事件 → 表现」的边界；不要在 `core/` 引入 DOM。
+
+## 12. 已知权衡与后续方向
+
+- 目前每层状态不落盘，刷新页面会丢失进行中的一局（路线图：续玩）。
+- 每日种子按**本地日期**生成，不同时区玩家在各自日历日拿到各自的图。
+- 生成器保证的是静态可解性（故障体按初始位置阻挡），不保证存在「零伤害」路线；故障体是动态压力来源。
+- Canvas 无离屏缓存；当前棋盘规模下每帧绘制开销可忽略，若未来图块更复杂可缓存静态层。
+- 没有后端与遥测；所有统计都在本地浏览器。

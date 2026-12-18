@@ -1,0 +1,373 @@
+import { BALANCE, targetFloorsFor } from './balance';
+import { localDayKey, seedForDay } from './daily';
+import { CARDINALS, DIR_VECTORS, idx, inBounds } from './grid';
+import { generateFloor } from './generator';
+import { randomSeed } from './rng';
+import type {
+  Action,
+  BlockReason,
+  Direction,
+  Enemy,
+  FloorState,
+  GameEvent,
+  Mode,
+  Parity,
+  Pos,
+  RunState,
+  Tile,
+  Transition,
+} from './types';
+
+export function flip(parity: Parity): Parity {
+  return parity === 0 ? 1 : 0;
+}
+
+export function tileAt(floor: FloorState, x: number, y: number): Tile | undefined {
+  if (!inBounds(x, y, floor.width, floor.height)) return undefined;
+  return floor.tiles[idx(floor.width, x, y)];
+}
+
+export function remainingShards(floor: FloorState): number {
+  let count = 0;
+  for (const item of floor.items) {
+    if (item.kind === 'shard' && !item.collected) count += 1;
+  }
+  return count;
+}
+
+export interface CreateRunOptions {
+  mode: Mode;
+  seed?: number;
+  dayKey?: string | null;
+}
+
+export function createRun(options: CreateRunOptions): RunState {
+  const mode = options.mode;
+  const dayKey = mode === 'daily' ? (options.dayKey ?? localDayKey()) : null;
+  const seed = mode === 'daily' ? seedForDay(dayKey!) : (options.seed ?? randomSeed()) >>> 0;
+  const floor = generateFloor(seed, 1);
+  return {
+    version: 1,
+    mode,
+    seed,
+    dayKey,
+    floorNumber: 1,
+    targetFloors: targetFloorsFor(mode),
+    floor,
+    phase: 'playing',
+    score: 0,
+    steps: 0,
+    shardsCollected: 0,
+    shardsAvailable: floor.shardsTotal,
+    motesCollected: 0,
+    motesAvailable: floor.motesTotal,
+    capacitorsCharged: 0,
+    kills: 0,
+    integrityLost: 0,
+  };
+}
+
+export interface MovePreview {
+  dir: Direction;
+  valid: boolean;
+  reason?: BlockReason;
+  to: Pos;
+  parity: Parity;
+  kills: boolean;
+  enemyId?: number;
+  enemyParity?: Parity;
+  willCharge: boolean;
+  willHurt: boolean;
+  clearsFloor: boolean;
+}
+
+export function previewMove(floor: FloorState, dir: Direction): MovePreview {
+  const player = floor.player;
+  const nextParity = flip(player.parity);
+  const vector = DIR_VECTORS[dir];
+  const to: Pos = { x: player.pos.x + vector.dx, y: player.pos.y + vector.dy };
+  const tile = tileAt(floor, to.x, to.y);
+  const base: MovePreview = {
+    dir,
+    valid: false,
+    to,
+    parity: nextParity,
+    kills: false,
+    willCharge: false,
+    willHurt: false,
+    clearsFloor: false,
+  };
+
+  if (!tile || tile.type === 'wall' || tile.type === 'void') {
+    return { ...base, reason: 'wall' };
+  }
+  if (tile.type === 'gate' && tile.parity !== nextParity) {
+    return { ...base, reason: 'gate' };
+  }
+  const enemy = floor.enemies.find((e) => e.pos.x === to.x && e.pos.y === to.y);
+  if (enemy && enemy.parity !== nextParity) {
+    return { ...base, reason: 'enemy', enemyId: enemy.id, enemyParity: enemy.parity };
+  }
+
+  const kills = Boolean(enemy);
+  const willHurt = tile.type === 'static' && tile.parity === nextParity;
+  const willCharge = tile.type === 'capacitor' && tile.parity === nextParity && !tile.spent;
+  const collectsLastShard = floor.items.some(
+    (item) => item.kind === 'shard' && !item.collected && item.pos.x === to.x && item.pos.y === to.y,
+  ) && remainingShards(floor) === 1;
+  const exitOpenAfterMove = floor.exitOpen || collectsLastShard;
+  const clearsFloor = to.x === floor.exit.x && to.y === floor.exit.y && exitOpenAfterMove;
+
+  return {
+    ...base,
+    valid: true,
+    kills,
+    enemyId: enemy?.id,
+    enemyParity: enemy?.parity,
+    willCharge,
+    willHurt,
+    clearsFloor,
+  };
+}
+
+export function getValidDirections(state: RunState): Direction[] {
+  if (state.phase !== 'playing') return [];
+  const dirs: Direction[] = [];
+  for (const c of CARDINALS) {
+    if (previewMove(state.floor, c.dir).valid) dirs.push(c.dir);
+  }
+  return dirs;
+}
+
+function resolveEnemyPhase(next: RunState, events: GameEvent[]): void {
+  const floor = next.floor;
+  const player = floor.player;
+  const { width } = floor;
+  const occupied = new Set<number>(floor.enemies.map((e) => idx(width, e.pos.x, e.pos.y)));
+
+  for (const enemy of floor.enemies) {
+    const path = enemyPath(floor, enemy, occupied);
+    if (!path || path.length === 0) continue;
+
+    if (path.length === 1) {
+      if (enemy.parity === player.parity) {
+        player.integrity -= 1;
+        next.integrityLost += 1;
+        events.push({
+          type: 'hurt',
+          pos: { ...player.pos },
+          amount: 1,
+          source: 'glitch',
+          remaining: player.integrity,
+        });
+        if (player.integrity <= 0) {
+          next.phase = 'gameOver';
+          events.push({ type: 'gameOver', floor: next.floorNumber });
+          return;
+        }
+      } else {
+        events.push({ type: 'enemyFizzle', enemyId: enemy.id, pos: { ...enemy.pos } });
+      }
+      continue;
+    }
+
+    const step = path[0]!;
+    const from = { ...enemy.pos };
+    occupied.delete(idx(width, enemy.pos.x, enemy.pos.y));
+    enemy.pos = { x: step.x, y: step.y };
+    occupied.add(idx(width, enemy.pos.x, enemy.pos.y));
+    events.push({ type: 'enemyMove', enemyId: enemy.id, from, to: { ...enemy.pos } });
+  }
+}
+
+function enemyPath(floor: FloorState, enemy: Enemy, occupied: Set<number>): Pos[] | null {
+  const { width, height } = floor;
+  const startCell = idx(width, enemy.pos.x, enemy.pos.y);
+  const goalCell = idx(width, floor.player.pos.x, floor.player.pos.y);
+  if (startCell === goalCell) return [];
+
+  const prev = new Int32Array(width * height).fill(-2);
+  prev[startCell] = -1;
+  const queue: number[] = [startCell];
+  let found = false;
+
+  for (let head = 0; head < queue.length && !found; head += 1) {
+    const cur = queue[head]!;
+    const cx = cur % width;
+    const cy = Math.floor(cur / width);
+    for (const dir of CARDINALS) {
+      const nx = cx + dir.dx;
+      const ny = cy + dir.dy;
+      if (!inBounds(nx, ny, width, height)) continue;
+      const ni = idx(width, nx, ny);
+      if (prev[ni] !== -2) continue;
+      const tile = floor.tiles[ni]!;
+      const isGoal = ni === goalCell;
+      if ((tile.type === 'wall' || tile.type === 'void' || tile.type === 'gate') && !isGoal) continue;
+      if (!isGoal && occupied.has(ni)) continue;
+      prev[ni] = cur;
+      queue.push(ni);
+      if (isGoal) {
+        found = true;
+        break;
+      }
+    }
+  }
+
+  if (prev[goalCell] === -2) return null;
+  const path: Pos[] = [];
+  let cur = goalCell;
+  while (cur !== startCell) {
+    path.push({ x: cur % width, y: Math.floor(cur / width) });
+    const parent = prev[cur]!;
+    if (parent < 0) return null;
+    cur = parent;
+  }
+  path.reverse();
+  return path;
+}
+
+export function applyAction(state: RunState, action: Action): Transition {
+  if (state.phase !== 'playing') return { state, events: [] };
+
+  const events: GameEvent[] = [];
+  const next: RunState = structuredClone(state);
+  const floor = next.floor;
+  const player = floor.player;
+  const nextParity = flip(player.parity);
+
+  if (action === 'wait') {
+    if (player.flips <= 0) {
+      events.push({ type: 'blocked', reason: 'flips' });
+      return { state, events };
+    }
+    player.parity = nextParity;
+    player.flips -= 1;
+    floor.turn += 1;
+    next.steps += 1;
+    events.push({ type: 'wait', parity: nextParity });
+  } else {
+    const preview = previewMove(floor, action);
+    if (!preview.valid) {
+      events.push({ type: 'blocked', reason: preview.reason ?? 'wall', dir: action });
+      return { state, events };
+    }
+    const from: Pos = { ...player.pos };
+    const to: Pos = { ...preview.to };
+
+    if (preview.kills) {
+      const victim = floor.enemies.find((e) => e.pos.x === to.x && e.pos.y === to.y);
+      if (victim) {
+        floor.enemies = floor.enemies.filter((e) => e.id !== victim.id);
+        next.kills += 1;
+        next.score += BALANCE.score.kill;
+        events.push({ type: 'enemyKilled', enemyId: victim.id, pos: { ...to }, parity: victim.parity });
+      }
+    }
+
+    player.pos = { x: to.x, y: to.y };
+    player.parity = nextParity;
+    floor.turn += 1;
+    next.steps += 1;
+    events.push({ type: 'move', from, to, parity: nextParity });
+  }
+
+  // Tile effect at the landing cell, resolved against the new parity.
+  const landed = tileAt(floor, player.pos.x, player.pos.y)!;
+  if (landed.type === 'static' && landed.parity === player.parity) {
+    player.integrity -= 1;
+    next.integrityLost += 1;
+    events.push({
+      type: 'hurt',
+      pos: { ...player.pos },
+      amount: 1,
+      source: 'static',
+      remaining: player.integrity,
+    });
+    if (player.integrity <= 0) {
+      next.phase = 'gameOver';
+      events.push({ type: 'gameOver', floor: next.floorNumber });
+      return { state: next, events };
+    }
+  } else if (landed.type === 'capacitor' && landed.parity === player.parity && !landed.spent) {
+    landed.spent = true;
+    next.capacitorsCharged += 1;
+    next.score += BALANCE.score.capacitor;
+    events.push({ type: 'charge', pos: { ...player.pos }, value: BALANCE.score.capacitor });
+  }
+
+  // Item pickup.
+  for (const item of floor.items) {
+    if (item.collected || item.pos.x !== player.pos.x || item.pos.y !== player.pos.y) continue;
+    if (item.kind === 'shard') {
+      item.collected = true;
+      next.shardsCollected += 1;
+      next.score += BALANCE.score.shard;
+      const remaining = remainingShards(floor);
+      events.push({ type: 'shard', pos: { ...item.pos }, value: BALANCE.score.shard, remaining });
+      if (remaining === 0 && !floor.exitOpen) {
+        floor.exitOpen = true;
+        events.push({ type: 'exitOpen' });
+      }
+    } else {
+      item.collected = true;
+      next.motesCollected += 1;
+      next.score += BALANCE.score.mote;
+      events.push({ type: 'mote', pos: { ...item.pos }, value: BALANCE.score.mote });
+    }
+  }
+
+  // Exit.
+  if (player.pos.x === floor.exit.x && player.pos.y === floor.exit.y) {
+    if (floor.exitOpen) {
+      const bonus = BALANCE.score.floorClearPerFloor * next.floorNumber;
+      next.score += bonus;
+      next.phase = 'floorClear';
+      events.push({ type: 'floorClear', floor: next.floorNumber, bonus });
+      return { state: next, events };
+    }
+    if (action !== 'wait') {
+      events.push({ type: 'exitLocked', pos: { ...player.pos } });
+    }
+  }
+
+  resolveEnemyPhase(next, events);
+  return { state: next, events };
+}
+
+export function advanceFloor(state: RunState): Transition {
+  if (state.phase !== 'floorClear') return { state, events: [] };
+
+  const events: GameEvent[] = [];
+  const next: RunState = structuredClone(state);
+
+  if (next.targetFloors !== null && next.floorNumber >= next.targetFloors) {
+    const bonus = Math.max(0, next.floor.player.integrity) * BALANCE.score.winIntegrityBonus;
+    next.score += bonus;
+    next.phase = 'won';
+    events.push({ type: 'win', floor: next.floorNumber, bonus });
+    return { state: next, events };
+  }
+
+  const previousPlayer = next.floor.player;
+  const nextFloorNumber = next.floorNumber + 1;
+  const newFloor = generateFloor(next.seed, nextFloorNumber);
+  const healedIntegrity = Math.min(
+    previousPlayer.maxIntegrity,
+    previousPlayer.integrity + BALANCE.healOnFloorClear,
+  );
+  newFloor.player = {
+    pos: { ...newFloor.player.pos },
+    parity: 0,
+    integrity: healedIntegrity,
+    maxIntegrity: previousPlayer.maxIntegrity,
+    flips: BALANCE.startFlips,
+  };
+
+  next.floorNumber = nextFloorNumber;
+  next.floor = newFloor;
+  next.phase = 'playing';
+  next.shardsAvailable += newFloor.shardsTotal;
+  next.motesAvailable += newFloor.motesTotal;
+  return { state: next, events };
+}

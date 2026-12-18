@@ -1,0 +1,650 @@
+import { Sfx } from '../audio/sfx';
+import { BALANCE } from '../core/balance';
+import { activeStreak, formatMonthDay, localDayKey } from '../core/daily';
+import { applyRunResult, type SaveData } from '../core/progress';
+import { parseSeedCode, randomSeed, seedToCode } from '../core/rng';
+import { advanceFloor, applyAction, createRun, flip } from '../core/rules';
+import type { Action, GameEvent, Mode, RunState } from '../core/types';
+import { AmbientBackground } from '../render/ambient';
+import { Renderer } from '../render/renderer';
+import { loadSave, persistSave } from '../save/storage';
+import { byId, formatScore, pad2 } from './dom';
+import { installInput } from './input';
+import { buildShareText, clearedFloors, copyText } from './share';
+
+type Screen = 'title' | 'game' | 'result' | 'help';
+type HelpOrigin = 'title' | 'game' | 'result';
+
+/** Owns screen routing, run lifecycle, persistence, and UI glue. Rules stay in core/. */
+export class App {
+  private save: SaveData;
+  private state: RunState | null = null;
+  private screen: Screen = 'title';
+  private helpOrigin: HelpOrigin = 'title';
+  private resultRecorded = false;
+  private resultNewBest = false;
+
+  private readonly sfx = new Sfx();
+  private readonly renderer: Renderer;
+
+  private readonly screens: Record<Screen, HTMLElement> = {
+    title: byId('screen-title'),
+    game: byId('screen-game'),
+    result: byId('screen-result'),
+    help: byId('screen-help'),
+  };
+
+  private readonly brandBtn = byId<HTMLButtonElement>('brand-btn');
+  private readonly soundBtn = byId<HTMLButtonElement>('sound-btn');
+  private readonly helpBtn = byId<HTMLButtonElement>('help-btn');
+
+  private readonly gameMode = byId('game-mode');
+  private readonly gameSector = byId('game-sector');
+  private readonly hudScore = byId('hud-score');
+  private readonly hudIntegrity = byId('hud-integrity');
+  private readonly hudFlips = byId('hud-flips');
+  private readonly hudShards = byId('hud-shards');
+  private readonly hudMotes = byId('hud-motes');
+  private readonly hudCaps = byId('hud-caps');
+  private readonly hudKills = byId('hud-kills');
+  private readonly hudSteps = byId('hud-steps');
+
+  private readonly nextCard = byId('next-card');
+  private readonly nextCurrent = byId('next-current');
+  private readonly nextTarget = byId('next-target');
+  private readonly nextFlips = byId('next-flips');
+
+  private readonly clearOverlay = byId('clear-overlay');
+  private readonly clearKicker = byId('clear-kicker');
+  private readonly clearTitle = byId('clear-title');
+  private readonly clearBonus = byId('clear-bonus');
+  private readonly clearNote = byId('clear-note');
+  private readonly btnNextFloor = byId<HTMLButtonElement>('btn-next-floor');
+  private readonly btnNextLabel = byId('btn-next-label');
+
+  private readonly floorBanner = byId('floor-banner');
+  private readonly boardHint = byId('board-hint');
+  private readonly hurtVignette = byId('hurt-vignette');
+  private readonly touchControls = byId('touch-controls');
+  private readonly waitButton = this.touchControls.querySelector<HTMLButtonElement>('[data-action="wait"]');
+  private readonly toast = byId('toast');
+  private readonly confirmDialog = byId<HTMLDialogElement>('confirm-dialog');
+  private readonly board = byId('board');
+
+  private pendingResultTimer = 0;
+  private bannerTimer = 0;
+  private hintTimer = 0;
+  private toastTimer = 0;
+  private copyTimer = 0;
+
+  constructor() {
+    this.save = loadSave();
+    this.sfx.setEnabled(this.save.settings.sound);
+    new AmbientBackground(byId<HTMLCanvasElement>('ambient'));
+    this.renderer = new Renderer(byId<HTMLCanvasElement>('board'));
+    this.bindEvents();
+    this.updateSoundButton();
+    this.renderTitle();
+    this.showScreen('title');
+  }
+
+  // ---------------------------------------------------------------- events
+
+  private bindEvents(): void {
+    this.brandBtn.addEventListener('click', () => this.handleBrand());
+    this.soundBtn.addEventListener('click', () => this.toggleSound());
+    this.helpBtn.addEventListener('click', () => this.handleHelpButton());
+
+    byId<HTMLButtonElement>('btn-daily').addEventListener('click', () => {
+      this.sfx.unlock();
+      this.sfx.play('click');
+      this.startRun('daily');
+    });
+
+    byId<HTMLFormElement>('seed-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      this.handleFreeSubmit();
+    });
+
+    byId<HTMLButtonElement>('btn-exit').addEventListener('click', () => this.openConfirmExit());
+    this.btnNextFloor.addEventListener('click', () => this.advance());
+
+    byId<HTMLButtonElement>('btn-replay').addEventListener('click', () => this.handleReplay());
+    byId<HTMLButtonElement>('btn-copy').addEventListener('click', () => {
+      void this.handleCopy();
+    });
+    byId<HTMLButtonElement>('btn-back').addEventListener('click', () => this.showTitle());
+
+    byId<HTMLButtonElement>('help-back-btn').addEventListener('click', () => this.closeHelp());
+    byId<HTMLButtonElement>('help-start-btn').addEventListener('click', () => {
+      this.sfx.unlock();
+      this.startRun('daily');
+    });
+
+    this.confirmDialog.addEventListener('close', () => {
+      if (this.confirmDialog.returnValue === 'confirm') this.showTitle();
+    });
+
+    this.hurtVignette.addEventListener('animationend', () => {
+      this.hurtVignette.classList.remove('active');
+    });
+
+    const syncScrollState = (): void => {
+      document.body.classList.toggle('is-scrolled', window.scrollY > 8);
+    };
+    window.addEventListener('scroll', syncScrollState, { passive: true });
+    syncScrollState();
+
+    installInput({
+      canvas: this.board,
+      touchRoot: this.touchControls,
+      handlers: {
+        onAction: (action) => this.handleAction(action),
+        onSpace: () => this.handleSpace(),
+        onEnter: () => this.handleEnter(),
+        onEscape: () => this.handleEscape(),
+        onTap: () => this.handleTap(),
+        onActivity: () => {
+          this.sfx.unlock();
+        },
+        isGameplayActive: () => this.screen === 'game' && this.state?.phase === 'playing',
+      },
+    });
+  }
+
+  private handleBrand(): void {
+    if (this.screen === 'help') {
+      this.closeHelp();
+    } else if (this.screen === 'game' && this.state) {
+      this.openConfirmExit();
+    } else if (this.screen === 'result') {
+      this.showTitle();
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  private handleHelpButton(): void {
+    if (this.screen === 'help') {
+      this.closeHelp();
+    } else {
+      this.openHelp(this.screen);
+    }
+  }
+
+  private openHelp(origin: HelpOrigin): void {
+    this.helpOrigin = origin;
+    byId('help-start-btn').hidden = origin !== 'title';
+    this.showScreen('help');
+    this.blurActive();
+  }
+
+  private closeHelp(): void {
+    const origin = this.helpOrigin;
+    this.blurActive();
+    if (origin === 'game' && this.state) {
+      this.showScreen('game');
+    } else if (origin === 'result' && this.state) {
+      this.showScreen('result');
+    } else {
+      this.showTitle();
+    }
+  }
+
+  private toggleSound(): void {
+    const next = !this.save.settings.sound;
+    this.save = { ...this.save, settings: { ...this.save.settings, sound: next } };
+    persistSave(this.save);
+    this.sfx.setEnabled(next);
+    this.updateSoundButton();
+    if (next) {
+      this.sfx.unlock();
+      this.sfx.play('click');
+    }
+    this.showToast(next ? '音效已开启' : '音效已关闭');
+  }
+
+  private updateSoundButton(): void {
+    const on = this.save.settings.sound;
+    this.soundBtn.textContent = on ? '音效 开' : '音效 关';
+    this.soundBtn.setAttribute('aria-pressed', String(on));
+    this.soundBtn.classList.toggle('is-off', !on);
+  }
+
+  private showScreen(screen: Screen): void {
+    this.screen = screen;
+    document.body.dataset.screen = screen;
+    for (const name of Object.keys(this.screens) as Screen[]) {
+      this.screens[name].hidden = name !== screen;
+    }
+    this.helpBtn.textContent = screen === 'help' ? '关闭玩法' : '玩法';
+    window.scrollTo(0, 0);
+  }
+
+  private blurActive(): void {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) active.blur();
+  }
+
+  // ----------------------------------------------------------------- title
+
+  private renderTitle(): void {
+    const today = localDayKey();
+    const badge = formatMonthDay(today);
+    const progress = this.save.progress;
+
+    byId('daily-date-month').textContent = badge.month;
+    byId('daily-date-day').textContent = badge.day;
+    byId('daily-streak').textContent = String(activeStreak(progress.lastDailyDay, today, progress.dailyStreak));
+
+    const todayBest = progress.dailyBest[today];
+    byId('daily-best').textContent = todayBest !== undefined ? formatScore(todayBest) : '--';
+
+    const doneToday = progress.lastDailyDay === today;
+    byId('daily-state').hidden = !doneToday;
+    byId('btn-daily-label').textContent = doneToday ? '再次挑战今日回路' : '开始今日回路';
+
+    byId('free-best').textContent = formatScore(progress.bestFree);
+    byId('total-runs').textContent = String(progress.totalRuns);
+    byId<HTMLInputElement>('seed-input').value = '';
+  }
+
+  private handleFreeSubmit(): void {
+    const input = byId<HTMLInputElement>('seed-input');
+    const raw = input.value.trim();
+    let seed: number;
+    if (raw.length === 0) {
+      seed = randomSeed();
+    } else {
+      const parsed = parseSeedCode(raw);
+      if (parsed === null) {
+        this.showToast('种子需为 1–7 位字母或数字');
+        input.focus();
+        input.select();
+        return;
+      }
+      seed = parsed;
+    }
+    this.sfx.unlock();
+    this.sfx.play('click');
+    this.startRun('free', seed);
+  }
+
+  // ------------------------------------------------------------- run flow
+
+  private startRun(mode: Mode, seed?: number): void {
+    this.clearTimers();
+    const today = localDayKey();
+    this.state = createRun({ mode, seed, dayKey: today });
+    this.resultRecorded = false;
+    this.resultNewBest = false;
+    this.clearHurt();
+    this.hideClearOverlay();
+    this.hideHint();
+    this.showScreen('game');
+    this.renderer.attach(this.state);
+    this.updateGameUi();
+    this.showFloorBanner();
+    this.blurActive();
+  }
+
+  private handleAction(action: Action): void {
+    if (this.screen !== 'game' || !this.state) return;
+    if (this.state.phase !== 'playing') return;
+
+    const previous = this.state;
+    const { state, events } = applyAction(previous, action);
+    this.state = state;
+    this.sfx.playEvents(events);
+    this.renderer.update(state);
+    this.renderer.handleEvents(events, state);
+    this.updateGameUi();
+    this.processUiEvents(events, state);
+  }
+
+  private processUiEvents(events: readonly GameEvent[], state: RunState): void {
+    for (const event of events) {
+      switch (event.type) {
+        case 'blocked':
+          if (event.reason === 'gate') this.showHint('闸门只认相同形态的落点 — 先看「下一次」');
+          else if (event.reason === 'enemy') this.showHint('形态不匹配，无法击破这个故障体');
+          else if (event.reason === 'flips') this.showHint('翻转次数已用完，只能靠走位调整形态');
+          else if (event.reason === 'wall') this.showHint('前面是墙');
+          break;
+        case 'exitLocked':
+          this.showHint('出口被锁住了 — 先集齐本扇区所有校验位');
+          break;
+        case 'exitOpen':
+          this.showHint('出口已解锁，前往出口', 'info');
+          break;
+        case 'hurt':
+          this.flashHurt();
+          break;
+        case 'floorClear':
+          this.showClearOverlay(state, event.bonus);
+          break;
+        case 'gameOver':
+          this.scheduleResult();
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  private showClearOverlay(state: RunState, bonus: number): void {
+    const finalFloor = state.targetFloors !== null && state.floorNumber >= state.targetFloors;
+    const player = state.floor.player;
+    this.clearKicker.textContent = finalFloor ? 'FINAL SECTOR CLEAR' : 'SECTOR CLEAR';
+    this.clearTitle.textContent = `扇区 ${pad2(state.floorNumber)} 清除`;
+    this.clearBonus.textContent = `+${formatScore(bonus)}`;
+    this.clearNote.textContent = finalFloor
+      ? `完整度 ${Math.max(0, player.integrity)}/${player.maxIntegrity} 将计入结算奖励`
+      : `下一扇区：完整度 +${BALANCE.healOnFloorClear}，翻转次数恢复至 ${BALANCE.startFlips}`;
+    this.btnNextLabel.textContent = finalFloor ? '查看结算' : '进入下一扇区';
+    this.clearOverlay.hidden = false;
+    this.btnNextFloor.focus({ preventScroll: true });
+  }
+
+  private hideClearOverlay(): void {
+    this.clearOverlay.hidden = true;
+  }
+
+  private advance(): void {
+    if (this.screen !== 'game' || !this.state || this.state.phase !== 'floorClear') return;
+    const previous = this.state;
+    const { state, events } = advanceFloor(previous);
+    this.state = state;
+    this.sfx.playEvents(events);
+    this.hideClearOverlay();
+    this.blurActive();
+    this.renderer.update(state);
+    this.renderer.handleEvents(events, state);
+    this.updateGameUi();
+
+    if (state.phase === 'won') {
+      this.recordResultIfNeeded();
+      this.showResult();
+      return;
+    }
+    this.hideHint();
+    this.showFloorBanner();
+  }
+
+  private scheduleResult(): void {
+    const captured = this.state;
+    if (!captured) return;
+    window.clearTimeout(this.pendingResultTimer);
+    this.pendingResultTimer = window.setTimeout(() => {
+      if (this.state !== captured || captured.phase !== 'gameOver') return;
+      if (this.confirmDialog.open) {
+        this.scheduleResult();
+        return;
+      }
+      this.recordResultIfNeeded();
+      this.showResult();
+    }, 760);
+  }
+
+  private recordResultIfNeeded(): void {
+    if (this.resultRecorded || !this.state) return;
+    const state = this.state;
+    if (state.mode === 'free' && state.phase === 'gameOver' && state.score > this.save.progress.bestFree) {
+      this.resultNewBest = true;
+    }
+    this.save = applyRunResult(this.save, state);
+    persistSave(this.save);
+    this.resultRecorded = true;
+  }
+
+  // ------------------------------------------------------------- game HUD
+
+  private updateGameUi(): void {
+    const state = this.state;
+    if (!state) return;
+    const floor = state.floor;
+    const player = floor.player;
+    const nextParity = flip(player.parity);
+    const daily = state.mode === 'daily';
+
+    this.gameMode.textContent = daily ? '每日回路' : '自由回路';
+    this.gameMode.classList.toggle('is-free', !daily);
+    this.gameSector.textContent = daily
+      ? `扇区 ${pad2(state.floorNumber)} / ${pad2(state.targetFloors ?? BALANCE.dailyFloors)}`
+      : `扇区 ${pad2(state.floorNumber)}`;
+    this.hudScore.textContent = formatScore(state.score);
+
+    this.hudIntegrity.replaceChildren();
+    for (let i = 0; i < player.maxIntegrity; i += 1) {
+      const pip = document.createElement('i');
+      pip.className = i < player.integrity ? 'pip on' : 'pip';
+      this.hudIntegrity.appendChild(pip);
+    }
+    this.hudIntegrity.classList.toggle('is-low', player.integrity <= 1);
+    this.hudIntegrity.setAttribute('aria-label', `完整度 ${Math.max(0, player.integrity)} / ${player.maxIntegrity}`);
+
+    this.hudFlips.textContent = String(player.flips);
+    this.hudFlips.classList.toggle('is-empty', player.flips <= 0);
+
+    const collectedHere = floor.items.filter((item) => item.kind === 'shard' && item.collected).length;
+    this.hudShards.textContent = `${collectedHere}/${floor.shardsTotal}`;
+    this.hudShards.classList.toggle('is-open', floor.exitOpen);
+
+    this.hudMotes.textContent = String(state.motesCollected);
+    this.hudCaps.textContent = String(state.capacitorsCharged);
+    this.hudKills.textContent = String(state.kills);
+    this.hudSteps.textContent = String(state.steps);
+
+    this.nextCard.classList.toggle('is-zero', nextParity === 0);
+    this.nextCard.classList.toggle('is-one', nextParity === 1);
+    this.nextCurrent.textContent = String(player.parity);
+    this.nextCurrent.dataset.parity = String(player.parity);
+    this.nextTarget.textContent = String(nextParity);
+    this.nextTarget.dataset.parity = String(nextParity);
+    this.nextFlips.textContent =
+      player.flips > 0 ? `本扇区剩余翻转：${player.flips} 次` : '本扇区翻转次数已用完';
+    this.nextFlips.classList.toggle('is-empty', player.flips <= 0);
+
+    if (this.waitButton) {
+      this.waitButton.disabled = state.phase !== 'playing' || player.flips <= 0;
+      this.waitButton.setAttribute(
+        'aria-label',
+        player.flips > 0 ? '原地翻转，消耗 1 次翻转次数' : '翻转次数已用完',
+      );
+    }
+
+    this.board.setAttribute(
+      'aria-label',
+      `第 ${state.floorNumber} 扇区棋盘。当前形态 ${player.parity}，下一次落点形态 ${nextParity}，剩余翻转 ${player.flips} 次，完整度 ${Math.max(0, player.integrity)}/${player.maxIntegrity}，校验位 ${collectedHere}/${floor.shardsTotal}。`,
+    );
+  }
+
+  // --------------------------------------------------------------- result
+
+  private showResult(): void {
+    const state = this.state;
+    if (!state) return;
+    this.recordResultIfNeeded();
+    this.clearTimers();
+    this.renderer.stop();
+    this.hideClearOverlay();
+    this.hideHint();
+    this.blurActive();
+
+    const daily = state.mode === 'daily';
+    const won = state.phase === 'won';
+    const progress = this.save.progress;
+    const cleared = clearedFloors(state);
+
+    const card = byId('result-card');
+    card.classList.toggle('is-win', won);
+    card.classList.toggle('is-loss', !won);
+
+    byId('result-kicker').textContent = daily
+      ? `DAILY RUN · ${state.dayKey ?? ''}`.trim()
+      : `FREE RUN · ${seedToCode(state.seed)}`;
+    byId('result-title').textContent = won ? '回路稳定' : '信号中断';
+
+    let subtitle: string;
+    if (daily && won) {
+      const best = progress.dailyBest[state.dayKey ?? ''] ?? state.score;
+      subtitle = `今日回路已完成 · 连续完成 ${progress.dailyStreak} 天 · 今日最佳 ${formatScore(best)}`;
+    } else if (daily) {
+      const alreadyDone = state.dayKey !== null && progress.lastDailyDay === state.dayKey;
+      subtitle = alreadyDone
+        ? `今日已完成过结算 · 本次止步于扇区 ${pad2(state.floorNumber)}`
+        : `止步于扇区 ${pad2(state.floorNumber)} · 清除 ${cleared} 个扇区 · 今日回路仍可重试`;
+    } else {
+      subtitle = this.resultNewBest
+        ? `止步于扇区 ${pad2(state.floorNumber)} · 清除 ${cleared} 层 · 新纪录！`
+        : `止步于扇区 ${pad2(state.floorNumber)} · 清除 ${cleared} 层 · 历史最高 ${formatScore(progress.bestFree)}`;
+    }
+    byId('result-sub').textContent = subtitle;
+
+    byId('result-score').textContent = formatScore(state.score);
+    byId('result-floors').textContent =
+      state.targetFloors !== null ? `${cleared}/${state.targetFloors}` : String(cleared);
+    byId('result-shards').textContent = `${state.shardsCollected}/${state.shardsAvailable}`;
+    byId('result-motes').textContent = `${state.motesCollected}/${state.motesAvailable}`;
+    byId('result-kills').textContent = String(state.kills);
+    byId('result-steps').textContent = formatScore(state.steps);
+    byId('result-integrity').textContent = `${Math.max(0, state.floor.player.integrity)}/${state.floor.player.maxIntegrity}`;
+    byId('result-seed').innerHTML = `种子 · <b>${seedToCode(state.seed)}</b>`;
+    byId('btn-replay').textContent = daily ? '再次挑战今日回路' : '再来一局';
+    byId('btn-copy').textContent = '复制战绩';
+
+    this.showScreen('result');
+  }
+
+  private handleReplay(): void {
+    if (!this.state) return;
+    if (this.state.mode === 'daily') this.startRun('daily');
+    else this.startRun('free');
+  }
+
+  private async handleCopy(): Promise<void> {
+    const state = this.state;
+    if (!state) return;
+    const button = byId<HTMLButtonElement>('btn-copy');
+    const ok = await copyText(buildShareText(state));
+    window.clearTimeout(this.copyTimer);
+    if (ok) {
+      button.textContent = '已复制';
+      this.showToast('战绩已复制到剪贴板');
+    } else {
+      button.textContent = '复制失败';
+      this.showToast('复制失败，请手动记录本页信息');
+    }
+    this.copyTimer = window.setTimeout(() => {
+      button.textContent = '复制战绩';
+    }, 1600);
+  }
+
+  // ------------------------------------------------------- keyboard / misc
+
+  private handleSpace(): void {
+    if (this.confirmDialog.open) return;
+    if (this.screen !== 'game' || !this.state) return;
+    if (this.state.phase === 'floorClear') this.advance();
+    else if (this.state.phase === 'playing') this.handleAction('wait');
+  }
+
+  private handleEnter(): void {
+    if (this.confirmDialog.open) return;
+    if (this.screen === 'game' && this.state?.phase === 'floorClear') this.advance();
+  }
+
+  private handleTap(): void {
+    if (this.confirmDialog.open) return;
+    if (this.screen === 'game' && this.state?.phase === 'playing') this.handleAction('wait');
+  }
+
+  private handleEscape(): void {
+    if (this.confirmDialog.open) return;
+    if (this.screen === 'help') {
+      this.closeHelp();
+    } else if (this.screen === 'game' && this.state) {
+      this.openConfirmExit();
+    } else if (this.screen === 'result') {
+      this.showTitle();
+    }
+  }
+
+  private openConfirmExit(): void {
+    if (!this.state || this.confirmDialog.open) return;
+    if (this.state.phase !== 'playing' && this.state.phase !== 'floorClear') return;
+    this.confirmDialog.returnValue = 'cancel';
+    this.confirmDialog.showModal();
+  }
+
+  private showTitle(): void {
+    this.clearTimers();
+    this.state = null;
+    this.resultRecorded = false;
+    this.resultNewBest = false;
+    this.renderer.stop();
+    this.hideClearOverlay();
+    this.hideHint();
+    this.clearHurt();
+    this.renderTitle();
+    this.showScreen('title');
+    this.blurActive();
+  }
+
+  private showFloorBanner(): void {
+    const state = this.state;
+    if (!state) return;
+    const progress = state.targetFloors !== null ? ` / ${pad2(state.targetFloors)}` : '';
+    this.floorBanner.textContent = `SECTOR ${pad2(state.floorNumber)}${progress}`;
+    this.floorBanner.classList.remove('show');
+    void this.floorBanner.offsetWidth;
+    this.floorBanner.classList.add('show');
+    window.clearTimeout(this.bannerTimer);
+    this.bannerTimer = window.setTimeout(() => this.floorBanner.classList.remove('show'), 1500);
+  }
+
+  private showHint(text: string, tone: 'warn' | 'info' = 'warn'): void {
+    this.boardHint.textContent = text;
+    this.boardHint.classList.toggle('is-info', tone === 'info');
+    this.boardHint.classList.remove('show');
+    void this.boardHint.offsetWidth;
+    this.boardHint.classList.add('show');
+    window.clearTimeout(this.hintTimer);
+    this.hintTimer = window.setTimeout(() => this.boardHint.classList.remove('show'), 2000);
+  }
+
+  private hideHint(): void {
+    window.clearTimeout(this.hintTimer);
+    this.boardHint.classList.remove('show');
+  }
+
+  private showToast(text: string): void {
+    this.toast.textContent = text;
+    this.toast.classList.add('show');
+    window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => this.toast.classList.remove('show'), 2200);
+  }
+
+  private flashHurt(): void {
+    this.hurtVignette.classList.remove('active');
+    void this.hurtVignette.offsetWidth;
+    this.hurtVignette.classList.add('active');
+  }
+
+  private clearHurt(): void {
+    this.hurtVignette.classList.remove('active');
+  }
+
+  private clearTimers(): void {
+    window.clearTimeout(this.pendingResultTimer);
+    window.clearTimeout(this.bannerTimer);
+    window.clearTimeout(this.hintTimer);
+    window.clearTimeout(this.toastTimer);
+    window.clearTimeout(this.copyTimer);
+    this.pendingResultTimer = 0;
+    this.bannerTimer = 0;
+    this.hintTimer = 0;
+    this.toastTimer = 0;
+    this.copyTimer = 0;
+  }
+}

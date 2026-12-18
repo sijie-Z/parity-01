@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+.scratch/
+.claude/
+*.log
+.DS_Store
+Thumbs.db

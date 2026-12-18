@@ -1,0 +1,36 @@
+import type { Mode } from './types';
+
+export const BALANCE = {
+  startIntegrity: 4,
+  maxIntegrity: 4,
+  startFlips: 3,
+  healOnFloorClear: 1,
+  dailyFloors: 6,
+  score: {
+    shard: 50,
+    mote: 25,
+    capacitor: 20,
+    kill: 40,
+    floorClearPerFloor: 100,
+    winIntegrityBonus: 100,
+  },
+  generator: {
+    maxAttempts: 48,
+    maxSolveHpLoss: 3,
+    sizes: {
+      small: 9,
+      medium: 11,
+      large: 13,
+    },
+  },
+} as const;
+
+export function floorSizeFor(floorNumber: number): number {
+  if (floorNumber <= 2) return BALANCE.generator.sizes.small;
+  if (floorNumber <= 6) return BALANCE.generator.sizes.medium;
+  return BALANCE.generator.sizes.large;
+}
+
+export function targetFloorsFor(mode: Mode): number | null {
+  return mode === 'daily' ? BALANCE.dailyFloors : null;
+}
