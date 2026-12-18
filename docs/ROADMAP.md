@@ -16,7 +16,7 @@
 - [x] localStorage 存档与损坏数据归一化
 - [x] 53 项 Vitest 测试（规则、求解器、生成器质量、每日、进度、RNG）
 - [x] 文档（README、架构、路线图、开发日志、更新日志）与 CI / Pages 工作流
-- [~] 创建 GitHub 仓库、首次推送、启用 GitHub Pages（等待 `gh auth login`）
+- [x] 创建 GitHub 仓库、首次推送、启用 GitHub Pages（2026-12-19：<https://github.com/sijie-Z/parity-01> · <https://sijie-z.github.io/parity-01/>）
 
 ## 下一项候选
 
@@ -74,8 +74,8 @@
   - `scripts/balance-report.ts` + `npm run report`：对 N 个种子 × 前 6 层用求解器统计步数、静态伤害、闸门/翻转使用、兜底次数，输出 markdown 到 `.scratch/` 或终端，用于调参。
 - [ ] **D3 楼层可视化脚本**
   - `npm run floor -- --seed 123 --floor 4` 在终端打印 ASCII 地图与可解性结果，方便设计评审与调试。
-- [ ] **D4 发布在线试玩**
-  - 创建 GitHub 仓库并推送；启用 Pages（GitHub Actions）；确认 CI 与 Deploy 工作流通过；README 在线链接可用。
+- [x] **D4 发布在线试玩**（2026-12-19 完成）
+  - 仓库 <https://github.com/sijie-Z/parity-01>；GitHub Actions 方式部署 Pages：<https://sijie-z.github.io/parity-01/>；CI 与 Deploy 工作流通过，线上桌面 / 移动端冒烟通过。
 - [ ] **D5 性能与体积预算**
   - 记录构建体积基线（当前 JS gzip ≈ 19 KB、CSS gzip ≈ 7 KB）；新增 `npm run size` 检查，超出预算时提醒。
 
@@ -90,11 +90,11 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **D4** 发布在线试玩（等 `gh` 登录完成即可收尾）
-2. **A1** 层间模块三选一 —— 单日可完成的玩法深度提升
-3. **A2** 哨兵 —— 让战斗从「追逃」多出「视线」维度（先做设计小样与规则测试）
-4. **B1** 每日评级与分享 —— 强化每日回路的可分享性
-5. **B3** 续玩存档 —— 消除刷新丢进度的体验缺口
+1. **A1** 层间模块三选一 —— 单日可完成的玩法深度提升
+2. **A2** 哨兵 —— 让战斗从「追逃」多出「视线」维度（先做设计小样与规则测试）
+3. **B1** 每日评级与分享 —— 强化每日回路的可分享性
+4. **B3** 续玩存档 —— 消除刷新丢进度的体验缺口
+5. **D1** 自动化 E2E —— 用固定种子的脚本化动作序列守住核心流程
 
 ## 明确不做
 

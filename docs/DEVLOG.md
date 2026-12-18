@@ -29,11 +29,15 @@
   - 触屏：屏幕方向键、点按棋盘翻转、滑动移动均生效；390×844 下标题 / 游戏 / 结算布局完整。
 - 截图：`docs/screenshots/`（标题、游戏、玩法、移动端标题与游戏画面）。
 
-### 阻塞与待办
+### 发布收尾（同日晚些时候）
 
-- GitHub 仓库创建与首次推送：本机官方 `gh` 未登录，SSH 推送可用但新建仓库需要 API 登录授权；`npm` 安装的 `gh` 同名包遮蔽了 PATH 中的官方 CLI（需使用 `C:\Program Files\GitHub CLI\gh.exe`）。代码、git 历史、远端地址与工作流已就绪，登录后即可建仓、推送并启用 Pages。
-- 在线试玩链接与 Pages 启用状态待推送后确认。
+- 通过 `gh auth login --web` 设备授权登录官方 GitHub CLI 后，创建公开仓库 <https://github.com/sijie-Z/parity-01> 并推送 `main`（首发提交 `f711a5d`）。
+- 以 GitHub Actions 方式启用 GitHub Pages：在线试玩 <https://sijie-z.github.io/parity-01/>；CI（typecheck / test / build）与 Deploy 工作流首次运行均成功。
+- 线上生产构建冒烟：桌面 1280×800（开局、移动、空格翻转）与移动端 390×844（点按开始、方向键移动、无横向溢出）均通过，控制台零报错，`window.__parityApp` 未出现在生产包中。
+- 将工作流 Action 升级至当前主版本（`checkout@v7`、`setup-node@v7`、`configure-pages@v6`、`upload-pages-artifact@v5`、`deploy-pages@v5`），消除 Node 20 弃用警告。
+- 每日定时任务：`mcp__scheduled-tasks__create_scheduled_task` 调用被 auto 模式的权限分类拦截，等待用户允许后创建（拟定 id `parity-01-daily-dev`，每天 10:17 本地时间；任务说明见 `CLAUDE.md`）。
 
 ### 下一步
 
-- 按路线图推荐顺序：**D4** 完成发布 → **A1** 层间模块三选一 → **A2** 哨兵 → **B1** 每日评级与分享 → **B3** 续玩存档。
+- 按路线图推荐顺序：**A1** 层间模块三选一 → **A2** 哨兵 → **B1** 每日评级与分享 → **B3** 续玩存档 → **D1** 自动化 E2E。
+- 在每日定时任务获批前，可由用户每天招呼一声，或手动触发迭代。

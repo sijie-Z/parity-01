@@ -8,8 +8,9 @@
 - **目录**：`D:\Desktop\MyProjects\Game\01`（Git 仓库根目录 = 项目根目录）。**所有产出必须留在这个目录内**，不要写改目录外的文件。
 - **技术栈**：Vite 8 + TypeScript 7 + Vitest 5 + Canvas 2D + WebAudio；零运行时依赖。Node ≥ 22.12。
 - **远端**：`origin` → `git@github.com:sijie-Z/parity-01.git`（SSH），主分支 `main`。
-- **在线地址**（Pages 启用后）：https://sijie-z.github.io/parity-01/
-- **版本**：v0.1.0（2026-12-19 首发）。
+- **在线地址**：https://sijie-z.github.io/parity-01/ （GitHub Pages，GitHub Actions 部署；推送到 `main` 后由 `deploy.yml` 自动发布）。
+- **仓库**：https://github.com/sijie-Z/parity-01 （public）。
+- **版本**：v0.1.0（2026-12-19 首发并上线）。
 
 ## 每日迭代流程（默认工作方式）
 
@@ -68,4 +69,4 @@ npm run preview    # 预览生产构建（http://127.0.0.1:4173）
 
 ## 已完成迭代
 
-- 2026-12-19：v0.1.0 首发（详见 `docs/DEVLOG.md` 与 `CHANGELOG.md`）。
+- 2026-12-19：v0.1.0 首发；创建公开仓库、启用 GitHub Pages 并上线（D4 完成）。详见 `docs/DEVLOG.md` 与 `CHANGELOG.md`。
