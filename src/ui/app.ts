@@ -235,7 +235,9 @@ export class App {
 
     byId('daily-date-month').textContent = badge.month;
     byId('daily-date-day').textContent = badge.day;
-    byId('daily-streak').textContent = String(activeStreak(progress.lastDailyDay, today, progress.dailyStreak));
+    byId('daily-streak').textContent = String(
+      activeStreak(progress.lastDailyDay, today, progress.dailyStreak),
+    );
 
     const todayBest = progress.dailyBest[today];
     byId('daily-best').textContent = todayBest !== undefined ? formatScore(todayBest) : '--';
@@ -421,7 +423,10 @@ export class App {
       this.hudIntegrity.appendChild(pip);
     }
     this.hudIntegrity.classList.toggle('is-low', player.integrity <= 1);
-    this.hudIntegrity.setAttribute('aria-label', `完整度 ${Math.max(0, player.integrity)} / ${player.maxIntegrity}`);
+    this.hudIntegrity.setAttribute(
+      'aria-label',
+      `完整度 ${Math.max(0, player.integrity)} / ${player.maxIntegrity}`,
+    );
 
     this.hudFlips.textContent = String(player.flips);
     this.hudFlips.classList.toggle('is-empty', player.flips <= 0);
@@ -508,7 +513,8 @@ export class App {
     byId('result-motes').textContent = `${state.motesCollected}/${state.motesAvailable}`;
     byId('result-kills').textContent = String(state.kills);
     byId('result-steps').textContent = formatScore(state.steps);
-    byId('result-integrity').textContent = `${Math.max(0, state.floor.player.integrity)}/${state.floor.player.maxIntegrity}`;
+    byId('result-integrity').textContent =
+      `${Math.max(0, state.floor.player.integrity)}/${state.floor.player.maxIntegrity}`;
     byId('result-seed').innerHTML = `种子 · <b>${seedToCode(state.seed)}</b>`;
     byId('btn-replay').textContent = daily ? '再次挑战今日回路' : '再来一局';
     byId('btn-copy').textContent = '复制战绩';

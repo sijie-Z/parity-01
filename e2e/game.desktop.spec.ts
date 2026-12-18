@@ -1,0 +1,197 @@
+import { expect, test } from '@playwright/test';
+import { parseSeedCode } from '../src/core/rng';
+import { createRun } from '../src/core/rules';
+import {
+  buildDailyPlan,
+  FIXED_DAY_KEY,
+  FIXED_TIME,
+  formatScore,
+  planGameOver,
+  pressActions,
+  readSave,
+} from './helpers';
+
+test.describe('PARITY//01 desktop flows', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(FIXED_TIME);
+  });
+
+  test('renders the title screen with working daily/free entries', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle(/PARITY\/\/01/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('#btn-daily-label')).toHaveText('开始今日回路');
+    await expect(page.locator('#btn-daily')).toBeVisible();
+    await expect(page.locator('#seed-input')).toHaveValue('');
+    await expect(page.locator('#screen-game')).toBeHidden();
+    await expect(page.locator('#touch-controls')).toBeHidden();
+  });
+
+  test('clears the full daily run via real keyboard input and persists the streak', async ({ page }) => {
+    const plan = buildDailyPlan(FIXED_DAY_KEY);
+    expect(plan.floors).toHaveLength(6);
+
+    await page.goto('/');
+    await page.click('#btn-daily');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('每日回路');
+    await expect(page.locator('#game-sector')).toHaveText('扇区 01 / 06');
+
+    for (let index = 0; index < plan.floors.length; index += 1) {
+      const actions = plan.floors[index]!;
+      const floorNumber = index + 1;
+      await expect(page.locator('#game-sector')).toContainText(`扇区 0${floorNumber} / 06`);
+      await pressActions(page, actions);
+
+      const overlay = page.locator('#clear-overlay');
+      await expect(overlay).toBeVisible();
+      await expect(page.locator('#clear-title')).toHaveText(`扇区 0${floorNumber} 清除`);
+      const finalFloor = floorNumber === 6;
+      await expect(page.locator('#btn-next-label')).toHaveText(finalFloor ? '查看结算' : '进入下一扇区');
+      await page.click('#btn-next-floor');
+    }
+
+    const finalState = plan.finalState;
+    const expectedScore = formatScore(finalState.score);
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#result-card')).toHaveClass(/is-win/);
+    await expect(page.locator('#result-title')).toHaveText('回路稳定');
+    await expect(page.locator('#result-kicker')).toHaveText(`DAILY RUN · ${FIXED_DAY_KEY}`);
+    await expect(page.locator('#result-score')).toHaveText(expectedScore);
+    await expect(page.locator('#result-floors')).toHaveText('6/6');
+    await expect(page.locator('#result-shards')).toHaveText('14/14');
+    await expect(page.locator('#result-motes')).toHaveText(
+      `${finalState.motesCollected}/${finalState.motesAvailable}`,
+    );
+    await expect(page.locator('#result-steps')).toHaveText(formatScore(finalState.steps));
+    await expect(page.locator('#result-integrity')).toHaveText('4/4');
+    await expect(page.locator('#result-sub')).toContainText('连续完成 1 天');
+    await expect(page.locator('#btn-replay')).toHaveText('再次挑战今日回路');
+
+    const save = await readSave(page);
+    expect(save?.progress.dailyStreak).toBe(1);
+    expect(save?.progress.lastDailyDay).toBe(FIXED_DAY_KEY);
+    expect(save?.progress.dailyBest[FIXED_DAY_KEY]).toBe(finalState.score);
+    expect(save?.progress.totalWins).toBe(1);
+    expect(save?.progress.totalRuns).toBe(1);
+
+    await page.click('#btn-copy');
+    await expect(page.locator('#btn-copy')).toHaveText('已复制');
+    await expect(page.locator('#toast')).toContainText('已复制');
+
+    await page.click('#btn-back');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#daily-streak')).toHaveText('1');
+    await expect(page.locator('#daily-best')).toHaveText(expectedScore);
+    await expect(page.locator('#daily-state')).toBeVisible();
+    await expect(page.locator('#btn-daily-label')).toHaveText('再次挑战今日回路');
+  });
+
+  test('validates custom seeds, starts a free run, and guards exit with a dialog', async ({ page }) => {
+    await page.goto('/');
+
+    await page.fill('#seed-input', '!!');
+    await page.click('#btn-free');
+    await expect(page.locator('#toast')).toContainText('种子需为 1–7 位字母或数字');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#seed-input')).toBeFocused();
+
+    await page.fill('#seed-input', 'ABC');
+    await page.click('#btn-free');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('自由回路');
+    await expect(page.locator('#game-sector')).toHaveText('扇区 01');
+
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('#hud-steps')).toHaveText('1');
+    await expect(page.locator('#next-target')).toHaveText('0');
+
+    await page.keyboard.press('Space');
+    await expect(page.locator('#hud-flips')).toHaveText('2');
+    await expect(page.locator('#hud-steps')).toHaveText('2');
+    await expect(page.locator('#next-target')).toHaveText('1');
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#confirm-dialog')).toBeVisible();
+    await page.click('#confirm-cancel');
+    await expect(page.locator('#confirm-dialog')).toBeHidden();
+    await expect(page.locator('#screen-game')).toBeVisible();
+
+    await page.click('#btn-exit');
+    await expect(page.locator('#confirm-dialog')).toBeVisible();
+    await page.click('#confirm-ok');
+    await expect(page.locator('#confirm-dialog')).toBeHidden();
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#seed-input')).toHaveValue('');
+  });
+
+  test('ends a free run on zero integrity and records the best score', async ({ page }) => {
+    const seed = parseSeedCode('ABC')!;
+    const actions = planGameOver(createRun({ mode: 'free', seed }));
+    expect(actions).not.toBeNull();
+
+    await page.goto('/');
+    await page.fill('#seed-input', 'ABC');
+    await page.click('#btn-free');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await pressActions(page, actions!);
+
+    await expect(page.locator('#screen-result')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('#result-card')).toHaveClass(/is-loss/);
+    await expect(page.locator('#result-title')).toHaveText('信号中断');
+    await expect(page.locator('#result-kicker')).toHaveText('FREE RUN · 0000ABC');
+    await expect(page.locator('#result-integrity')).toHaveText('0/4');
+    await expect(page.locator('#result-floors')).toHaveText('0');
+    await expect(page.locator('#result-sub')).toContainText('新纪录');
+    await expect(page.locator('#btn-replay')).toHaveText('再来一局');
+
+    const save = await readSave(page);
+    expect(save?.progress.bestFree).toBeGreaterThan(0);
+    expect(save?.progress.totalRuns).toBe(1);
+    expect(save?.progress.dailyStreak).toBe(0);
+
+    const firstBest = save!.progress.bestFree;
+    await page.click('#btn-replay');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('自由回路');
+    await expect(page.locator('#hud-score')).toHaveText('0');
+    expect(firstBest).toBeGreaterThan(0);
+  });
+
+  test('help screen keeps run state when opened from a game', async ({ page }) => {
+    await page.goto('/');
+
+    await page.click('#help-btn');
+    await expect(page.locator('#screen-help')).toBeVisible();
+    await expect(page.locator('#help-start-btn')).toBeVisible();
+    await expect(page.locator('#help-btn')).toHaveText('关闭玩法');
+    await page.click('#help-back-btn');
+    await expect(page.locator('#screen-title')).toBeVisible();
+
+    await page.click('#btn-daily');
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('#hud-steps')).toHaveText('1');
+    await page.click('#help-btn');
+    await expect(page.locator('#screen-help')).toBeVisible();
+    await expect(page.locator('#help-start-btn')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#hud-steps')).toHaveText('1');
+    await expect(page.locator('#hud-flips')).toHaveText('3');
+  });
+
+  test('mutes and restores sound with persistence', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#sound-btn')).toHaveText('音效 开');
+    await page.click('#sound-btn');
+    await expect(page.locator('#sound-btn')).toHaveText('音效 关');
+    await expect(page.locator('#sound-btn')).toHaveAttribute('aria-pressed', 'false');
+    expect((await readSave(page))?.settings.sound).toBe(false);
+
+    await page.reload();
+    await expect(page.locator('#sound-btn')).toHaveText('音效 关');
+    await page.click('#sound-btn');
+    await expect(page.locator('#sound-btn')).toHaveText('音效 开');
+    expect((await readSave(page))?.settings.sound).toBe(true);
+  });
+});

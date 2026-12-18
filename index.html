@@ -39,7 +39,9 @@
               <p class="eyebrow"><span class="pulse-dot"></span> TURN-BASED MICRO-ROGUELIKE</p>
               <h1 id="title-heading" class="logo" aria-label="PARITY 01">
                 <span class="logo-word">PARITY</span>
-                <span class="logo-num"><span class="slash">//</span><span class="z">0</span><span class="o">1</span></span>
+                <span class="logo-num"
+                  ><span class="slash">//</span><span class="z">0</span><span class="o">1</span></span
+                >
               </h1>
               <p class="logo-cn">零一回路</p>
               <p class="tagline">每一步，都翻转世界。</p>
@@ -124,7 +126,7 @@
             </section>
 
             <footer class="title-foot">
-              <span>v0.1.0 · MIT License</span>
+              <span>v0.2.0 · MIT License</span>
               <span class="sep">/</span>
               <span>方向键或 WASD 移动 · 空格原地翻转 · 支持触屏滑动</span>
             </footer>
@@ -184,13 +186,24 @@
 
               <div id="touch-controls" class="touch-controls" aria-label="触屏方向控制">
                 <button class="dpad dpad-up" data-action="up" type="button" aria-label="向上移动">▲</button>
-                <button class="dpad dpad-left" data-action="left" type="button" aria-label="向左移动">◀</button>
-                <button class="dpad dpad-wait" data-action="wait" type="button" aria-label="原地翻转，消耗 1 次翻转次数">
+                <button class="dpad dpad-left" data-action="left" type="button" aria-label="向左移动">
+                  ◀
+                </button>
+                <button
+                  class="dpad dpad-wait"
+                  data-action="wait"
+                  type="button"
+                  aria-label="原地翻转，消耗 1 次翻转次数"
+                >
                   <span>翻转</span>
                   <small>WAIT</small>
                 </button>
-                <button class="dpad dpad-right" data-action="right" type="button" aria-label="向右移动">▶</button>
-                <button class="dpad dpad-down" data-action="down" type="button" aria-label="向下移动">▼</button>
+                <button class="dpad dpad-right" data-action="right" type="button" aria-label="向右移动">
+                  ▶
+                </button>
+                <button class="dpad dpad-down" data-action="down" type="button" aria-label="向下移动">
+                  ▼
+                </button>
               </div>
             </div>
 
@@ -212,7 +225,9 @@
                   </div>
                 </div>
                 <p class="next-rule">
-                  <span class="next-rule-text">闸门、干扰区、电容格、故障体都按<b>下一次落点</b>的形态结算。</span>
+                  <span class="next-rule-text"
+                    >闸门、干扰区、电容格、故障体都按<b>下一次落点</b>的形态结算。</span
+                  >
                   <span id="next-flips" class="next-flips">本扇区剩余翻转：3 次</span>
                 </p>
               </section>
@@ -220,10 +235,22 @@
               <section class="panel-card details-card">
                 <h3>本局记录</h3>
                 <dl class="detail-grid">
-                  <div><dt>数据核</dt><dd id="hud-motes">0</dd></div>
-                  <div><dt>电容格</dt><dd id="hud-caps">0</dd></div>
-                  <div><dt>击破故障体</dt><dd id="hud-kills">0</dd></div>
-                  <div><dt>步数</dt><dd id="hud-steps">0</dd></div>
+                  <div>
+                    <dt>数据核</dt>
+                    <dd id="hud-motes">0</dd>
+                  </div>
+                  <div>
+                    <dt>电容格</dt>
+                    <dd id="hud-caps">0</dd>
+                  </div>
+                  <div>
+                    <dt>击破故障体</dt>
+                    <dd id="hud-kills">0</dd>
+                  </div>
+                  <div>
+                    <dt>步数</dt>
+                    <dd id="hud-steps">0</dd>
+                  </div>
                 </dl>
               </section>
 
@@ -283,12 +310,30 @@
             </div>
 
             <dl class="result-stats">
-              <div><dt>清除扇区</dt><dd id="result-floors">0/6</dd></div>
-              <div><dt>校验位</dt><dd id="result-shards">0/0</dd></div>
-              <div><dt>数据核</dt><dd id="result-motes">0/0</dd></div>
-              <div><dt>击破故障体</dt><dd id="result-kills">0</dd></div>
-              <div><dt>步数</dt><dd id="result-steps">0</dd></div>
-              <div><dt>剩余完整度</dt><dd id="result-integrity">0/4</dd></div>
+              <div>
+                <dt>清除扇区</dt>
+                <dd id="result-floors">0/6</dd>
+              </div>
+              <div>
+                <dt>校验位</dt>
+                <dd id="result-shards">0/0</dd>
+              </div>
+              <div>
+                <dt>数据核</dt>
+                <dd id="result-motes">0/0</dd>
+              </div>
+              <div>
+                <dt>击破故障体</dt>
+                <dd id="result-kills">0</dd>
+              </div>
+              <div>
+                <dt>步数</dt>
+                <dd id="result-steps">0</dd>
+              </div>
+              <div>
+                <dt>剩余完整度</dt>
+                <dd id="result-integrity">0/4</dd>
+              </div>
             </dl>
 
             <p id="result-seed" class="result-seed">种子 · <b>0000000</b></p>
@@ -313,17 +358,27 @@
             <article class="help-step">
               <span class="step-no">01</span>
               <h2>行动即翻转</h2>
-              <p>每次移动或原地翻转，形态都在 <b class="z">0</b> ↔ <b class="o">1</b> 互换。所有结算都用你<strong>行动后的新形态</strong>，也就是棋盘侧栏的「下一次落点」。</p>
+              <p>
+                每次移动或原地翻转，形态都在 <b class="z">0</b> ↔
+                <b class="o">1</b>
+                互换。所有结算都用你<strong>行动后的新形态</strong>，也就是棋盘侧栏的「下一次落点」。
+              </p>
             </article>
             <article class="help-step">
               <span class="step-no">02</span>
               <h2>翻转次数是资源</h2>
-              <p>棋盘上<b>移动</b>不耗次数；<b>原地翻转</b>每次消耗 1 次（每扇区只有 3 次）。形态不对时，是花一次翻转、绕一段路，还是干脆卖 1 点完整度，由你决定。</p>
+              <p>
+                棋盘上<b>移动</b>不耗次数；<b>原地翻转</b>每次消耗 1 次（每扇区只有 3
+                次）。形态不对时，是花一次翻转、绕一段路，还是干脆卖 1 点完整度，由你决定。
+              </p>
             </article>
             <article class="help-step">
               <span class="step-no">03</span>
               <h2>集齐校验位，抵达出口</h2>
-              <p>收集本扇区全部校验位后出口解锁，踏入即清除扇区。完整度归零则回路中断；每清一层恢复 1 点完整度，翻转次数回满。</p>
+              <p>
+                收集本扇区全部校验位后出口解锁，踏入即清除扇区。完整度归零则回路中断；每清一层恢复 1
+                点完整度，翻转次数回满。
+              </p>
             </article>
           </div>
 
@@ -332,13 +387,57 @@
               <p class="mode-kicker">BOARD</p>
               <h2>棋盘上的东西</h2>
               <ul class="help-legend">
-                <li><span class="glyph glyph-shard" aria-hidden="true">◆</span><div><b>校验位</b><span>本扇区必须全部收集，每枚 +50 分；最后一枚入手时出口立刻解锁。</span></div></li>
-                <li><span class="glyph glyph-exit" aria-hidden="true">⇥</span><div><b>出口</b><span>锁定时只是普通地板；解锁后踏入即完成本扇区，并获得 100 × 扇区号 的分数。</span></div></li>
-                <li><span class="glyph glyph-gate z" aria-hidden="true">0</span><div><b>闸门 0 / 1</b><span>下一形态与门号相同才可通过；门号不同会被挡下（不消耗回合）。闸门也会挡住故障体。</span></div></li>
-                <li><span class="glyph glyph-static o" aria-hidden="true">1</span><div><b>干扰区 0 / 1</b><span>以相同形态落入 −1 完整度；形态不同则安全。站在干扰区上原地翻转也可能被电。</span></div></li>
-                <li><span class="glyph glyph-cap z" aria-hidden="true">◇</span><div><b>电容格 0 / 1</b><span>首次以相同形态落入 +20 分，之后变成空壳。侧栏会标出当前可充能的电容。</span></div></li>
-                <li><span class="glyph glyph-glitch o" aria-hidden="true">1</span><div><b>故障体 0 / 1</b><span>以相同形态走入即击破 +40 分；形态不同则会被弹开。它每回合朝你走一步，相邻时若你的当前形态与它相同就会被攻击 −1 完整度，不同则攻击抵消。</span></div></li>
-                <li><span class="glyph glyph-mote" aria-hidden="true">✦</span><div><b>数据核</b><span>可选收集品，每颗 +25 分。</span></div></li>
+                <li>
+                  <span class="glyph glyph-shard" aria-hidden="true">◆</span>
+                  <div>
+                    <b>校验位</b><span>本扇区必须全部收集，每枚 +50 分；最后一枚入手时出口立刻解锁。</span>
+                  </div>
+                </li>
+                <li>
+                  <span class="glyph glyph-exit" aria-hidden="true">⇥</span>
+                  <div>
+                    <b>出口</b
+                    ><span>锁定时只是普通地板；解锁后踏入即完成本扇区，并获得 100 × 扇区号 的分数。</span>
+                  </div>
+                </li>
+                <li>
+                  <span class="glyph glyph-gate z" aria-hidden="true">0</span>
+                  <div>
+                    <b>闸门 0 / 1</b
+                    ><span
+                      >下一形态与门号相同才可通过；门号不同会被挡下（不消耗回合）。闸门也会挡住故障体。</span
+                    >
+                  </div>
+                </li>
+                <li>
+                  <span class="glyph glyph-static o" aria-hidden="true">1</span>
+                  <div>
+                    <b>干扰区 0 / 1</b
+                    ><span>以相同形态落入 −1 完整度；形态不同则安全。站在干扰区上原地翻转也可能被电。</span>
+                  </div>
+                </li>
+                <li>
+                  <span class="glyph glyph-cap z" aria-hidden="true">◇</span>
+                  <div>
+                    <b>电容格 0 / 1</b
+                    ><span>首次以相同形态落入 +20 分，之后变成空壳。侧栏会标出当前可充能的电容。</span>
+                  </div>
+                </li>
+                <li>
+                  <span class="glyph glyph-glitch o" aria-hidden="true">1</span>
+                  <div>
+                    <b>故障体 0 / 1</b
+                    ><span
+                      >以相同形态走入即击破 +40
+                      分；形态不同则会被弹开。它每回合朝你走一步，相邻时若你的当前形态与它相同就会被攻击 −1
+                      完整度，不同则攻击抵消。</span
+                    >
+                  </div>
+                </li>
+                <li>
+                  <span class="glyph glyph-mote" aria-hidden="true">✦</span>
+                  <div><b>数据核</b><span>可选收集品，每颗 +25 分。</span></div>
+                </li>
               </ul>
             </section>
 
@@ -346,14 +445,26 @@
               <section class="help-card">
                 <p class="mode-kicker">MODES</p>
                 <h2>两种回路</h2>
-                <p><b>每日回路</b>：按本地日期生成固定种子，共 6 个扇区。同一天所有玩家拿到同一张地图；完成全部扇区可延续连续完成天数。</p>
-                <p><b>自由回路</b>：无限扇区，越深越难，挑战最高分。可以留空随机开局，也可以输入 1–7 位种子复现好友的地图。</p>
+                <p>
+                  <b>每日回路</b>：按本地日期生成固定种子，共 6
+                  个扇区。同一天所有玩家拿到同一张地图；完成全部扇区可延续连续完成天数。
+                </p>
+                <p>
+                  <b>自由回路</b>：无限扇区，越深越难，挑战最高分。可以留空随机开局，也可以输入 1–7
+                  位种子复现好友的地图。
+                </p>
               </section>
               <section class="help-card">
                 <p class="mode-kicker">CONTROLS</p>
                 <h2>操作</h2>
-                <p><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动；<kbd>Space</kbd> / <kbd>.</kbd> / <kbd>E</kbd> 原地翻转；<kbd>Esc</kbd> 退出本局。</p>
-                <p>触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地。</p>
+                <p>
+                  <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd
+                  ><kbd>D</kbd> 移动；<kbd>Space</kbd> / <kbd>.</kbd> / <kbd>E</kbd> 原地翻转；<kbd>Esc</kbd>
+                  退出本局。
+                </p>
+                <p>
+                  触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地。
+                </p>
               </section>
             </div>
           </div>

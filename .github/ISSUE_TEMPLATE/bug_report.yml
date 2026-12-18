@@ -1,0 +1,57 @@
+name: Bug 报告
+description: 报告游戏、界面、构建或文档中的问题
+title: 'bug: '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请先搜索是否已有相同 Issue，并尽量附上可复现的信息。
+        在线试玩：https://sijie-z.github.io/parity-01/
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 问题描述
+      description: 发生了什么？你期望发生什么？
+      placeholder: 在每日回路第 2 层，我按下……
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 请按顺序列出最小复现步骤；如果使用了自定义种子，请写出种子码。
+      placeholder: |
+        1. 打开……
+        2. 选择……
+        3. 按……
+    validations:
+      required: true
+  - type: input
+    id: seed
+    attributes:
+      label: 模式 / 种子 / 扇区（如适用）
+      placeholder: 每日回路 2026-12-19 · 扇区 3 / 自由回路 种子 0000ABC
+  - type: input
+    id: environment
+    attributes:
+      label: 环境
+      description: 浏览器与版本、操作系统、屏幕宽度；如果与本地开发有关请写 Node 版本。
+      placeholder: Chrome 140 / Windows 11 / 1280×800
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 控制台报错或截图
+      description: 可粘贴开发者工具 Console 报错或拖入截图。
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索现有 Issue，没有找到重复项。
+          required: true
+        - label: 这不是安全漏洞（安全问题请按 SECURITY.md 私下报告）。
+          required: true

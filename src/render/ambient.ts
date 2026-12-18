@@ -30,7 +30,8 @@ export class AmbientBackground {
     if (!ctx) throw new Error('AmbientBackground: 2D context unavailable');
     this.ctx = ctx;
     this.reducedMotion =
-      typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.resize();
     window.addEventListener('resize', () => this.resize());
     if (this.reducedMotion) {

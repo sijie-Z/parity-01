@@ -80,7 +80,12 @@ export function normalizeSave(raw: unknown): SaveData {
   const dailyBestRaw = isRecord(progress.dailyBest) ? progress.dailyBest : {};
   const dailyBest: Record<string, number> = {};
   for (const [key, value] of Object.entries(dailyBestRaw)) {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(key) && typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+    if (
+      /^\d{4}-\d{2}-\d{2}$/.test(key) &&
+      typeof value === 'number' &&
+      Number.isFinite(value) &&
+      value >= 0
+    ) {
       dailyBest[key] = value;
     }
   }

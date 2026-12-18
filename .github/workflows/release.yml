@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test
+      - run: npm run build
+      - name: Package web build
+        run: |
+          cd dist
+          zip -r "../parity-01-${GITHUB_REF_NAME}.zip" .
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" "parity-01-${GITHUB_REF_NAME}.zip#Web build (dist / zip)" \
+            --title "PARITY//01 ${GITHUB_REF_NAME}" \
+            --generate-notes \
+            --verify-tag

@@ -118,7 +118,9 @@ function tryGenerate(rng: Rng, floorNumber: number): FloorState | null {
   let maxDist = 0;
   for (const cell of reachable) maxDist = Math.max(maxDist, dist[k(cell.x, cell.y)]!);
   const farThreshold = Math.max(3, Math.ceil(maxDist * 0.65));
-  let exitCandidates = reachable.filter((c) => dist[k(c.x, c.y)]! >= farThreshold && manhattan(c, start) >= 3);
+  let exitCandidates = reachable.filter(
+    (c) => dist[k(c.x, c.y)]! >= farThreshold && manhattan(c, start) >= 3,
+  );
   if (exitCandidates.length === 0) {
     exitCandidates = reachable.filter((c) => dist[k(c.x, c.y)]! >= 3);
   }
@@ -161,12 +163,7 @@ function tryGenerate(rng: Rng, floorNumber: number): FloorState | null {
   for (let i = 0; i < params.hazardPatches; i += 1) {
     const baseCandidates = reachable.filter((c) => {
       const cell = k(c.x, c.y);
-      return (
-        at(c.x, c.y).type === 'floor' &&
-        !used.has(cell) &&
-        dist[cell]! >= 2 &&
-        manhattan(c, exit) >= 2
-      );
+      return at(c.x, c.y).type === 'floor' && !used.has(cell) && dist[cell]! >= 2 && manhattan(c, exit) >= 2;
     });
     if (baseCandidates.length === 0) break;
     const parity = randomParity(rng);

@@ -1,0 +1,7 @@
+# Default owners for everything in the repository.
+* @sijie-Z
+
+# Core rules and generated content need extra care.
+/src/core/ @sijie-Z
+/.github/ @sijie-Z
+/docs/ @sijie-Z

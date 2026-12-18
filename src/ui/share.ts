@@ -8,9 +8,7 @@ export function clearedFloors(state: RunState): number {
 
 export function buildShareText(state: RunState): string {
   const daily = state.mode === 'daily';
-  const modeLine = daily
-    ? `PARITY//01 · 每日回路 ${state.dayKey ?? ''}`.trim()
-    : `PARITY//01 · 自由回路`;
+  const modeLine = daily ? `PARITY//01 · 每日回路 ${state.dayKey ?? ''}`.trim() : `PARITY//01 · 自由回路`;
   const outcome = state.phase === 'won' ? '回路稳定' : '信号中断';
   const cleared = clearedFloors(state);
   const floorProgress = state.targetFloors !== null ? `${cleared}/${state.targetFloors}` : `${cleared}`;

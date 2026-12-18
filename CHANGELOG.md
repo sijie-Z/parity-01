@@ -4,6 +4,29 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
+### Added
+
+- **Git Flow**：`develop` 设为默认集成分支，`main` 只保留稳定发布版本；新增 [docs/GIT_FLOW.md](docs/GIT_FLOW.md)、PR 模板与 Issue 表单。`main` 与 `develop` 开启分支保护：禁止直接推送，PR 必须通过 `lint`、`unit`、`build`、`e2e` 四个必需检查（严格同步基线）才可合并，开启 squash、merge commit、auto-merge 与合并后删除分支。
+- **代码质量**：ESLint 10 扁平配置（TypeScript ESLint、零警告）+ Prettier 3（`format` / `format:check`），新增 `lint` 脚本；`npm run check` 现在依次执行格式检查、Lint、类型检查与覆盖率单测。
+- **覆盖率门禁**：Vitest v8 覆盖率，范围含 `src/core/**`、`src/save/**` 与 `src/ui/share.ts`，阈值语句/函数/行 ≥ 90%、分支 ≥ 85%。新增 `tests/storage.test.ts` 与 `tests/share.test.ts`，单元测试共 **61 项**。
+- **Playwright E2E**：`@playwright/test` 1.66.1（支持 GitHub 当前的 Ubuntu 26.04 runner），`playwright.config.ts` 定义 `desktop`（1280×800）与 `mobile`（390×844 触摸）两个项目；`e2e/helpers.ts` 在 Node 侧导入核心规则，按固定日期种子离线规划整局 6 层动作序列；9 项测试覆盖每日 6 层真实键盘通关（清层面板、结算、连胜与最佳分落盘、复制战绩、返回标题）、自定义种子校验、自由模式与退出确认、完整度归零结算、帮助页状态保持、音效开关持久化，以及移动端方向键/点按/滑动/翻转按钮与布局溢出检查。
+- **CI 升级**：`.github/workflows/ci.yml` 拆分为 `lint`、`unit`、`build`、`e2e` 四个并行/依赖 job，支持 `main`、`develop`、`feature/**`、`release/**`、`hotfix/**` 与 PR 触发；上传覆盖率报告、生产构建工件（供 `e2e` 复用）与失败时的 Playwright 报告。
+- **发布自动化**：`.github/workflows/release.yml` 在推送 `v*.*.*` 标签时跑测试、构建、打包 `parity-01-<tag>.zip` 并创建 GitHub Release；`.github/release.yml` 按 PR 标签分类生成发布说明。
+- **仓库机器人**：CodeQL（推送 / PR / 每周扫描，`github/codeql-action@v4`）、Dependabot（npm 与 GitHub Actions 每周分组更新）、CodeRabbit 配置（`.coderabbit.yaml`，中文审查与核心/渲染/E2E 路径指令）、Labeler（按路径自动打标）与 CODEOWNERS。
+- **社区与文档**：`CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`、`docs/GIT_FLOW.md`、`.github/pull_request_template.md`、Bug / 功能建议 Issue 表单、`.nvmrc`；README 增加 CI / Deploy / CodeQL / 许可证徽章与「工程与协作」章节。
+
+### Changed
+
+- TypeScript 由 7.1.2 固定为 6.0.3（`typescript-eslint` 当前 peer 范围要求 `< 6.1.0`），现有代码在 TS 6 下类型检查与构建全部通过。
+- 仓库默认分支由 `main` 改为 `develop`；`main` 仅通过 `release/*` 或 `hotfix/*` PR 更新。
+- 工作流中的 `lint`、`unit`、`build`、`e2e` 作业名成为分支保护的必需状态检查；本地 `npm run check` 与 CI 的 `lint` + `unit` 对齐。
+
+### Fixed
+
+- 修复真实键盘按 `Esc` 打开「退出当前回路？」确认框时，同一按键的浏览器默认行为立刻把对话框关闭的问题（`src/ui/input.ts` 对已处理的 `Escape` 调用 `preventDefault`）；由新增的 Playwright 桌面测试发现并回归覆盖。
+
 ## [0.1.0] - 2026-12-19
 
 ### Added

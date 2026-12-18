@@ -1,0 +1,46 @@
+name: 功能建议
+description: 提出新玩法、新内容或体验改进
+title: 'feat: '
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎提出想法！请先看一眼 [路线图](https://github.com/sijie-Z/parity-01/blob/develop/docs/ROADMAP.md)，避免与已有条目重复。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决什么问题 / 带来什么体验
+      description: 从玩家视角描述现状与痛点。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 规则、数值、界面或流程上大致怎么做？是否影响确定性 / 求解器 / 生成器？
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案
+  - type: dropdown
+    id: area
+    attributes:
+      label: 主要涉及
+      options:
+        - 玩法 / 规则（核心）
+        - 关卡生成 / 平衡
+        - 界面 / 可用性 / 可访问性
+        - 每日模式 / 元进程
+        - 工程 / 文档 / 其他
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索现有 Issue 与路线图，没有找到重复项。
+          required: true

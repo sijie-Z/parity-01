@@ -1,0 +1,51 @@
+language: zh-CN
+early_access: false
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  high_level_summary_placeholder: '@coderabbitai summary'
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - develop
+      - main
+  path_filters:
+    - '!dist/**'
+    - '!coverage/**'
+    - '!playwright-report/**'
+    - '!test-results/**'
+    - '!package-lock.json'
+    - '!docs/screenshots/**'
+  path_instructions:
+    - path: 'src/core/**'
+      instructions: >-
+        这是纯函数规则核心：不能依赖 DOM、时间或未播种随机数。重点检查确定性、状态不可变、
+        事件顺序与边界条件；任何规则变化是否同步更新 previewMove、solver、generator 与单元测试。
+    - path: 'src/render/**'
+      instructions: >-
+        渲染层只读取 RunState 与事件流，不修改规则状态。关注帧循环性能、DPR/缩放、
+        可访问性（aria-label、减少动态偏好）以及移动端布局。
+    - path: 'src/ui/**'
+      instructions: >-
+        界面状态机负责屏幕切换、输入路由与存档写入。检查键盘/触屏可达性、焦点管理、
+        定时器清理，以及事件与提示文案是否一致。
+    - path: 'tests/**'
+      instructions: >-
+        确认新增规则、边界与失败分支都有测试覆盖；核心覆盖率门槛（语句/函数/行 ≥90%、分支 ≥85%）不可降低。
+    - path: 'e2e/**'
+      instructions: >-
+        E2E 必须通过真实用户输入驱动生产构建，不依赖 DEV 调试钩子；保持确定性（固定时钟、固定种子）。
+    - path: '.github/workflows/**'
+      instructions: >-
+        检查权限最小化、Action 使用当前主版本、PR 工作流不执行写操作、不泄露密钥。
+    - path: 'docs/**'
+      instructions: '文档需与实现一致，路线图勾选与开发日志条目要反映真实状态。'
+
+chat:
+  auto_reply: true
