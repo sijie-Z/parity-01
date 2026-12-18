@@ -4,6 +4,18 @@
 > 单个条目应能在一次 20–40 分钟的会话内完成；大功能先拆成小步再逐日推进。
 > 状态：`[x]` 已完成 · `[ ]` 待做 · `[~]` 进行中（若标记进行中，请在 DEVLOG 写明剩余步骤）。
 
+## v0.2.0 — 工程基线（2026-12-19）
+
+- [x] Git Flow：`develop` 默认集成分支、`main` 稳定发布分支，`feature/* → develop`、`release/* → main`、`hotfix/* → main` 与回合并流程（[docs/GIT_FLOW.md](GIT_FLOW.md)）
+- [x] 分支保护：`main` / `develop` 禁止直接推送；PR 必须通过 `lint`、`unit`、`build`、`e2e` 四个必需检查（严格同步基线）；开启 squash、merge commit、auto-merge 与合并后删分支
+- [x] ESLint 10 扁平配置 + Prettier 3（`format:check` 与 `lint --max-warnings=0`）；TypeScript 固定 6.0.3 以兼容 typescript-eslint
+- [x] Vitest v8 覆盖率门槛（语句/函数/行 ≥ 90%，分支 ≥ 85%）与存档/战绩测试（共 61 项单元测试）
+- [x] Playwright 1.58 E2E 9 项（桌面 + 移动端，生产构建）；CI 拆分 `lint / unit / build / e2e` 并上传覆盖率、构建与 Playwright 报告
+- [x] 发布自动化：`v*.*.*` 标签触发测试、构建、zip 打包与分类 Release Notes（`.github/workflows/release.yml` + `.github/release.yml`）
+- [x] 仓库机器人：CodeQL、Dependabot（npm + Actions 分组周更）、CodeRabbit 配置、Labeler、CODEOWNERS
+- [x] 社区文件：CONTRIBUTING、CODE_OF_CONDUCT、SECURITY、PR 模板、Bug / 功能 Issue 表单、`.nvmrc`
+- [x] 修复真实键盘 `Esc` 打开退出确认框时被浏览器默认行为立即关闭的问题（由 E2E 发现）
+
 ## v0.1.0 — 可玩首发（2026-12-19）
 
 - [x] 核心规则引擎：行动翻转、翻转次数资源、闸门 / 干扰区 / 电容格 / 校验位 / 出口 / 故障体
@@ -68,8 +80,8 @@
 
 ### D. 工程与质量
 
-- [ ] **D1 自动化 E2E（Playwright）**
-  - 独立的 `e2e/`：以固定种子的脚本化动作序列通关每日（不依赖运行时搜索）、验证结算与 `localStorage`、验证触屏方向键；在 CI 中作为可选 job。
+- [x] **D1 自动化 E2E（Playwright）**（2026-12-19 完成）
+  - `e2e/` 9 项测试：Node 侧基于核心规则离线规划整局 6 层动作序列，用真实键盘事件驱动生产构建通关；覆盖自由模式自定义种子、失败结算、帮助页、音效持久化、退出确认、移动端方向键/点按/滑动/翻转按钮与布局溢出检查。CI 的 `e2e` 为必需检查。
 - [ ] **D2 平衡模拟报告**
   - `scripts/balance-report.ts` + `npm run report`：对 N 个种子 × 前 6 层用求解器统计步数、静态伤害、闸门/翻转使用、兜底次数，输出 markdown 到 `.scratch/` 或终端，用于调参。
 - [ ] **D3 楼层可视化脚本**
@@ -94,7 +106,7 @@
 2. **A2** 哨兵 —— 让战斗从「追逃」多出「视线」维度（先做设计小样与规则测试）
 3. **B1** 每日评级与分享 —— 强化每日回路的可分享性
 4. **B3** 续玩存档 —— 消除刷新丢进度的体验缺口
-5. **D1** 自动化 E2E —— 用固定种子的脚本化动作序列守住核心流程
+5. **D2** 平衡模拟报告 —— 用求解器统计步数 / 伤害 / 翻转使用，指导后续调参
 
 ## 明确不做
 

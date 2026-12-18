@@ -7,7 +7,12 @@
 一个每一步都会在 `0` 与 `1` 之间翻转的轻量回合制 Roguelike 解谜游戏。
 Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
-[在线试玩](https://sijie-z.github.io/parity-01/) · [玩法](#玩法) · [架构设计](docs/ARCHITECTURE.md) · [路线图](docs/ROADMAP.md) · [开发日志](docs/DEVLOG.md) · [更新日志](CHANGELOG.md)
+[![CI](https://github.com/sijie-Z/parity-01/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/sijie-Z/parity-01/actions/workflows/ci.yml)
+[![Deploy to GitHub Pages](https://github.com/sijie-Z/parity-01/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/sijie-Z/parity-01/actions/workflows/deploy.yml)
+[![CodeQL](https://github.com/sijie-Z/parity-01/actions/workflows/codeql.yml/badge.svg?branch=develop)](https://github.com/sijie-Z/parity-01/actions/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-c9ff5e.svg)](LICENSE)
+
+[在线试玩](https://sijie-z.github.io/parity-01/) · [玩法](#玩法) · [架构设计](docs/ARCHITECTURE.md) · [Git Flow](docs/GIT_FLOW.md) · [贡献指南](CONTRIBUTING.md) · [路线图](docs/ROADMAP.md) · [开发日志](docs/DEVLOG.md) · [更新日志](CHANGELOG.md)
 
 ![PARITY//01 标题页](docs/screenshots/title.png)
 
@@ -15,8 +20,8 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 ## 游戏截图
 
-| 桌面端 | 移动端 |
-| --- | --- |
+| 桌面端                                     | 移动端                                              |
+| ------------------------------------------ | --------------------------------------------------- |
 | ![游戏画面](docs/screenshots/gameplay.png) | ![移动端游戏画面](docs/screenshots/mobile-game.png) |
 
 ## 这是什么
@@ -39,28 +44,28 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 ### 棋盘元素
 
-| 元素 | 规则 |
-| --- | --- |
-| 玩家 `0` / `1` | 行动后的形态决定本回合的一切结算。 |
-| 校验位 `◆` | 每枚 +50 分；集齐本扇区全部校验位后立即解锁出口。 |
-| 数据核 `✦` | 可选收集品，每颗 +25 分。 |
-| 出口 `EXIT / LOCK` | 锁定时只是普通地板；解锁后踏入即清除扇区。 |
-| 闸门 `0 / 1` | 下一形态与门号相同才可通过；也会挡住故障体。 |
-| 干扰区 `0 / 1` | 以相同形态落入，完整度 −1；形态不同则安全。 |
-| 电容格 `0 / 1` | 首次以相同形态落入 +20 分，之后变成空壳。 |
-| 故障体 `0 / 1` | 以相同形态走入即击破 +40 分，形态不同则被弹开。它每回合朝你走一步；相邻时若你的当前形态与它相同，它会造成 1 点伤害，不同则攻击被抵消。 |
+| 元素               | 规则                                                                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 玩家 `0` / `1`     | 行动后的形态决定本回合的一切结算。                                                                                                     |
+| 校验位 `◆`         | 每枚 +50 分；集齐本扇区全部校验位后立即解锁出口。                                                                                      |
+| 数据核 `✦`         | 可选收集品，每颗 +25 分。                                                                                                              |
+| 出口 `EXIT / LOCK` | 锁定时只是普通地板；解锁后踏入即清除扇区。                                                                                             |
+| 闸门 `0 / 1`       | 下一形态与门号相同才可通过；也会挡住故障体。                                                                                           |
+| 干扰区 `0 / 1`     | 以相同形态落入，完整度 −1；形态不同则安全。                                                                                            |
+| 电容格 `0 / 1`     | 首次以相同形态落入 +20 分，之后变成空壳。                                                                                              |
+| 故障体 `0 / 1`     | 以相同形态走入即击破 +40 分，形态不同则被弹开。它每回合朝你走一步；相邻时若你的当前形态与它相同，它会造成 1 点伤害，不同则攻击被抵消。 |
 
 > 界面会实时提示：与「下一次落点」同号的闸门、电容格和可击破的故障体会变亮；会伤害你的干扰区会亮起红色 `-1` 警告；可走的相邻格会描边。
 
 ### 计分
 
-| 来源 | 分数 |
-| --- | --- |
-| 校验位 | +50 |
-| 数据核 | +25 |
-| 电容格（一次性） | +20 |
-| 击破故障体 | +40 |
-| 清除第 N 扇区 | +100 × N |
+| 来源                   | 分数              |
+| ---------------------- | ----------------- |
+| 校验位                 | +50               |
+| 数据核                 | +25               |
+| 电容格（一次性）       | +20               |
+| 击破故障体             | +40               |
+| 清除第 N 扇区          | +100 × N          |
 | 每日回路通关完整度奖励 | +100 × 剩余完整度 |
 
 ### 两种模式
@@ -70,11 +75,11 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 ### 操作
 
-| 场景 | 操作 |
-| --- | --- |
-| 键盘 | `↑` `↓` `←` `→` 或 `W` `A` `S` `D` 移动；`Space` / `.` / `E` 原地翻转；`Esc` 退出本局；`Enter` / `Space` 在清层面板继续 |
-| 触屏 | 在棋盘上滑动移动；点按棋盘或按「翻转」键原地翻转；也可使用屏幕方向键 |
-| 结算页 | 「复制战绩」会把本局摘要复制到剪贴板 |
+| 场景   | 操作                                                                                                                    |
+| ------ | ----------------------------------------------------------------------------------------------------------------------- |
+| 键盘   | `↑` `↓` `←` `→` 或 `W` `A` `S` `D` 移动；`Space` / `.` / `E` 原地翻转；`Esc` 退出本局；`Enter` / `Space` 在清层面板继续 |
+| 触屏   | 在棋盘上滑动移动；点按棋盘或按「翻转」键原地翻转；也可使用屏幕方向键                                                    |
+| 结算页 | 「复制战绩」会把本局摘要复制到剪贴板                                                                                    |
 
 设置、最高分、每日连胜与最佳成绩保存在浏览器 `localStorage`（键名 `parity01.save.v1`），不经过任何服务器。
 
@@ -89,12 +94,15 @@ npm run build     # 类型检查 + 产物输出到 dist/
 npm run preview   # 本地预览生产构建
 ```
 
-质量检查：
+质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check     # tsc --noEmit + vitest run（53 个测试）
-npm test
-npm run typecheck
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（61 项）
+npm run format         # 用 Prettier 自动格式化
+npm run lint           # ESLint（--max-warnings=0）
+npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
+npm run build          # 类型检查 + 生产构建
+npm run test:e2e       # 9 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
 ```
 
 生产构建体积约 **JS 58 KB（gzip 19 KB）+ CSS 29 KB（gzip 7 KB）**，无运行时依赖、无外部字体或图片请求。
@@ -126,8 +134,11 @@ src/
   audio/sfx.ts     WebAudio 实时合成的音效（无音频资源）
   save/storage.ts  localStorage 读写与容错
   styles.css       视觉系统与响应式布局
-tests/             Vitest 单元测试与地图 DSL 辅助
-docs/              架构、路线图、开发日志、截图
+tests/             Vitest 单元测试（规则、求解器、生成器质量、每日、进度、RNG、存档、战绩）
+e2e/               Playwright E2E（桌面全流程 + 移动端触控）
+  helpers.ts       基于核心规则的确定性动作规划器（通关 / 失败路径）
+.github/           CI / CodeQL / Release / Pages / Labeler 工作流、Dependabot、Issue 与 PR 模板
+docs/              架构、Git Flow、路线图、开发日志、截图
 ```
 
 ## 设计原则
@@ -140,9 +151,18 @@ docs/              架构、路线图、开发日志、截图
 
 更详细的分层、结算顺序、求解器与扩展指南见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
+## 工程与协作
+
+- **Git Flow**：`main` 只保留稳定发布版本，`develop` 是默认分支与日常集成分支；功能走 `feature/* → develop`，发版走 `release/* → main` 并打 `vX.Y.Z` 标签，紧急修复走 `hotfix/* → main`，发布后回合并到 `develop`。详见 [docs/GIT_FLOW.md](docs/GIT_FLOW.md)。
+- **分支保护**：`main` 与 `develop` 均禁止直接推送；PR 必须通过 `lint`、`unit`、`build`、`e2e` 四个必需检查，且分支需与基线同步，CI 全绿才可合并。
+- **CI**（`.github/workflows/ci.yml`）：Prettier 格式检查 + ESLint + 类型检查、Vitest 覆盖率单测、生产构建、Playwright E2E（桌面 1280×800 + 移动端 390×844）；E2E 直接对生产构建运行，并用核心规则离线规划真实键盘输入通关每日 6 层。
+- **发布**：推送 `v*.*.*` 标签触发 `.github/workflows/release.yml`，测试、构建、打包 `dist` 并生成分类 Release Notes；合并到 `main` 自动部署 GitHub Pages。
+- **机器人与自动化**：CodeRabbit（`.coderabbit.yaml`，中文审查与摘要）、Dependabot（每周分组更新 npm 与 Actions）、CodeQL（推送 / PR / 每周扫描）、Labeler（按路径自动打标签）。
+- **社区文件**：PR 模板、Bug / 功能建议 Issue 表单、[CONTRIBUTING.md](CONTRIBUTING.md)、[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)、[SECURITY.md](SECURITY.md)、`.github/CODEOWNERS`、Issue 模板。
+
 ## 每日迭代
 
-这个项目按「每天一个真实的小迭代」的节奏推进：每个迭代日从 [docs/ROADMAP.md](docs/ROADMAP.md) 取一个小目标，完成实现、测试、文档并提交。历史记录见 [docs/DEVLOG.md](docs/DEVLOG.md) 与 [CHANGELOG.md](CHANGELOG.md)。
+这个项目按「每天一个真实的小迭代」的节奏推进：每个迭代日从 [docs/ROADMAP.md](docs/ROADMAP.md) 取一个小目标，从 `develop` 切出 `feature/*` 分支，完成实现、测试、文档后通过 PR（CI 全绿、auto-merge）合入 `develop`；需要时再走 release 流程发布到 `main`。历史记录见 [docs/DEVLOG.md](docs/DEVLOG.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 许可证
 

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 在线试玩 PARITY//01
+    url: https://sijie-z.github.io/parity-01/
+    about: 打开即玩，无需安装。
+  - name: 玩法说明与路线图
+    url: https://github.com/sijie-Z/parity-01/blob/develop/README.md
+    about: 先了解规则、操作与后续计划。
+  - name: 报告安全漏洞
+    url: https://github.com/sijie-Z/parity-01/security/advisories/new
+    about: 安全问题请私下报告，不要公开开 Issue。

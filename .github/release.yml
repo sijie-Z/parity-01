@@ -1,0 +1,23 @@
+changelog:
+  categories:
+    - title: 新内容与玩法
+      labels:
+        - enhancement
+        - gameplay
+    - title: 修复
+      labels:
+        - bug
+    - title: 平衡与数值
+      labels:
+        - balance
+    - title: 工程与 CI
+      labels:
+        - ci
+        - tests
+        - dependencies
+    - title: 文档与社区
+      labels:
+        - documentation
+    - title: 其他变更
+      labels:
+        - '*'

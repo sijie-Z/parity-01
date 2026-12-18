@@ -67,11 +67,7 @@ export function randomSeed(): number {
 }
 
 export function seedToCode(seed: number): string {
-  return (seed >>> 0)
-    .toString(36)
-    .toUpperCase()
-    .padStart(7, '0')
-    .slice(-7);
+  return (seed >>> 0).toString(36).toUpperCase().padStart(7, '0').slice(-7);
 }
 
 export function parseSeedCode(input: string): number | null {

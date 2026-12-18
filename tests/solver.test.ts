@@ -4,13 +4,7 @@ import { makeFloor } from './helpers';
 
 describe('solver', () => {
   it('finds a route that collects every shard and reaches the exit', () => {
-    const floor = makeFloor([
-      '#######',
-      '#S..a.#',
-      '#.###.#',
-      '#...E.#',
-      '#######',
-    ]);
+    const floor = makeFloor(['#######', '#S..a.#', '#.###.#', '#...E.#', '#######']);
     const result = solveFloor(floor, 0);
     expect(result.solved).toBe(true);
     expect(result.minHpLoss).toBe(0);

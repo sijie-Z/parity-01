@@ -246,7 +246,9 @@ export class Renderer {
             colors: [COLORS.shard, COLORS.zero],
           });
           this.particles.ring(event.pos.x, event.pos.y, COLORS.shard, { size: 1.15, life: 0.5 });
-          this.particles.text(event.pos.x, event.pos.y - 0.12, `+${event.value}`, COLORS.shard, { size: 0.26 });
+          this.particles.text(event.pos.x, event.pos.y - 0.12, `+${event.value}`, COLORS.shard, {
+            size: 0.26,
+          });
           break;
         }
         case 'mote': {
@@ -753,12 +755,7 @@ export class Renderer {
     }
   }
 
-  private drawHints(
-    ctx: CanvasRenderingContext2D,
-    floor: FloorState,
-    nextParity: Parity,
-    t: number,
-  ): void {
+  private drawHints(ctx: CanvasRenderingContext2D, floor: FloorState, nextParity: Parity, t: number): void {
     const { cell, ox, oy } = this.geom;
     for (const cardinal of CARDINALS) {
       const preview = previewMove(floor, cardinal.dir);

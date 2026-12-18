@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../src/core/balance';
-import {
-  advanceFloor,
-  applyAction,
-  createRun,
-  getValidDirections,
-  previewMove,
-} from '../src/core/rules';
+import { advanceFloor, applyAction, createRun, getValidDirections, previewMove } from '../src/core/rules';
 import type { RunState } from '../src/core/types';
 import { makeFloor, makeRun, play } from './helpers';
 
@@ -348,9 +342,7 @@ describe('advancing floors', () => {
     const won = advanceFloor(run);
     expect(won.state.phase).toBe('won');
     expect(won.state.score).toBe(1000 + 3 * BALANCE.score.winIntegrityBonus);
-    expect(won.events).toEqual([
-      { type: 'win', floor: 6, bonus: 3 * BALANCE.score.winIntegrityBonus },
-    ]);
+    expect(won.events).toEqual([{ type: 'win', floor: 6, bonus: 3 * BALANCE.score.winIntegrityBonus }]);
 
     const after = applyAction(won.state, 'right');
     expect(after.state).toBe(won.state);
