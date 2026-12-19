@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-20
+
 ### Added
 
 - **单文件离线版 `play.html`**：`npm run build` 在 Vite 构建后运行 `scripts/make-standalone.mjs`，移除 `#file-redirect`、把构建后的 JS / CSS 与 base64 图标内联为约 133 KB（gzip 38 KB）的自包含 HTML，同时写出 `dist/index.html`、`dist/play.html` 与仓库根目录 `play.html`。可直接双击离线游玩，存档写入 `localStorage`；Release zip 解压后双击 `index.html` 或 `play.html` 同样可用。
