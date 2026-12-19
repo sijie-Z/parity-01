@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
-import { advanceFloor, applyAction, createRun } from '../src/core/rules';
-import type { Action, RunState } from '../src/core/types';
+import { rollModuleChoices } from '../src/core/modules';
+import { advanceFloor, applyAction, createRun, previewMove } from '../src/core/rules';
+import type { Action, ModuleId, RunState } from '../src/core/types';
 
 export const FIXED_DAY_KEY = '2026-12-19';
 export const FIXED_TIME = new Date(2026, 11, 19, 10, 0, 0);
@@ -18,21 +19,15 @@ const KEY_FOR_ACTION: Record<Action, string> = {
 function stateKey(state: RunState): string {
   const { floor } = state;
   const player = floor.player;
-  const shards = floor.items
-    .filter((item) => item.kind === 'shard')
-    .map((item) => (item.collected ? '1' : '0'))
-    .join('');
-  const enemies = floor.enemies.map((enemy) => `${enemy.pos.x},${enemy.pos.y},${enemy.parity}`).join('|');
-  return [
-    player.pos.x,
-    player.pos.y,
-    player.parity,
-    player.flips,
-    player.integrity,
-    floor.exitOpen ? 1 : 0,
-    shards,
-    enemies,
-  ].join(':');
+  let shards = '';
+  for (const item of floor.items) {
+    if (item.kind === 'shard') shards += item.collected ? '1' : '0';
+  }
+  let enemies = '';
+  for (const enemy of floor.enemies) {
+    enemies += `${enemy.pos.x},${enemy.pos.y},${enemy.parity}|`;
+  }
+  return `${player.pos.x},${player.pos.y},${player.parity},${player.flips},${player.integrity},${floor.exitOpen ? 1 : 0},${shards},${enemies},${state.bufferUsed ? 1 : 0}`;
 }
 
 function heuristic(state: RunState): number {
@@ -100,7 +95,11 @@ export function planFloorClear(start: RunState, maxExpansions = 40_000): Action[
     if (state.phase !== 'playing') continue;
 
     for (const action of ACTIONS) {
-      if (action === 'wait' && state.floor.player.flips <= 0) continue;
+      if (action === 'wait') {
+        if (state.floor.player.flips <= 0) continue;
+      } else if (!previewMove(state.floor, action).valid) {
+        continue;
+      }
       const { state: next, events } = applyAction(state, action);
       if (next === state || next.phase === 'gameOver') continue;
       if (events[0]?.type === 'blocked') continue;
@@ -113,7 +112,7 @@ export function planFloorClear(start: RunState, maxExpansions = 40_000): Action[
         state: next,
         actions: [...node.actions, action],
         cost,
-        score: cost + heuristic(next) * 1.08,
+        score: cost + heuristic(next) * 4,
       });
     }
   }
@@ -145,23 +144,38 @@ export function planGameOver(start: RunState, maxExpansions = 30_000): Action[] 
 
 export interface DailyPlan {
   floors: Action[][];
+  /** Three offered modules after clearing each non-final floor. */
+  choices: ModuleId[][];
+  /** The module picked after clearing each non-final floor. */
+  picks: ModuleId[];
   finalState: RunState;
 }
 
 /** Simulates the whole daily run offline so the browser test can replay exact inputs. */
-export function buildDailyPlan(dayKey: string): DailyPlan {
+export function buildDailyPlan(dayKey: string, pickIndices: readonly number[] = []): DailyPlan {
   let state = createRun({ mode: 'daily', dayKey });
   const floors: Action[][] = [];
+  const choices: ModuleId[][] = [];
+  const picks: ModuleId[] = [];
   while (state.phase === 'playing') {
     const plan = planFloorClear(state);
     if (!plan) throw new Error(`E2E planner could not clear floor ${state.floorNumber}`);
     for (const action of plan) state = applyAction(state, action).state;
     if (state.phase !== 'floorClear') throw new Error(`floor ${state.floorNumber} did not clear`);
     floors.push(plan);
-    state = advanceFloor(state).state;
+    const finalFloor = state.targetFloors !== null && state.floorNumber >= state.targetFloors;
+    if (finalFloor) {
+      state = advanceFloor(state).state;
+    } else {
+      const offer = rollModuleChoices(state.seed, state.floorNumber);
+      choices.push(offer);
+      const pick = offer[pickIndices[picks.length] ?? 0] ?? offer[0]!;
+      picks.push(pick);
+      state = advanceFloor(state, pick).state;
+    }
   }
   if (state.phase !== 'won') throw new Error(`daily run ended in unexpected phase ${state.phase}`);
-  return { floors, finalState: state };
+  return { floors, choices, picks, finalState: state };
 }
 
 export async function pressActions(page: Page, actions: readonly Action[]): Promise<void> {

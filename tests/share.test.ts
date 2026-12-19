@@ -41,6 +41,12 @@ describe('share helpers', () => {
     expect(text).toContain('种子');
   });
 
+  it('lists equipped modules only when the run picked some', () => {
+    const withModules = makeRun(floor, { modules: ['greedy', 'buffer'] });
+    expect(buildShareText(withModules)).toContain('模块：数据贪婪 · 缓冲核心');
+    expect(buildShareText(makeRun(floor))).not.toContain('模块：');
+  });
+
   it('builds a free-run summary with a live seed code and lost-run state', () => {
     const state = makeRun(floor, {
       mode: 'free',

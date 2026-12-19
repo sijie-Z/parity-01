@@ -26,6 +26,8 @@ export interface Item {
 
 export type EnemyKind = 'glitch';
 
+export type ModuleId = 'stabilizer' | 'pulse' | 'greedy' | 'hunter' | 'buffer';
+
 export interface Enemy {
   id: number;
   kind: EnemyKind;
@@ -68,6 +70,8 @@ export interface RunState {
   targetFloors: number | null;
   floor: FloorState;
   phase: RunPhase;
+  modules: ModuleId[];
+  bufferUsed: boolean;
   score: number;
   steps: number;
   shardsCollected: number;
@@ -90,6 +94,7 @@ export type GameEvent =
   | { type: 'charge'; pos: Pos; value: number }
   | { type: 'exitOpen' }
   | { type: 'hurt'; pos: Pos; amount: number; source: 'static' | 'glitch'; remaining: number }
+  | { type: 'absorbed'; pos: Pos; source: 'static' | 'glitch' }
   | { type: 'enemyKilled'; enemyId: number; pos: Pos; parity: Parity }
   | { type: 'enemyFizzle'; enemyId: number; pos: Pos }
   | { type: 'enemyMove'; enemyId: number; from: Pos; to: Pos }
