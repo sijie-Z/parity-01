@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSave } from '../src/core/progress';
-import { loadSave, persistSave } from '../src/save/storage';
+import { createRun } from '../src/core/rules';
+import { clearRun, loadRun, loadSave, persistRun, persistSave, RUN_STORAGE_KEY } from '../src/save/storage';
 
 const STORAGE_KEY = 'parity01.save.v1';
 
@@ -87,5 +88,53 @@ describe('save storage', () => {
     expect(loadSave(failing)).toEqual(defaultSave());
     expect(persistSave(defaultSave(), failing)).toBe(false);
     expect(persistSave(defaultSave(), undefined)).toBe(false);
+  });
+});
+
+describe('run storage', () => {
+  it('stores, restores, and clears an active run under its own key', () => {
+    const storage = new MemoryStorage();
+    const run = createRun({ mode: 'free', seed: 7 });
+
+    expect(loadRun(storage)).toBeNull();
+    expect(persistRun(run, storage)).toBe(true);
+    expect(storage.getItem(RUN_STORAGE_KEY)).toContain('"version":1');
+    expect(loadRun(storage)).toEqual(run);
+
+    clearRun(storage);
+    expect(storage.getItem(RUN_STORAGE_KEY)).toBeNull();
+    expect(loadRun(storage)).toBeNull();
+  });
+
+  it('returns null for corrupt or structurally invalid run payloads', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(RUN_STORAGE_KEY, '{broken');
+    expect(loadRun(storage)).toBeNull();
+
+    storage.setItem(RUN_STORAGE_KEY, JSON.stringify({ version: 1, mode: 'free', phase: 'won' }));
+    expect(loadRun(storage)).toBeNull();
+  });
+
+  it('handles unavailable or failing storage without throwing', () => {
+    const failing: Storage = {
+      length: 0,
+      clear: () => undefined,
+      getItem: () => {
+        throw new Error('denied');
+      },
+      key: () => null,
+      removeItem: () => {
+        throw new Error('denied');
+      },
+      setItem: () => {
+        throw new Error('quota');
+      },
+    };
+    const run = createRun({ mode: 'free', seed: 7 });
+    expect(loadRun(failing)).toBeNull();
+    expect(persistRun(run, failing)).toBe(false);
+    expect(persistRun(run, undefined)).toBe(false);
+    expect(() => clearRun(failing)).not.toThrow();
+    expect(() => clearRun(undefined)).not.toThrow();
   });
 });

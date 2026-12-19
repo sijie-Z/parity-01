@@ -101,6 +101,14 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 - **每日回路**：按本地日期生成固定种子（`parity01:daily:<YYYY-MM-DD>`），共 6 个扇区。完成全部扇区会延续「连续完成」天数，并记录当日最佳分数；同一天可重复挑战刷新最佳。
 - **自由回路**：无限扇区，房间尺寸与敌人数量随深度增长。随机开局或输入 1–7 位种子；结算页会给出 7 位种子码，方便分享复现。
 
+### 续玩
+
+每次行动、清层与模块选择后，进行中的一局都会保存到 `localStorage`（键 `parity01.run.v1`）。刷新或重新打开页面后，标题页会出现 **继续上局**（显示模式、扇区与当前得分），点击即可回到离开时的状态；若在清层面板刷新，则恢复到该扇区的清层 / 模块选择界面。
+
+- 自由回路始终可续；每日回路只在**当天**可续（隔天的每日存档会被丢弃）。
+- 完成本局、在结算后返回标题，或在确认框中「退出本局」，都会清除续玩存档。
+- 读取时会经过 `normalizeRunState` 的逐字段校验，损坏或结构不合法的数据安全回退为「没有可继续的回路」。
+
 ### 操作
 
 | 场景   | 操作                                                                                                                                                                             |
@@ -109,7 +117,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 | 触屏   | 在棋盘上滑动移动；点按棋盘或按「翻转」键原地翻转；也可使用屏幕方向键；清层后点按「选择强化模块」与模块卡片                                                                       |
 | 结算页 | 「复制战绩」会把本局摘要（含评级与每层评价、已装配模块）复制到剪贴板                                                                                                             |
 
-设置、最高分、每日连胜与最佳成绩保存在浏览器 `localStorage`（键名 `parity01.save.v1`），不经过任何服务器。
+设置、最高分、每日连胜与最佳成绩保存在浏览器 `localStorage`（键名 `parity01.save.v1`），进行中的一局保存在 `parity01.run.v1`，不经过任何服务器。
 
 ## 本地运行
 
@@ -125,12 +133,12 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（102 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（115 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
 npm run build          # 类型检查 + 生产构建
-npm run test:e2e       # 9 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
+npm run test:e2e       # 11 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
 ```
 
 生产构建体积约 **JS 63 KB（gzip 21 KB）+ CSS 32 KB（gzip 7.3 KB）**，无运行时依赖、无外部字体或图片请求。
@@ -151,6 +159,7 @@ src/
     rules.ts       createRun / applyAction / advanceFloor / previewMove / hasLineOfSight
     modules.ts     强化模块池、确定性三选一与效果计算
     rating.ts      每日评级、每层评价与步数预算
+    resume.ts      续玩快照校验与可续条件
     progress.ts    存档数据模型与结算合并
   render/          Canvas 2D 渲染
     renderer.ts    棋盘、实体、提示、粒子与震屏
@@ -163,7 +172,7 @@ src/
     share.ts       战绩文本与剪贴板
     dom.ts         DOM 小工具
   audio/sfx.ts     WebAudio 实时合成的音效（无音频资源）
-  save/storage.ts  localStorage 读写与容错
+  save/storage.ts  localStorage 读写与容错（存档 + 续玩快照）
   styles.css       视觉系统与响应式布局
 tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩）
 e2e/               Playwright E2E（桌面全流程 + 移动端触控）
