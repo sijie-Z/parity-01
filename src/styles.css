@@ -1579,6 +1579,20 @@ body.is-scrolled .topbar {
   transform: rotate(3deg);
 }
 
+.glyph-sentinel {
+  border: 1.5px solid rgba(var(--one-rgb), 0.65);
+  border-radius: 50%;
+  background: #0b1020;
+  color: var(--one);
+  box-shadow: 0 0 0 2px rgba(var(--one-rgb), 0.14);
+}
+
+.glyph-sentinel.z {
+  border-color: rgba(var(--zero-rgb), 0.65);
+  color: var(--zero);
+  box-shadow: 0 0 0 2px rgba(var(--zero-rgb), 0.14);
+}
+
 .glyph-mote {
   border: 1px solid rgba(156, 188, 255, 0.28);
   background: rgba(156, 188, 255, 0.08);

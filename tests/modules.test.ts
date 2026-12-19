@@ -5,6 +5,7 @@ import {
   formatModuleList,
   killValueFor,
   maxIntegrityFor,
+  sentinelKillValueFor,
   MODULE_IDS,
   MODULES,
   moteValueFor,
@@ -66,6 +67,7 @@ describe('module metadata and effects', () => {
     expect(startFlipsFor([])).toBe(BALANCE.startFlips);
     expect(moteValueFor([])).toBe(BALANCE.score.mote);
     expect(killValueFor([])).toBe(BALANCE.score.kill);
+    expect(sentinelKillValueFor([])).toBe(BALANCE.score.sentinelKill);
   });
 
   it('stacks module effects', () => {
@@ -77,6 +79,7 @@ describe('module metadata and effects', () => {
     expect(startFlipsFor(modules)).toBe(BALANCE.startFlips + 1);
     expect(moteValueFor(modules)).toBe(BALANCE.score.mote + 20);
     expect(killValueFor(modules)).toBe(BALANCE.score.kill + 40);
+    expect(sentinelKillValueFor(modules)).toBe(BALANCE.score.sentinelKill + 40);
   });
 
   it('formats owned modules for the UI and share text', () => {

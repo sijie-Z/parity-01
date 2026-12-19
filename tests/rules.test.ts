@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../src/core/balance';
 import { MODULE_IDS, rollModuleChoices } from '../src/core/modules';
-import { advanceFloor, applyAction, createRun, getValidDirections, previewMove } from '../src/core/rules';
+import {
+  advanceFloor,
+  applyAction,
+  createRun,
+  getValidDirections,
+  hasLineOfSight,
+  previewMove,
+} from '../src/core/rules';
 import type { ModuleId, RunState } from '../src/core/types';
 import { makeFloor, makeRun, play } from './helpers';
 
@@ -527,6 +534,101 @@ describe('inter-floor modules', () => {
     });
     const next = advanceFloor(run).state;
     expect(next.bufferUsed).toBe(false);
+  });
+});
+
+describe('sentinels', () => {
+  it('checks line of sight along rows and columns, blocked only by walls and gates', () => {
+    const clear = makeFloor(['#######', '#S.c.t#', '#######']);
+    expect(hasLineOfSight(clear, { x: 1, y: 1 }, { x: 5, y: 1 })).toBe(true);
+    expect(hasLineOfSight(clear, { x: 2, y: 1 }, { x: 2, y: 1 })).toBe(false);
+
+    const diagonal = makeFloor(['#####', '#S..#', '#...#', '#..t#', '#####']);
+    expect(hasLineOfSight(diagonal, { x: 1, y: 1 }, { x: 3, y: 3 })).toBe(false);
+
+    const gateBlocked = makeFloor(['#######', '#S.0.t#', '#######']);
+    expect(hasLineOfSight(gateBlocked, { x: 1, y: 1 }, { x: 5, y: 1 })).toBe(false);
+
+    const wallBlocked = makeFloor(['#######', '#S.#.t#', '#######']);
+    expect(hasLineOfSight(wallBlocked, { x: 1, y: 1 }, { x: 5, y: 1 })).toBe(false);
+
+    const column = makeFloor(['####', '#S.#', '#t.#', '####']);
+    expect(hasLineOfSight(column, { x: 1, y: 1 }, { x: 1, y: 2 })).toBe(true);
+  });
+
+  it('shoots along an open row when player parity matches, and stays put', () => {
+    const floor = makeFloor(['#S..t#']);
+    const state = makeRun(floor);
+    const hit = applyAction(state, 'wait');
+    expect(hit.state.floor.player.parity).toBe(1);
+    expect(hit.state.floor.player.integrity).toBe(3);
+    expect(hit.state.floor.enemies[0]!.pos).toEqual({ x: 4, y: 0 });
+    expect(hit.events).toContainEqual({
+      type: 'hurt',
+      pos: { x: 1, y: 0 },
+      amount: 1,
+      source: 'sentinel',
+      remaining: 3,
+    });
+  });
+
+  it('does not shoot when player parity differs', () => {
+    const floor = makeFloor(['#S..s#']);
+    const waited = applyAction(makeRun(floor), 'wait');
+    expect(waited.state.floor.player.parity).toBe(1);
+    expect(waited.state.floor.player.integrity).toBe(4);
+    expect(waited.events.some((event) => event.type === 'hurt')).toBe(false);
+
+    const next = applyAction(waited.state, 'wait');
+    expect(next.state.floor.player.parity).toBe(0);
+    expect(next.state.floor.player.integrity).toBe(3);
+    expect(next.events.some((event) => event.type === 'hurt' && event.source === 'sentinel')).toBe(true);
+  });
+
+  it('does not shoot through walls or gates, and ignores diagonal sentinels', () => {
+    const wallBlocked = applyAction(makeRun(makeFloor(['#S.#t#'])), 'wait');
+    expect(wallBlocked.state.floor.player.integrity).toBe(4);
+
+    const gateBlocked = applyAction(makeRun(makeFloor(['#S.1t#'])), 'wait');
+    expect(gateBlocked.state.floor.player.integrity).toBe(4);
+
+    const diagonal = applyAction(makeRun(makeFloor(['####', '#S.#', '#.t#', '####'])), 'wait');
+    expect(diagonal.state.floor.player.integrity).toBe(4);
+
+    const column = applyAction(makeRun(makeFloor(['####', '#S.#', '#t.#', '####'])), 'wait');
+    expect(column.state.floor.player.integrity).toBe(3);
+  });
+
+  it('is defeated by walking into it with matching parity for +50 points', () => {
+    const floor = makeFloor(['#St.#']);
+    const killed = applyAction(makeRun(floor), 'right');
+    expect(killed.state.floor.player.pos).toEqual({ x: 2, y: 0 });
+    expect(killed.state.floor.player.integrity).toBe(4);
+    expect(killed.state.floor.enemies).toHaveLength(0);
+    expect(killed.state.kills).toBe(1);
+    expect(killed.state.score).toBe(BALANCE.score.sentinelKill);
+    expect(killed.events.some((event) => event.type === 'enemyKilled')).toBe(true);
+  });
+
+  it('blocks a mismatched attack and receives the hunter protocol bonus', () => {
+    const blocked = applyAction(makeRun(makeFloor(['#Ss.#'])), 'right');
+    expect(blocked.events).toEqual([{ type: 'blocked', reason: 'enemy', dir: 'right' }]);
+
+    const hunter = applyAction(makeRun(makeFloor(['#St.#']), { modules: ['hunter'] }), 'right');
+    expect(hunter.state.score).toBe(BALANCE.score.sentinelKill + BALANCE.modules.hunterKillBonus);
+  });
+
+  it('lets buffer core absorb a sentinel shot once per floor', () => {
+    const floor = makeFloor(['#S..t#'], { flips: 5 });
+    const state = makeRun(floor, { modules: ['buffer'] });
+    const absorbed = applyAction(state, 'wait');
+    expect(absorbed.state.floor.player.integrity).toBe(4);
+    expect(absorbed.state.bufferUsed).toBe(true);
+    expect(absorbed.events).toContainEqual({ type: 'absorbed', pos: { x: 1, y: 0 }, source: 'sentinel' });
+
+    const second = applyAction(applyAction(absorbed.state, 'wait').state, 'wait');
+    expect(second.state.floor.player.integrity).toBe(3);
+    expect(second.events.some((event) => event.type === 'hurt' && event.source === 'sentinel')).toBe(true);
   });
 });
 

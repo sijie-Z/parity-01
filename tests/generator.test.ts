@@ -12,11 +12,16 @@ describe('floor generator', () => {
   it('scales parameters with depth', () => {
     expect(floorParams(1).size).toBe(9);
     expect(floorParams(1).enemies).toBe(0);
+    expect(floorParams(1).sentinels).toBe(0);
     expect(floorParams(1).shards).toBe(1);
+    expect(floorParams(3).sentinels).toBe(0);
+    expect(floorParams(4).sentinels).toBe(1);
     expect(floorParams(6).size).toBe(11);
     expect(floorParams(6).shards).toBe(3);
     expect(floorParams(6).enemies).toBe(3);
+    expect(floorParams(6).sentinels).toBe(1);
     expect(floorParams(7).size).toBe(13);
+    expect(floorParams(7).sentinels).toBe(2);
   });
 
   it('is deterministic for the same seed and floor', () => {
@@ -76,9 +81,15 @@ describe('floor generator', () => {
           expect(tiles[enemy.pos.y * width + enemy.pos.x]!.type).toBe('floor');
           expect(manhattan(enemy.pos, player.pos)).toBeGreaterThanOrEqual(3);
           expect([0, 1]).toContain(enemy.parity);
+          expect(['glitch', 'sentinel']).toContain(enemy.kind);
         }
-        expect(floor.enemies.length).toBeLessThanOrEqual(params.enemies);
-        if (floorNumber >= 2) expect(floor.enemies.length).toBeGreaterThan(0);
+        const glitches = floor.enemies.filter((enemy) => enemy.kind === 'glitch');
+        const sentinels = floor.enemies.filter((enemy) => enemy.kind === 'sentinel');
+        expect(glitches.length).toBeLessThanOrEqual(params.enemies);
+        if (floorNumber >= 2) expect(glitches.length).toBeGreaterThan(0);
+        expect(sentinels.length).toBeLessThanOrEqual(params.sentinels);
+        if (floorNumber >= 4) expect(sentinels.length).toBeGreaterThan(0);
+        expect(new Set(floor.enemies.map((enemy) => enemy.id)).size).toBe(floor.enemies.length);
 
         expect(floor.exitOpen).toBe(false);
         expect(solveFloor(floor, BALANCE.generator.maxSolveHpLoss).solved).toBe(true);
@@ -101,7 +112,10 @@ describe('floor generator', () => {
         );
         expect(shards, `seed ${seed} floor ${floorNumber} shards`).toBe(params.shards);
         expect(floor.motesTotal, `seed ${seed} floor ${floorNumber} motes`).toBe(params.motes);
-        expect(floor.enemies.length, `seed ${seed} floor ${floorNumber} enemies`).toBe(params.enemies);
+        const glitchCount = floor.enemies.filter((enemy) => enemy.kind === 'glitch').length;
+        const sentinelCount = floor.enemies.filter((enemy) => enemy.kind === 'sentinel').length;
+        expect(glitchCount, `seed ${seed} floor ${floorNumber} glitches`).toBe(params.enemies);
+        expect(sentinelCount, `seed ${seed} floor ${floorNumber} sentinels`).toBe(params.sentinels);
         expect(solveFloor(floor, BALANCE.generator.maxSolveHpLoss).solved).toBe(true);
       }
     }
