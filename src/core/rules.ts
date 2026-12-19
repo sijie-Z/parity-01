@@ -2,6 +2,14 @@ import { BALANCE, targetFloorsFor } from './balance';
 import { localDayKey, seedForDay } from './daily';
 import { CARDINALS, DIR_VECTORS, idx, inBounds } from './grid';
 import { generateFloor } from './generator';
+import {
+  countModule,
+  killValueFor,
+  maxIntegrityFor,
+  moteValueFor,
+  rollModuleChoices,
+  startFlipsFor,
+} from './modules';
 import { randomSeed } from './rng';
 import type {
   Action,
@@ -11,6 +19,7 @@ import type {
   FloorState,
   GameEvent,
   Mode,
+  ModuleId,
   Parity,
   Pos,
   RunState,
@@ -55,6 +64,8 @@ export function createRun(options: CreateRunOptions): RunState {
     targetFloors: targetFloorsFor(mode),
     floor,
     phase: 'playing',
+    modules: [],
+    bufferUsed: false,
     score: 0,
     steps: 0,
     shardsCollected: 0,
@@ -140,6 +151,38 @@ export function getValidDirections(state: RunState): Direction[] {
   return dirs;
 }
 
+function absorbDamage(next: RunState): number {
+  const buffer = countModule(next.modules, 'buffer');
+  if (buffer === 0 || next.bufferUsed) return 1;
+  next.bufferUsed = true;
+  return Math.max(0, 1 - buffer * BALANCE.modules.bufferDamageReduction);
+}
+
+/** Applies one point of incoming damage (after buffer core). Returns true when it ends the run. */
+function applyDamage(next: RunState, source: 'static' | 'glitch', events: GameEvent[]): boolean {
+  const player = next.floor.player;
+  const damage = absorbDamage(next);
+  if (damage <= 0) {
+    events.push({ type: 'absorbed', pos: { ...player.pos }, source });
+    return false;
+  }
+  player.integrity -= damage;
+  next.integrityLost += damage;
+  events.push({
+    type: 'hurt',
+    pos: { ...player.pos },
+    amount: damage,
+    source,
+    remaining: player.integrity,
+  });
+  if (player.integrity <= 0) {
+    next.phase = 'gameOver';
+    events.push({ type: 'gameOver', floor: next.floorNumber });
+    return true;
+  }
+  return false;
+}
+
 function resolveEnemyPhase(next: RunState, events: GameEvent[]): void {
   const floor = next.floor;
   const player = floor.player;
@@ -152,20 +195,7 @@ function resolveEnemyPhase(next: RunState, events: GameEvent[]): void {
 
     if (path.length === 1) {
       if (enemy.parity === player.parity) {
-        player.integrity -= 1;
-        next.integrityLost += 1;
-        events.push({
-          type: 'hurt',
-          pos: { ...player.pos },
-          amount: 1,
-          source: 'glitch',
-          remaining: player.integrity,
-        });
-        if (player.integrity <= 0) {
-          next.phase = 'gameOver';
-          events.push({ type: 'gameOver', floor: next.floorNumber });
-          return;
-        }
+        if (applyDamage(next, 'glitch', events)) return;
       } else {
         events.push({ type: 'enemyFizzle', enemyId: enemy.id, pos: { ...enemy.pos } });
       }
@@ -261,7 +291,7 @@ export function applyAction(state: RunState, action: Action): Transition {
       if (victim) {
         floor.enemies = floor.enemies.filter((e) => e.id !== victim.id);
         next.kills += 1;
-        next.score += BALANCE.score.kill;
+        next.score += killValueFor(next.modules);
         events.push({ type: 'enemyKilled', enemyId: victim.id, pos: { ...to }, parity: victim.parity });
       }
     }
@@ -276,20 +306,7 @@ export function applyAction(state: RunState, action: Action): Transition {
   // Tile effect at the landing cell, resolved against the new parity.
   const landed = tileAt(floor, player.pos.x, player.pos.y)!;
   if (landed.type === 'static' && landed.parity === player.parity) {
-    player.integrity -= 1;
-    next.integrityLost += 1;
-    events.push({
-      type: 'hurt',
-      pos: { ...player.pos },
-      amount: 1,
-      source: 'static',
-      remaining: player.integrity,
-    });
-    if (player.integrity <= 0) {
-      next.phase = 'gameOver';
-      events.push({ type: 'gameOver', floor: next.floorNumber });
-      return { state: next, events };
-    }
+    if (applyDamage(next, 'static', events)) return { state: next, events };
   } else if (landed.type === 'capacitor' && landed.parity === player.parity && !landed.spent) {
     landed.spent = true;
     next.capacitorsCharged += 1;
@@ -313,8 +330,9 @@ export function applyAction(state: RunState, action: Action): Transition {
     } else {
       item.collected = true;
       next.motesCollected += 1;
-      next.score += BALANCE.score.mote;
-      events.push({ type: 'mote', pos: { ...item.pos }, value: BALANCE.score.mote });
+      const value = moteValueFor(next.modules);
+      next.score += value;
+      events.push({ type: 'mote', pos: { ...item.pos }, value });
     }
   }
 
@@ -336,7 +354,7 @@ export function applyAction(state: RunState, action: Action): Transition {
   return { state: next, events };
 }
 
-export function advanceFloor(state: RunState): Transition {
+export function advanceFloor(state: RunState, moduleChoice?: ModuleId): Transition {
   if (state.phase !== 'floorClear') return { state, events: [] };
 
   const events: GameEvent[] = [];
@@ -350,24 +368,28 @@ export function advanceFloor(state: RunState): Transition {
     return { state: next, events };
   }
 
+  if (moduleChoice) {
+    const choices = rollModuleChoices(next.seed, next.floorNumber);
+    if (choices.includes(moduleChoice)) next.modules.push(moduleChoice);
+  }
+
   const previousPlayer = next.floor.player;
   const nextFloorNumber = next.floorNumber + 1;
   const newFloor = generateFloor(next.seed, nextFloorNumber);
-  const healedIntegrity = Math.min(
-    previousPlayer.maxIntegrity,
-    previousPlayer.integrity + BALANCE.healOnFloorClear,
-  );
+  const maxIntegrity = maxIntegrityFor(next.modules);
+  const healedIntegrity = Math.min(maxIntegrity, previousPlayer.integrity + BALANCE.healOnFloorClear);
   newFloor.player = {
     pos: { ...newFloor.player.pos },
     parity: 0,
     integrity: healedIntegrity,
-    maxIntegrity: previousPlayer.maxIntegrity,
-    flips: BALANCE.startFlips,
+    maxIntegrity,
+    flips: startFlipsFor(next.modules),
   };
 
   next.floorNumber = nextFloorNumber;
   next.floor = newFloor;
   next.phase = 'playing';
+  next.bufferUsed = false;
   next.shardsAvailable += newFloor.shardsTotal;
   next.motesAvailable += newFloor.motesTotal;
   return { state: next, events };

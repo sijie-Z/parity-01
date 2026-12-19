@@ -302,6 +302,21 @@ export class Renderer {
           this.shake = Math.max(this.shake, event.source === 'glitch' ? 8 : 9);
           break;
         }
+        case 'absorbed': {
+          this.particles.ring(event.pos.x, event.pos.y, COLORS.zero, { size: 0.95, life: 0.45 });
+          this.particles.burst(event.pos.x, event.pos.y, COLORS.zero, 8, {
+            speed: 2.2,
+            size: 0.055,
+            life: 0.45,
+            colors: [COLORS.zero, COLORS.white],
+          });
+          this.particles.text(event.pos.x, event.pos.y - 0.1, '缓冲', COLORS.zero, {
+            size: 0.24,
+            life: 0.75,
+            rise: 0.42,
+          });
+          break;
+        }
         case 'enemyKilled': {
           const color = parityColor(event.parity);
           this.particles.burst(event.pos.x, event.pos.y, color, 20, {

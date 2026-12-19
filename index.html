@@ -170,7 +170,13 @@
                 <div id="floor-banner" class="floor-banner" aria-hidden="true"></div>
                 <div id="board-hint" class="board-hint" role="status" aria-live="polite"></div>
                 <div id="clear-overlay" class="clear-overlay" hidden>
-                  <div class="clear-card" role="dialog" aria-modal="true" aria-labelledby="clear-title">
+                  <div
+                    id="clear-panel"
+                    class="clear-card"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="clear-title"
+                  >
                     <p id="clear-kicker" class="mode-kicker">SECTOR CLEAR</p>
                     <h2 id="clear-title">扇区 01 清除</h2>
                     <p id="clear-bonus" class="clear-bonus">+100</p>
@@ -179,7 +185,21 @@
                       <span id="btn-next-label">进入下一扇区</span>
                       <span class="btn-arrow" aria-hidden="true">→</span>
                     </button>
-                    <p class="clear-keyhint">按 Enter / 空格继续</p>
+                    <p id="clear-keyhint" class="clear-keyhint">按 Enter / 空格继续</p>
+                  </div>
+                  <div
+                    id="module-panel"
+                    class="module-panel"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="module-title"
+                    hidden
+                  >
+                    <p class="mode-kicker">CHOOSE MODULE</p>
+                    <h2 id="module-title">装配一个强化模块</h2>
+                    <p class="module-note">三选一，本局持续生效 · 按 1 / 2 / 3 或 ← → 选择</p>
+                    <div id="module-options" class="module-options"></div>
+                    <p class="clear-keyhint">← → 切换 · Enter 确认 · 数字键 1–3 直接选择</p>
                   </div>
                 </div>
               </div>
@@ -250,6 +270,10 @@
                   <div>
                     <dt>步数</dt>
                     <dd id="hud-steps">0</dd>
+                  </div>
+                  <div class="detail-wide">
+                    <dt>模块</dt>
+                    <dd id="hud-modules">未装配</dd>
                   </div>
                 </dl>
               </section>
@@ -337,6 +361,7 @@
             </dl>
 
             <p id="result-seed" class="result-seed">种子 · <b>0000000</b></p>
+            <p id="result-modules" class="result-modules">模块 · <b>未装配</b></p>
 
             <div class="result-actions">
               <button id="btn-replay" class="btn btn-primary" type="button">再来一局</button>
@@ -377,7 +402,7 @@
               <h2>集齐校验位，抵达出口</h2>
               <p>
                 收集本扇区全部校验位后出口解锁，踏入即清除扇区。完整度归零则回路中断；每清一层恢复 1
-                点完整度，翻转次数回满。
+                点完整度，翻转次数回满。清除扇区后还可以从三个强化模块中选一个带进下一层。
               </p>
             </article>
           </div>
@@ -455,12 +480,42 @@
                 </p>
               </section>
               <section class="help-card">
+                <p class="mode-kicker">MODULES</p>
+                <h2>强化模块</h2>
+                <p>
+                  每清除一个扇区，在进入下一扇区前会按本局种子与扇区号给出三个模块，<b>三选一</b>，整局持续生效，同类模块可以叠加。
+                </p>
+                <ul class="help-legend">
+                  <li>
+                    <span class="glyph glyph-module" aria-hidden="true">▣</span>
+                    <div><b>稳压器</b><span>完整度上限 +1。</span></div>
+                  </li>
+                  <li>
+                    <span class="glyph glyph-module" aria-hidden="true">◈</span>
+                    <div><b>脉冲电容</b><span>每扇区翻转次数 +1。</span></div>
+                  </li>
+                  <li>
+                    <span class="glyph glyph-module" aria-hidden="true">✦</span>
+                    <div><b>数据贪婪</b><span>每颗数据核额外 +10 分。</span></div>
+                  </li>
+                  <li>
+                    <span class="glyph glyph-module" aria-hidden="true">◎</span>
+                    <div><b>猎手协议</b><span>击破故障体额外 +20 分。</span></div>
+                  </li>
+                  <li>
+                    <span class="glyph glyph-module" aria-hidden="true">⬡</span>
+                    <div><b>缓冲核心</b><span>每扇区首次受到的伤害 −1（最低 0）。</span></div>
+                  </li>
+                </ul>
+              </section>
+              <section class="help-card">
                 <p class="mode-kicker">CONTROLS</p>
                 <h2>操作</h2>
                 <p>
                   <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd
                   ><kbd>D</kbd> 移动；<kbd>Space</kbd> / <kbd>.</kbd> / <kbd>E</kbd> 原地翻转；<kbd>Esc</kbd>
-                  退出本局。
+                  退出本局。选择强化模块时可用 <kbd>←</kbd> <kbd>→</kbd> 与 <kbd>Enter</kbd>，或直接按
+                  <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>。
                 </p>
                 <p>
                   触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地。

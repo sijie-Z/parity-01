@@ -14,6 +14,14 @@ export const BALANCE = {
     floorClearPerFloor: 100,
     winIntegrityBonus: 100,
   },
+  modules: {
+    choicesPerFloor: 3,
+    stabilizerMaxIntegrity: 1,
+    pulseFlips: 1,
+    greedyMoteBonus: 10,
+    hunterKillBonus: 20,
+    bufferDamageReduction: 1,
+  },
   generator: {
     maxAttempts: 48,
     maxSolveHpLoss: 3,

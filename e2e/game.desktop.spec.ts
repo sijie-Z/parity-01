@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { formatModuleList } from '../src/core/modules';
 import { parseSeedCode } from '../src/core/rng';
 import { createRun } from '../src/core/rules';
 import {
@@ -28,14 +29,18 @@ test.describe('PARITY//01 desktop flows', () => {
   });
 
   test('clears the full daily run via real keyboard input and persists the streak', async ({ page }) => {
-    const plan = buildDailyPlan(FIXED_DAY_KEY);
+    const pickIndices = [1, 2, 0, 0, 1];
+    const plan = buildDailyPlan(FIXED_DAY_KEY, pickIndices);
     expect(plan.floors).toHaveLength(6);
+    expect(plan.choices).toHaveLength(5);
+    expect(plan.picks).toHaveLength(5);
 
     await page.goto('/');
     await page.click('#btn-daily');
     await expect(page.locator('#screen-game')).toBeVisible();
     await expect(page.locator('#game-mode')).toHaveText('每日回路');
     await expect(page.locator('#game-sector')).toHaveText('扇区 01 / 06');
+    await expect(page.locator('#hud-modules')).toHaveText('未装配');
 
     for (let index = 0; index < plan.floors.length; index += 1) {
       const actions = plan.floors[index]!;
@@ -47,8 +52,42 @@ test.describe('PARITY//01 desktop flows', () => {
       await expect(overlay).toBeVisible();
       await expect(page.locator('#clear-title')).toHaveText(`扇区 0${floorNumber} 清除`);
       const finalFloor = floorNumber === 6;
-      await expect(page.locator('#btn-next-label')).toHaveText(finalFloor ? '查看结算' : '进入下一扇区');
+      await expect(page.locator('#btn-next-label')).toHaveText(finalFloor ? '查看结算' : '选择强化模块');
+
+      if (finalFloor) {
+        await page.click('#btn-next-floor');
+        continue;
+      }
+
       await page.click('#btn-next-floor');
+      await expect(page.locator('#clear-panel')).toBeHidden();
+      await expect(page.locator('#module-panel')).toBeVisible();
+      const options = page.locator('#module-options .module-option');
+      await expect(options).toHaveCount(3);
+      const offered = plan.choices[index]!;
+      for (let optionIndex = 0; optionIndex < offered.length; optionIndex += 1) {
+        await expect(options.nth(optionIndex)).toHaveAttribute('data-module', offered[optionIndex]!);
+      }
+      const pick = plan.picks[index]!;
+      const pickPosition = offered.indexOf(pick);
+      await expect(options.nth(0)).toBeFocused();
+
+      if (index === 0) {
+        // Keyboard path: arrow keys move focus, Enter activates the focused option.
+        await page.keyboard.press('ArrowRight');
+        await expect(options.nth(1)).toBeFocused();
+        await page.keyboard.press('Enter');
+      } else if (index === 3) {
+        // Keyboard path: first option is focused by default.
+        await page.keyboard.press('Enter');
+      } else {
+        // Keyboard path: number shortcut picks directly.
+        await page.keyboard.press(`Digit${pickPosition + 1}`);
+      }
+
+      await expect(page.locator('#clear-overlay')).toBeHidden();
+      await expect(page.locator('#hud-modules')).toHaveText(formatModuleList(plan.picks.slice(0, index + 1)));
+      expect(pickPosition).toBe(pickIndices[index]);
     }
 
     const finalState = plan.finalState;
@@ -59,12 +98,15 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#result-kicker')).toHaveText(`DAILY RUN · ${FIXED_DAY_KEY}`);
     await expect(page.locator('#result-score')).toHaveText(expectedScore);
     await expect(page.locator('#result-floors')).toHaveText('6/6');
+    await expect(page.locator('#result-modules')).toContainText(formatModuleList(finalState.modules));
     await expect(page.locator('#result-shards')).toHaveText('14/14');
     await expect(page.locator('#result-motes')).toHaveText(
       `${finalState.motesCollected}/${finalState.motesAvailable}`,
     );
     await expect(page.locator('#result-steps')).toHaveText(formatScore(finalState.steps));
-    await expect(page.locator('#result-integrity')).toHaveText('4/4');
+    await expect(page.locator('#result-integrity')).toHaveText(
+      `${Math.max(0, finalState.floor.player.integrity)}/${finalState.floor.player.maxIntegrity}`,
+    );
     await expect(page.locator('#result-sub')).toContainText('连续完成 1 天');
     await expect(page.locator('#btn-replay')).toHaveText('再次挑战今日回路');
 

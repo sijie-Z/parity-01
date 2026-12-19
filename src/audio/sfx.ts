@@ -10,6 +10,7 @@ export type SfxName =
   | 'mote'
   | 'charge'
   | 'hurt'
+  | 'buffer'
   | 'kill'
   | 'fizzle'
   | 'exitLocked'
@@ -130,6 +131,10 @@ export class Sfx {
         this.tone({ freq: 190, to: 58, duration: 0.22, type: 'sawtooth', gain: 0.08 });
         this.tone({ freq: 110, to: 55, duration: 0.18, type: 'square', gain: 0.04, delay: 0.02 });
         break;
+      case 'buffer':
+        this.tone({ freq: 520, to: 780, duration: 0.12, type: 'sine', gain: 0.05 });
+        this.tone({ freq: 780, duration: 0.1, type: 'triangle', gain: 0.028, delay: 0.05 });
+        break;
       case 'kill':
         this.tone({ freq: 540, to: 110, duration: 0.16, type: 'square', gain: 0.055 });
         this.tone({ freq: 270, to: 80, duration: 0.18, type: 'triangle', gain: 0.05, delay: 0.02 });
@@ -200,6 +205,9 @@ export class Sfx {
           break;
         case 'hurt':
           trigger('hurt');
+          break;
+        case 'absorbed':
+          trigger('buffer');
           break;
         case 'enemyKilled':
           trigger('kill');

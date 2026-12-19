@@ -40,7 +40,7 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（61 项）
+npm test               # 仅单元测试（80 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
 npm run test:e2e       # Playwright E2E（9 项；需先 build，首次 npx playwright install chromium）
@@ -84,3 +84,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 
 - 2026-12-19：v0.1.0 首发；创建公开仓库、启用 GitHub Pages 并上线（D4 完成）。
 - 2026-12-19：v0.2.0 工程基线 —— Git Flow（`develop` / `main` / 保护规则）、ESLint + Prettier、覆盖率门槛、Playwright E2E、CI 拆分 `lint/unit/build/e2e`、CodeQL / Dependabot / CodeRabbit / Labeler / Release 自动化、社区文件与模板。详见 `docs/DEVLOG.md` 与 `CHANGELOG.md`。
+- 2026-12-19：A1 层间模块三选一 —— 每层清除后按 `seed + floorNumber` 确定性三选一强化模块（稳压器 / 脉冲电容 / 数据贪婪 / 猎手协议 / 缓冲核心），新增 `core/modules.ts`、`absorbed` 事件与模块选择面板；单元测试 80 项。

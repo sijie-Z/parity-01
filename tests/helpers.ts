@@ -140,6 +140,8 @@ export function makeRun(floor: FloorState, overrides: Partial<RunState> = {}): R
     targetFloors: null,
     floor,
     phase: 'playing',
+    modules: [],
+    bufferUsed: false,
     score: 0,
     steps: 0,
     shardsCollected: 0,

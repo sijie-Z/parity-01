@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../src/core/balance';
+import { MODULE_IDS, rollModuleChoices } from '../src/core/modules';
 import { advanceFloor, applyAction, createRun, getValidDirections, previewMove } from '../src/core/rules';
-import type { RunState } from '../src/core/types';
+import type { ModuleId, RunState } from '../src/core/types';
 import { makeFloor, makeRun, play } from './helpers';
 
 describe('movement and parity', () => {
@@ -367,6 +368,165 @@ describe('advancing floors', () => {
   it('only advances when a floor is cleared', () => {
     const state = makeRun(makeFloor(['#####', '#SaE#', '#####']));
     expect(advanceFloor(state).state).toBe(state);
+  });
+});
+
+describe('inter-floor modules', () => {
+  const clearedFloor = (index = 1): ReturnType<typeof makeFloor> =>
+    makeFloor(['#####', '#SaE#', '#####'], { index });
+
+  function runOffering(target: ModuleId, overrides: Partial<RunState> = {}): RunState {
+    for (let seed = 1; seed < 1000; seed += 1) {
+      if (rollModuleChoices(seed, 1).includes(target)) {
+        return makeRun(clearedFloor(), { seed, phase: 'floorClear', floorNumber: 1, ...overrides });
+      }
+    }
+    throw new Error(`no seed offers ${target}`);
+  }
+
+  it('creates runs with no modules and an unused buffer', () => {
+    const run = createRun({ mode: 'free', seed: 42 });
+    expect(run.modules).toEqual([]);
+    expect(run.bufferUsed).toBe(false);
+  });
+
+  it('records an offered module, resets the buffer, and keeps pulse flips on later floors', () => {
+    const run = runOffering('pulse', { bufferUsed: true });
+    const snapshot = structuredClone(run);
+
+    const result = advanceFloor(run, 'pulse');
+    expect(result.state.modules).toEqual(['pulse']);
+    expect(result.state.floorNumber).toBe(2);
+    expect(result.state.bufferUsed).toBe(false);
+    expect(result.state.floor.player.flips).toBe(BALANCE.startFlips + 1);
+    expect(run).toEqual(snapshot);
+
+    const clearedNext: RunState = { ...result.state, phase: 'floorClear' };
+    const following = advanceFloor(clearedNext);
+    expect(following.state.floor.player.flips).toBe(BALANCE.startFlips + 1);
+    expect(following.state.modules).toEqual(['pulse']);
+  });
+
+  it('ignores modules that were not offered', () => {
+    const run = runOffering('pulse');
+    const offered = rollModuleChoices(run.seed, run.floorNumber);
+    const notOffered = MODULE_IDS.find((id) => !offered.includes(id))!;
+    const result = advanceFloor(run, notOffered);
+    expect(result.state.modules).toEqual([]);
+    expect(result.state.floor.player.flips).toBe(BALANCE.startFlips);
+  });
+
+  it('ignores module choices on the final daily floor', () => {
+    const run = makeRun(clearedFloor(6), {
+      mode: 'daily',
+      dayKey: '2026-12-19',
+      targetFloors: 6,
+      floorNumber: 6,
+      phase: 'floorClear',
+    });
+    const result = advanceFloor(run, 'pulse');
+    expect(result.state.phase).toBe('won');
+    expect(result.state.modules).toEqual([]);
+  });
+
+  it('raises max integrity with stabilizer and heals up to the new cap', () => {
+    const full = advanceFloor(runOffering('stabilizer'), 'stabilizer').state;
+    expect(full.floor.player.maxIntegrity).toBe(BALANCE.maxIntegrity + 1);
+    expect(full.floor.player.integrity).toBe(BALANCE.maxIntegrity + 1);
+
+    const hurt = runOffering('stabilizer');
+    hurt.floor.player.integrity = 2;
+    const healed = advanceFloor(hurt, 'stabilizer').state;
+    expect(healed.floor.player.maxIntegrity).toBe(BALANCE.maxIntegrity + 1);
+    expect(healed.floor.player.integrity).toBe(3);
+  });
+
+  it('stacks pulse and stabilizer across floors', () => {
+    const run = runOffering('stabilizer', { modules: ['pulse', 'pulse'] });
+    const result = advanceFloor(run, 'stabilizer');
+    expect(result.state.modules).toEqual(['pulse', 'pulse', 'stabilizer']);
+    expect(result.state.floor.player.flips).toBe(BALANCE.startFlips + 2);
+    expect(result.state.floor.player.maxIntegrity).toBe(BALANCE.maxIntegrity + 1);
+  });
+
+  it('adds extra score for motes with data greed', () => {
+    const floor = makeFloor(['#####', '#Sm.#', '#####']);
+    const single = applyAction(makeRun(floor, { modules: ['greedy'] }), 'right');
+    expect(single.state.score).toBe(BALANCE.score.mote + 10);
+    expect(single.events).toContainEqual({
+      type: 'mote',
+      pos: { x: 2, y: 1 },
+      value: BALANCE.score.mote + 10,
+    });
+
+    const stacked = applyAction(makeRun(floor, { modules: ['greedy', 'greedy'] }), 'right');
+    expect(stacked.state.score).toBe(BALANCE.score.mote + 20);
+  });
+
+  it('adds extra score for kills with hunter protocol', () => {
+    const floor = makeFloor(['#####', '#Sg.#', '#####']);
+    const single = play(makeRun(floor, { modules: ['hunter'] }), ['wait', 'right']);
+    expect(single.state.kills).toBe(1);
+    expect(single.state.score).toBe(BALANCE.score.kill + 20);
+
+    const stacked = play(makeRun(floor, { modules: ['hunter', 'hunter'] }), ['wait', 'right']);
+    expect(stacked.state.score).toBe(BALANCE.score.kill + 40);
+  });
+
+  it('absorbs the first static hit of a floor with buffer core, then takes damage normally', () => {
+    const floor = makeFloor(['######', '#Sy.E#', '######']);
+    const first = applyAction(makeRun(floor, { modules: ['buffer'] }), 'right');
+    expect(first.state.floor.player.integrity).toBe(BALANCE.startIntegrity);
+    expect(first.state.integrityLost).toBe(0);
+    expect(first.state.bufferUsed).toBe(true);
+    expect(first.events).toContainEqual({ type: 'absorbed', pos: { x: 2, y: 1 }, source: 'static' });
+    expect(first.events.some((event) => event.type === 'hurt')).toBe(false);
+
+    const second = play(first.state, ['left', 'right']);
+    expect(second.state.floor.player.integrity).toBe(BALANCE.startIntegrity - 1);
+    expect(second.state.integrityLost).toBe(1);
+    expect(second.events).toContainEqual({
+      type: 'hurt',
+      pos: { x: 2, y: 1 },
+      amount: 1,
+      source: 'static',
+      remaining: BALANCE.startIntegrity - 1,
+    });
+    expect(second.events.some((event) => event.type === 'absorbed')).toBe(false);
+  });
+
+  it('absorbs a glitch hit with buffer core and can prevent a lethal first hit', () => {
+    const floor = makeFloor(['#####', '#Sh.#', '#####'], { integrity: 1, flips: 5 });
+    const hit = applyAction(makeRun(floor, { modules: ['buffer'] }), 'wait');
+    expect(hit.state.floor.player.integrity).toBe(1);
+    expect(hit.state.phase).toBe('playing');
+    expect(hit.state.bufferUsed).toBe(true);
+    expect(hit.events).toContainEqual({ type: 'absorbed', pos: { x: 1, y: 1 }, source: 'glitch' });
+    expect(hit.events.some((event) => event.type === 'hurt')).toBe(false);
+
+    const later = play(hit.state, ['wait', 'wait']);
+    expect(later.state.floor.player.integrity).toBe(0);
+    expect(later.state.phase).toBe('gameOver');
+    expect(later.events.at(-1)).toEqual({ type: 'gameOver', floor: 1 });
+  });
+
+  it('does not absorb damage without buffer core', () => {
+    const floor = makeFloor(['######', '#Sy.E#', '######']);
+    const hit = applyAction(makeRun(floor), 'right');
+    expect(hit.state.floor.player.integrity).toBe(BALANCE.startIntegrity - 1);
+    expect(hit.state.bufferUsed).toBe(false);
+    expect(hit.events.some((event) => event.type === 'absorbed')).toBe(false);
+  });
+
+  it('resets the buffer between floors', () => {
+    const run = makeRun(clearedFloor(1), {
+      phase: 'floorClear',
+      floorNumber: 1,
+      modules: ['buffer'],
+      bufferUsed: true,
+    });
+    const next = advanceFloor(run).state;
+    expect(next.bufferUsed).toBe(false);
   });
 });
 
