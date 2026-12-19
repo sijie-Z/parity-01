@@ -34,7 +34,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     id: 'hunter',
     name: '猎手协议',
     glyph: '◎',
-    description: '击破故障体额外 +20 分',
+    description: '击破敌人额外 +20 分',
   },
   buffer: {
     id: 'buffer',
@@ -72,6 +72,10 @@ export function moteValueFor(modules: readonly ModuleId[]): number {
 
 export function killValueFor(modules: readonly ModuleId[]): number {
   return BALANCE.score.kill + countModule(modules, 'hunter') * BALANCE.modules.hunterKillBonus;
+}
+
+export function sentinelKillValueFor(modules: readonly ModuleId[]): number {
+  return BALANCE.score.sentinelKill + countModule(modules, 'hunter') * BALANCE.modules.hunterKillBonus;
 }
 
 export function formatModuleList(modules: readonly ModuleId[]): string {

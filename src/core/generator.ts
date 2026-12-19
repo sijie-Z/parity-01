@@ -14,6 +14,7 @@ export interface FloorParams {
   motes: number;
   shards: number;
   enemies: number;
+  sentinels: number;
 }
 
 export function floorParams(floorNumber: number): FloorParams {
@@ -27,6 +28,7 @@ export function floorParams(floorNumber: number): FloorParams {
     motes: Math.min(8, 2 + floorNumber),
     shards: floorNumber <= 1 ? 1 : floorNumber <= 3 ? 2 : 3,
     enemies: floorNumber <= 1 ? 0 : Math.min(7, Math.ceil(floorNumber / 2)),
+    sentinels: floorNumber >= 7 ? 2 : floorNumber >= 4 ? 1 : 0,
   };
 }
 
@@ -266,6 +268,28 @@ function tryGenerate(rng: Rng, floorNumber: number): FloorState | null {
     const chosen = clonePos(rng.pick(candidates));
     const parity = ((startParity + i) % 2) as Parity;
     enemies.push({ id: 1000 + i, kind: 'glitch', pos: chosen, parity });
+    used.add(k(chosen.x, chosen.y));
+  }
+
+  // 10. Sentinels: stationary line-of-sight turrets from floor 4 onward.
+  const sentinelParity = randomParity(rng);
+  for (let i = 0; i < params.sentinels; i += 1) {
+    const pickCandidates = (minDist: number): Pos[] =>
+      reachable.filter((c) => {
+        const cellIndex = k(c.x, c.y);
+        return (
+          at(c.x, c.y).type === 'floor' &&
+          !used.has(cellIndex) &&
+          dist[cellIndex]! >= minDist &&
+          enemies.every((e) => manhattan(e.pos, c) >= 2)
+        );
+      });
+    let candidates = pickCandidates(4);
+    if (candidates.length === 0) candidates = pickCandidates(3);
+    if (candidates.length === 0) return null;
+    const chosen = clonePos(rng.pick(candidates));
+    const parity = ((sentinelParity + i) % 2) as Parity;
+    enemies.push({ id: 2000 + i, kind: 'sentinel', pos: chosen, parity });
     used.add(k(chosen.x, chosen.y));
   }
 

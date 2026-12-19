@@ -24,9 +24,11 @@ export interface Item {
   collected: boolean;
 }
 
-export type EnemyKind = 'glitch';
+export type EnemyKind = 'glitch' | 'sentinel';
 
 export type ModuleId = 'stabilizer' | 'pulse' | 'greedy' | 'hunter' | 'buffer';
+
+export type DamageSource = 'static' | 'glitch' | 'sentinel';
 
 export interface Enemy {
   id: number;
@@ -93,8 +95,8 @@ export type GameEvent =
   | { type: 'mote'; pos: Pos; value: number }
   | { type: 'charge'; pos: Pos; value: number }
   | { type: 'exitOpen' }
-  | { type: 'hurt'; pos: Pos; amount: number; source: 'static' | 'glitch'; remaining: number }
-  | { type: 'absorbed'; pos: Pos; source: 'static' | 'glitch' }
+  | { type: 'hurt'; pos: Pos; amount: number; source: DamageSource; remaining: number }
+  | { type: 'absorbed'; pos: Pos; source: DamageSource }
   | { type: 'enemyKilled'; enemyId: number; pos: Pos; parity: Parity }
   | { type: 'enemyFizzle'; enemyId: number; pos: Pos }
   | { type: 'enemyMove'; enemyId: number; from: Pos; to: Pos }

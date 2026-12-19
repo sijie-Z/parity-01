@@ -90,6 +90,14 @@ export function makeFloor(rows: string[], options: FloorOptions = {}): FloorStat
           tiles[cell] = { type: 'floor' };
           enemies.push({ id: enemyId++, kind: 'glitch', pos, parity: 1 });
           break;
+        case 's':
+          tiles[cell] = { type: 'floor' };
+          enemies.push({ id: enemyId++, kind: 'sentinel', pos, parity: 0 });
+          break;
+        case 't':
+          tiles[cell] = { type: 'floor' };
+          enemies.push({ id: enemyId++, kind: 'sentinel', pos, parity: 1 });
+          break;
         default:
           throw new Error(`makeFloor: unknown tile "${ch}"`);
       }

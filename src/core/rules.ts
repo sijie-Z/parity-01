@@ -8,12 +8,14 @@ import {
   maxIntegrityFor,
   moteValueFor,
   rollModuleChoices,
+  sentinelKillValueFor,
   startFlipsFor,
 } from './modules';
 import { randomSeed } from './rng';
 import type {
   Action,
   BlockReason,
+  DamageSource,
   Direction,
   Enemy,
   FloorState,
@@ -42,6 +44,26 @@ export function remainingShards(floor: FloorState): number {
     if (item.kind === 'shard' && !item.collected) count += 1;
   }
   return count;
+}
+
+/**
+ * True when `from` and `to` share a row or column and no wall, void or gate sits between them.
+ * The target tile itself never blocks sight, so a player standing on a gate can still be seen.
+ */
+export function hasLineOfSight(floor: FloorState, from: Pos, to: Pos): boolean {
+  if (from.x === to.x && from.y === to.y) return false;
+  if (from.x !== to.x && from.y !== to.y) return false;
+  const dx = Math.sign(to.x - from.x);
+  const dy = Math.sign(to.y - from.y);
+  let x = from.x + dx;
+  let y = from.y + dy;
+  while (x !== to.x || y !== to.y) {
+    const tile = tileAt(floor, x, y);
+    if (!tile || tile.type === 'wall' || tile.type === 'void' || tile.type === 'gate') return false;
+    x += dx;
+    y += dy;
+  }
+  return true;
 }
 
 export interface CreateRunOptions {
@@ -159,7 +181,7 @@ function absorbDamage(next: RunState): number {
 }
 
 /** Applies one point of incoming damage (after buffer core). Returns true when it ends the run. */
-function applyDamage(next: RunState, source: 'static' | 'glitch', events: GameEvent[]): boolean {
+function applyDamage(next: RunState, source: DamageSource, events: GameEvent[]): boolean {
   const player = next.floor.player;
   const damage = absorbDamage(next);
   if (damage <= 0) {
@@ -190,6 +212,14 @@ function resolveEnemyPhase(next: RunState, events: GameEvent[]): void {
   const occupied = new Set<number>(floor.enemies.map((e) => idx(width, e.pos.x, e.pos.y)));
 
   for (const enemy of floor.enemies) {
+    if (enemy.kind === 'sentinel') {
+      // Sentinels never move; they shoot along an unobstructed row or column.
+      if (enemy.parity === player.parity && hasLineOfSight(floor, enemy.pos, player.pos)) {
+        if (applyDamage(next, 'sentinel', events)) return;
+      }
+      continue;
+    }
+
     const path = enemyPath(floor, enemy, occupied);
     if (!path || path.length === 0) continue;
 
@@ -291,7 +321,8 @@ export function applyAction(state: RunState, action: Action): Transition {
       if (victim) {
         floor.enemies = floor.enemies.filter((e) => e.id !== victim.id);
         next.kills += 1;
-        next.score += killValueFor(next.modules);
+        next.score +=
+          victim.kind === 'sentinel' ? sentinelKillValueFor(next.modules) : killValueFor(next.modules);
         events.push({ type: 'enemyKilled', enemyId: victim.id, pos: { ...to }, parity: victim.parity });
       }
     }

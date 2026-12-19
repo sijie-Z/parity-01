@@ -6,12 +6,17 @@
 
 ### Added
 
-- **层间强化模块（路线图 A1）**：每清除一个扇区、进入下一扇区前，按 `seed + floorNumber` 确定性给出三个模块并三选一；整局持续生效，同类可叠加。`RunState` 新增 `modules`（已选模块）与 `bufferUsed`（本层缓冲核心是否已触发）。初始模块池（数值集中在 `core/balance.ts` 的 `BALANCE.modules`）：**稳压器**（完整度上限 +1）、**脉冲电容**（每扇区翻转次数 +1）、**数据贪婪**（每颗数据核额外 +10 分）、**猎手协议**（击破故障体额外 +20 分）、**缓冲核心**（每扇区首次受到的伤害 −1，最低 0）。新增纯函数模块 `src/core/modules.ts`（`MODULES`、`rollModuleChoices`、`maxIntegrityFor` / `startFlipsFor` / `moteValueFor` / `killValueFor`、`formatModuleList`）；`advanceFloor(state, moduleChoice?)` 接受本层给出的三选一结果，求解器与生成器仍按基础数值校验可解性。
+- **哨兵（路线图 A2）**：新增固定不动的炮台敌人 `sentinel`。与你同行或同列且中间没有墙 / void / 闸门时，若你回合结束的形态与它相同，被射击 −1 完整度（`hurt` / `absorbed` 事件支持 `source: 'sentinel'`，缓冲核心同样可吸收）；以相同形态走入即击破 +50 分，猎手协议同样 +20。第 4–6 层各 1 个、第 7 层起 2 个，确定性放置且距起点 ≥ 4、与其他敌人间隔 ≥ 2。
+- **哨兵表现**：Canvas 绘制方形炮台、十字刻度与镜环；可击破时发光、相邻可击破显示准星框；当哨兵能在你的下一次行动后命中时绘制红色虚线预射线与闪烁警告环。图例、帮助页与 README 同步更新。
+- **测试**：`tests/rules.test.ts` 新增 7 项哨兵规则测试（视线工具、同行/同列射击、形态不匹配不射击、墙/闸门/斜向遮挡、同号击破与猎手加成、错号阻挡、缓冲吸收），`tests/modules.test.ts` 补充哨兵击破加成，`tests/generator.test.ts` 更新为分别校验故障体与哨兵数量（共 87 项单元测试）。
+
+- **层间强化模块（路线图 A1）**：每清除一个扇区、进入下一扇区前，按 `seed + floorNumber` 确定性给出三个模块并三选一；整局持续生效，同类可叠加。`RunState` 新增 `modules`（已选模块）与 `bufferUsed`（本层缓冲核心是否已触发）。初始模块池（数值集中在 `core/balance.ts` 的 `BALANCE.modules`）：**稳压器**（完整度上限 +1）、**脉冲电容**（每扇区翻转次数 +1）、**数据贪婪**（每颗数据核额外 +10 分）、**猎手协议**（击破敌人额外 +20 分）、**缓冲核心**（每扇区首次受到的伤害 −1，最低 0）。新增纯函数模块 `src/core/modules.ts`（`MODULES`、`rollModuleChoices`、`maxIntegrityFor` / `startFlipsFor` / `moteValueFor` / `killValueFor` / `sentinelKillValueFor`、`formatModuleList`）；`advanceFloor(state, moduleChoice?)` 接受本层给出的三选一结果，求解器与生成器仍按基础数值校验可解性。
 - **模块选择界面与展示**：清层面板在非最终层变为「选择强化模块」，棋盘内弹出三选一面板，支持鼠标 / 触屏点选、`← →` 切换焦点、`Enter` 确认与数字键 `1–3` 直接选择；游戏侧栏「本局记录」显示已装配模块，结算页与「复制战绩」文本同步展示；帮助页新增「强化模块」说明与图例。缓冲核心触发时新增 `absorbed` 事件，渲染器显示青色「缓冲」环与飘字、音效新增 `buffer` 提示音（`sfx.ts` 与 `renderer.ts` 已同步）。
-- **测试**：新增 `tests/modules.test.ts` 与 `tests/rules.test.ts` 的模块规则用例（五类模块效果、叠加、未提供选项忽略、缓冲跨层重置与防致命一击、终层忽略选择、分享文本展示模块），单元测试共 **80 项**。
+- **测试**：新增 `tests/modules.test.ts` 与 `tests/rules.test.ts` 的模块规则用例（五类模块效果、叠加、未提供选项忽略、缓冲跨层重置与防致命一击、终层忽略选择、分享文本展示模块）。
 
 ### Changed
 
+- `hasLineOfSight(floor, from, to)` 作为纯函数从 `core/rules.ts` 导出，规则与渲染器共用同一判定。
 - E2E 离线规划器 `e2e/helpers.ts` 支持模块流程：`buildDailyPlan` 返回每层三选一候选与选择，并在结算前应用对应模块；同时优化搜索（移动前用 `previewMove` 剪枝、精简状态键、加权 A*），让 6 层每日关卡在超时内稳定规划。桌面 E2E 通过方向键 + `Enter`、默认焦点 `Enter` 与数字键三种键盘路径完成模块选择，并核对 HUD、结算页的模块展示与最终分数。
 
 ## [0.2.0] - 2026-12-19

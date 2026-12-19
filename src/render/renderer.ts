@@ -1,5 +1,5 @@
 import { CARDINALS, DIR_VECTORS, idx, manhattan } from '../core/grid';
-import { flip, previewMove } from '../core/rules';
+import { flip, hasLineOfSight, previewMove } from '../core/rules';
 import type { Enemy, FloorState, GameEvent, Item, Parity, Pos, RunState, Tile } from '../core/types';
 import { ParticleSystem } from './particles';
 import { COLORS, FONT_DISPLAY, FONT_MONO, parityAlpha, parityColor } from './theme';
@@ -299,7 +299,7 @@ export class Renderer {
             life: 0.72,
             rise: 0.55,
           });
-          this.shake = Math.max(this.shake, event.source === 'glitch' ? 8 : 9);
+          this.shake = Math.max(this.shake, event.source === 'static' ? 9 : 8);
           break;
         }
         case 'absorbed': {
@@ -445,7 +445,7 @@ export class Renderer {
     }
 
     for (const enemy of floor.enemies) {
-      this.drawEnemy(ctx, enemy, nextParity, t, floor.player.pos);
+      this.drawEnemy(ctx, floor, enemy, nextParity, t);
     }
 
     this.drawPlayer(ctx, floor.player.parity, t);
@@ -866,10 +866,10 @@ export class Renderer {
 
   private drawEnemy(
     ctx: CanvasRenderingContext2D,
+    floor: FloorState,
     enemy: Enemy,
     nextParity: Parity,
     t: number,
-    playerPos: Pos,
   ): void {
     const { cell, ox, oy } = this.geom;
     const v = this.enemyV.get(enemy.id) ?? enemy.pos;
@@ -877,50 +877,55 @@ export class Renderer {
     const cy = oy + (v.y + 0.5) * cell;
     const parity = enemy.parity;
     const armed = parity === nextParity;
-    const radius = cell * 0.32;
-    const rot = t * 0.5 + enemy.id * 0.7;
 
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.beginPath();
-    for (let i = 0; i < 8; i += 1) {
-      const angle = rot + (i / 8) * Math.PI * 2;
-      const rr = radius * (i % 2 === 0 ? 1 : 0.82);
-      const x = Math.cos(angle) * rr;
-      const y = Math.sin(angle) * rr;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+    if (enemy.kind === 'sentinel') {
+      this.drawSentinelBody(ctx, floor, enemy, parity, armed, cx, cy, t);
+    } else {
+      const radius = cell * 0.32;
+      const rot = t * 0.5 + enemy.id * 0.7;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.beginPath();
+      for (let i = 0; i < 8; i += 1) {
+        const angle = rot + (i / 8) * Math.PI * 2;
+        const rr = radius * (i % 2 === 0 ? 1 : 0.82);
+        const x = Math.cos(angle) * rr;
+        const y = Math.sin(angle) * rr;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#0a0f1e';
+      if (armed) {
+        ctx.shadowColor = parityAlpha(parity, 0.8);
+        ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 4 + enemy.id));
+      }
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = Math.max(1.8, cell * 0.045);
+      ctx.strokeStyle = parityAlpha(parity, armed ? 1 : 0.65);
+      ctx.stroke();
+
+      const flicker = Math.abs(Math.sin(t * 9 + enemy.id * 3.1));
+      const barW = cell * 0.16;
+      const barH = Math.max(1.5, cell * 0.035);
+      ctx.fillStyle = parityAlpha(parity, 0.75);
+      ctx.fillRect(-radius * 0.9 + flicker * cell * 0.12, radius * 0.55, barW, barH);
+      ctx.fillRect(radius * 0.25 - flicker * cell * 0.1, -radius * 0.62, barW * 0.7, barH);
+      ctx.restore();
+
+      drawText(
+        ctx,
+        String(parity),
+        cx,
+        cy + cell * 0.01,
+        `800 ${Math.round(cell * 0.36)}px ${FONT_DISPLAY}`,
+        parityAlpha(parity, armed ? 1 : 0.8),
+      );
     }
-    ctx.closePath();
-    ctx.fillStyle = '#0a0f1e';
-    if (armed) {
-      ctx.shadowColor = parityAlpha(parity, 0.8);
-      ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 4 + enemy.id));
-    }
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.lineWidth = Math.max(1.8, cell * 0.045);
-    ctx.strokeStyle = parityAlpha(parity, armed ? 1 : 0.65);
-    ctx.stroke();
 
-    const flicker = Math.abs(Math.sin(t * 9 + enemy.id * 3.1));
-    const barW = cell * 0.16;
-    const barH = Math.max(1.5, cell * 0.035);
-    ctx.fillStyle = parityAlpha(parity, 0.75);
-    ctx.fillRect(-radius * 0.9 + flicker * cell * 0.12, radius * 0.55, barW, barH);
-    ctx.fillRect(radius * 0.25 - flicker * cell * 0.1, -radius * 0.62, barW * 0.7, barH);
-    ctx.restore();
-
-    drawText(
-      ctx,
-      String(parity),
-      cx,
-      cy + cell * 0.01,
-      `800 ${Math.round(cell * 0.36)}px ${FONT_DISPLAY}`,
-      parityAlpha(parity, armed ? 1 : 0.8),
-    );
-
-    if (armed && manhattan(enemy.pos, playerPos) === 1) {
+    if (armed && manhattan(enemy.pos, floor.player.pos) === 1) {
       const px = ox + enemy.pos.x * cell;
       const py = oy + enemy.pos.y * cell;
       const inset = cell * 0.08;
@@ -929,6 +934,88 @@ export class Renderer {
       ctx.lineWidth = Math.max(1.6, cell * 0.04);
       ctx.stroke();
     }
+  }
+
+  private drawSentinelBody(
+    ctx: CanvasRenderingContext2D,
+    floor: FloorState,
+    enemy: Enemy,
+    parity: Parity,
+    armed: boolean,
+    cx: number,
+    cy: number,
+    t: number,
+  ): void {
+    const { cell, ox, oy } = this.geom;
+    const threat = armed && hasLineOfSight(floor, enemy.pos, floor.player.pos);
+
+    // Pre-fire sight line: shows exactly where the sentinel would shoot after the next action.
+    if (threat) {
+      const px = ox + (this.playerV.x + 0.5) * cell;
+      const py = oy + (this.playerV.y + 0.5) * cell;
+      ctx.save();
+      ctx.globalAlpha = this.reducedMotion ? 0.45 : 0.42 + 0.16 * Math.sin(t * 8);
+      ctx.strokeStyle = `rgba(${COLORS.dangerRgb}, 0.92)`;
+      ctx.lineWidth = Math.max(1.6, cell * 0.04);
+      ctx.setLineDash([Math.max(4, cell * 0.14), Math.max(3, cell * 0.09)]);
+      ctx.lineDashOffset = -t * cell * 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      ctx.restore();
+
+      roundRectPath(ctx, cx - cell * 0.44, cy - cell * 0.44, cell * 0.88, cell * 0.88, cell * 0.22);
+      ctx.strokeStyle = `rgba(${COLORS.dangerRgb}, ${(0.55 + 0.25 * Math.sin(t * 6)).toFixed(3)})`;
+      ctx.lineWidth = Math.max(1.6, cell * 0.045);
+      ctx.stroke();
+    }
+
+    const radius = cell * 0.33;
+    ctx.save();
+    ctx.strokeStyle = parityAlpha(parity, armed ? 0.9 : 0.55);
+    ctx.lineWidth = Math.max(1.4, cell * 0.035);
+    ctx.beginPath();
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      ctx.moveTo(cx + dx * radius, cy + dy * radius);
+      ctx.lineTo(cx + dx * (radius + cell * 0.09), cy + dy * (radius + cell * 0.09));
+    }
+    ctx.stroke();
+
+    const size = cell * 0.62;
+    const half = size / 2;
+    if (armed) {
+      ctx.shadowColor = parityAlpha(parity, 0.8);
+      ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 4 + enemy.id));
+    }
+    roundRectPath(ctx, cx - half, cy - half, size, size, cell * 0.18);
+    ctx.fillStyle = '#0a0f1e';
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = Math.max(1.8, cell * 0.045);
+    ctx.strokeStyle = parityAlpha(parity, armed ? 1 : 0.65);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, cell * 0.2, 0, Math.PI * 2);
+    ctx.strokeStyle = parityAlpha(parity, armed ? 0.55 : 0.3);
+    ctx.lineWidth = Math.max(1.2, cell * 0.03);
+    ctx.stroke();
+    ctx.restore();
+
+    drawText(
+      ctx,
+      String(parity),
+      cx,
+      cy + cell * 0.01,
+      `800 ${Math.round(cell * 0.34)}px ${FONT_DISPLAY}`,
+      parityAlpha(parity, armed ? 1 : 0.8),
+    );
   }
 
   private drawPlayer(ctx: CanvasRenderingContext2D, parity: Parity, t: number): void {

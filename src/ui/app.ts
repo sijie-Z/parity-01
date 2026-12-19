@@ -323,7 +323,7 @@ export class App {
       switch (event.type) {
         case 'blocked':
           if (event.reason === 'gate') this.showHint('闸门只认相同形态的落点 — 先看「下一次」');
-          else if (event.reason === 'enemy') this.showHint('形态不匹配，无法击破这个故障体');
+          else if (event.reason === 'enemy') this.showHint('形态不匹配，无法击破这个敌人');
           else if (event.reason === 'flips') this.showHint('翻转次数已用完，只能靠走位调整形态');
           else if (event.reason === 'wall') this.showHint('前面是墙');
           break;
