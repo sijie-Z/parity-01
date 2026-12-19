@@ -58,6 +58,7 @@ flowchart LR
 - `RunState`：整局快照——模式、种子、每日日期键、当前层、目标层数（自由模式为 `null`）、已选模块 `modules: ModuleId[]`、本层缓冲是否已触发 `bufferUsed`、已清除扇区记录 `floorLog: FloorRecord[]`（`floor`、`steps`、`integrityLost`、`motesCollected/motesTotal`、`shardsCollected/shardsTotal`）、累计分数/步数/收集数、阶段 `playing | floorClear | gameOver | won`。
 - `ModuleId = 'stabilizer' | 'pulse' | 'greedy' | 'hunter' | 'buffer'`；模块元数据、确定性三选一与效果计算集中在 `core/modules.ts`。
 - `Grade = 'S' | 'A' | 'B' | 'C'`；每日评级、每层评价与步数预算集中在 `core/rating.ts`（纯函数，不依赖 UI）。
+- `core/resume.ts`：`normalizeRunState(raw)` 对 JSON 解析后的整局快照做逐字段校验（版本、模式与日期、计数、模块、楼层记录、棋盘尺寸与图块、玩家、敌人、物品、出口、阶段必须是 `playing | floorClear`），返回 `RunState` 或 `null`；`isResumable(state, today)` 判定可续条件（自由模式始终可续，每日模式仅当天，且未结束）。
 - `Action = 'up' | 'down' | 'left' | 'right' | 'wait'`。
 - `GameEvent`：`move`、`wait`、`blocked`、`shard`、`mote`、`charge`、`exitOpen`、`hurt`、`absorbed`、`enemyKilled`、`enemyFizzle`、`enemyMove`、`exitLocked`、`floorClear`、`win`、`gameOver`。
 - `Transition = { state, events }`。
@@ -152,13 +153,14 @@ flowchart LR
 
 `ui/app.ts` 管理四个屏幕：`title`、`game`、`result`、`help`。
 
-- **开始**：`startRun` 创建 `RunState` → 显示 game → `renderer.attach` → 更新 HUD → 显示扇区横幅。标题页、重玩、帮助页 CTA 都走这一入口。
-- **游戏中**：`handleAction` 调 `applyAction` → 播放事件音效 → `renderer.update` + `renderer.handleEvents` → 更新 HUD → `processUiEvents` 处理提示、受击暗角、清层面板与结算调度。
+- **开始**：`startRun` 创建 `RunState` → 立即写入续玩快照 → 显示 game → `renderer.attach` → 更新 HUD → 显示扇区横幅。标题页、重玩、帮助页 CTA 都走这一入口。
+- **游戏中**：`handleAction` 调 `applyAction` → `persistActiveRun()`（`playing | floorClear` 写入 `parity01.run.v1`，`gameOver / won` 则清除）→ 播放事件音效 → `renderer.update` + `renderer.handleEvents` → 更新 HUD → `processUiEvents` 处理提示、受击暗角、清层面板与结算调度。
+- **续玩**：`renderTitle` 调 `loadRun()`，当 `saved && isResumable(saved, today)` 时显示 `#resume-card` 与摘要（模式 · 扇区 · 得分；清层快照标注「扇区已清除」），否则隐藏并清理过期/无效快照（隔天的每日存档会被丢弃）。点击「继续游戏」进入 `resumeRun()`：恢复 `state`、`renderer.attach`、HUD，若快照阶段为 `floorClear` 则重新弹出清层面板并照常进入模块三选一；若为 `playing` 则显示扇区横幅。
 - **清层**：`floorClear` 事件弹出棋盘内面板并聚焦主按钮；非最终层主按钮为「选择强化模块」，按钮 / `Space` / `Enter` 切到三选一面板（`rollModuleChoices` 生成的 3 个真实 `<button>`，默认聚焦第一个；`← → ↑ ↓` 移动焦点、`Enter` 激活、数字键 `1–3` 直接选择、也可鼠标 / 触屏点选），选定后调用 `advanceFloor(state, moduleId)` 并进入下一层。最终层保持「查看结算」，`advanceFloor` 后进入 `won` 并展示结算。侧栏「本局记录」与结算页展示已装配模块。
 - **失败**：`gameOver` 后延迟 760ms 展示结算，让受击粒子与震屏播完；若此时确认弹窗打开则顺延。
 - **结算**：`recordResultIfNeeded` 只执行一次，合并进度并写入 `localStorage`，随后停止渲染循环。每日通关时调用 `dailyRating(state)` 渲染评级徽章、得分拆解 `formatGradeDetail` 与 `floorRatings(state)` 的每层评价芯片；自由模式或未通关时不显示评级区。复制战绩文本同步包含 `评级 X` 与 `每层评价 …` 行。`copyText` 对 `navigator.clipboard.writeText` 设置 800ms 超时，超时或失败时退回 `execCommand('copy')`，避免按钮卡在未响应状态。
 - **帮助**：记录来源屏幕，关闭后原路返回（游戏进度保持不变）。
-- **退出**：游戏中点击品牌、退出按钮或按 `Esc` 打开原生 `<dialog>` 确认。
+- **退出**：游戏中点击品牌、退出按钮或按 `Esc` 打开原生 `<dialog>` 确认；确认后清除续玩快照并返回标题（取消则继续游戏）。
 
 输入层 `ui/input.ts`：
 
@@ -192,6 +194,13 @@ flowchart LR
 - 连胜规则（`core/daily.ts`）：同日重复通关不重复计数；上次完成日是昨天则 +1；否则重置为 1。标题页显示「有效连胜」——上次完成日早于昨天则显示 0。
 - `normalizeSave` 对未知/损坏数据做逐字段校验与回退；`save/storage.ts` 捕获 `localStorage` 不可用与 JSON 解析错误，始终返回可用存档。
 
+### 续玩快照（`parity01.run.v1`）
+
+- `save/storage.ts` 同时导出 `loadRun` / `persistRun` / `clearRun`（键 `parity01.run.v1`），每次行动、清层与 `advanceFloor` 之后由 `App.persistActiveRun()` 覆盖写入当前 `RunState`（JSON）；`gameOver / won`、进入结算、确认退出时清除。每次写入都同步完成，状态 JSON 只有几 KB；不保留历史多局。
+- 读取时经 `normalizeRunState` 校验，任一字段不合法、JSON 损坏或 `localStorage` 不可用都返回 `null`，标题页按「没有可继续的回路」处理。
+- 续玩条件由 `isResumable(state, today)` 决定：阶段必须为 `playing` 或 `floorClear`；自由模式始终可续；每日模式仅当 `state.dayKey === today`。
+- 清层后刷新不会丢失已获得的分数与 `floorLog`：快照阶段为 `floorClear`，恢复后重新打开清层 / 模块选择面板（模块选项由 `seed + floorNumber` 确定性给出）。
+
 ## 10. 测试策略
 
 - `tests/rng.test.ts`：确定性、范围、洗牌不修改入参、种子码往返。
@@ -201,20 +210,19 @@ flowchart LR
 - `tests/modules.test.ts`：三选一确定性、选项不重复且随种子/层变化、模块元数据、效果叠加、展示格式。
 - `tests/rules.test.ts`：移动/翻转/阻挡、闸门、干扰区与死亡、电容一次性、校验位与出口锁、故障体击破/反击/抵消/移动/被闸门阻挡、哨兵（视线判定、同行/同列射击、墙与闸门遮挡、斜向不命中、同号击破 +50、猎手加成、缓冲核心吸收）、预览、层间推进与每日胜利，以及层间模块（记录合法选项、忽略未提供选项与终层选择、五类效果与叠加、缓冲吸收与防致命一击、跨层重置）。`tests/helpers.ts` 提供 ASCII 地图 DSL（`# . S E 0 1 x y c d a m g h s t`，其中 `s/t` 为形态 0/1 的哨兵）。
 - `tests/progress.test.ts`：自由/每日成绩合并、连胜与断签、最佳分保护、30 天裁剪、损坏存档归一化。
-- `tests/storage.test.ts`：`localStorage` 读写往返、损坏 JSON 回退、局部字段归一化、存储抛错时不崩溃。
+- `tests/storage.test.ts`：存档与续玩快照的读写往返、清除、损坏 JSON 回退、局部字段归一化、存储抛错时不崩溃。
 - `tests/rating.test.ts`：步数预算、仅对通关每日返回评级、S/A/B/C 各档边界（完整度、数据核比例、步数）、稳压器扩展完整度上限、得分拆解文本、每层评价与无数据核楼层。
+- `tests/resume.test.ts`：真实自由 / 每日快照的 JSON 往返与行为一致性、`floorClear` 快照（含模块与楼层记录）、拒绝非对象 / 版本 / 模式 / 日期 / 阶段 / 计数 / 模块 / 图块 / 玩家 / 敌人 / 物品 / 出口等非法字段，以及 `isResumable` 的同日、隔日与已结束规则。
 - `tests/share.test.ts`：各阶段清除层数、每日 / 自由模式战绩分享文本与种子码、评级与每层评价行（未通关 / 自由模式不出现）、已装配模块行。
-- `tests/progress.test.ts`：自由/每日成绩合并、连胜与断签、最佳分保护、30 天裁剪、损坏存档归一化。
-- `tests/storage.test.ts`：`localStorage` 读写往返、损坏 JSON 回退、局部字段归一化、存储抛错时不崩溃。
 
-当前共 **102 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（B1 后实测语句 91.79%、分支 88.11%、函数 92.85%、行 94.40%）。
+当前共 **115 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（B3 后实测语句 91.03%、分支 88.45%、函数 93.54%、行 95.05%）。
 
 ### E2E（Playwright）
 
-`e2e/` 对**生产构建**（`vite preview`）运行 9 项测试，分 `desktop`（1280×800）与 `mobile`（390×844，触摸）两个项目：
+`e2e/` 对**生产构建**（`vite preview`）运行 11 项测试，分 `desktop`（1280×800）与 `mobile`（390×844，触摸）两个项目：
 
 - `e2e/helpers.ts`：在 Node 侧直接导入纯函数核心，以固定日期的每日种子运行加权 A* 规划器得到整局 6 层的动作序列（以及用于失败流程的 BFS「速死」序列）；`buildDailyPlan(dayKey, pickIndices?)` 同时记录每层三选一候选、按指定位置选择模块并调用 `advanceFloor(state, pick)`。规划器在行动前用 `previewMove` 剪枝、使用精简状态键与加权启发式（权重 4），将带模块的整局规划控制在约 10–15 秒；不依赖浏览器内的 DEV 调试钩子，也不在运行时搜索。`stateKey` 包含 `bufferUsed`，确保缓冲消耗与否不会被错误合并。
-- `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层，核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、结算分数/步数/完整度/模块、`localStorage` 连胜与最佳分、复制战绩、返回标题；另外覆盖自定义种子校验、自由模式开局与退出确认、完整度归零结算、帮助页状态保持、音效开关持久化。
+- `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层，核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、结算分数/步数/完整度/模块/评级徽章与每层芯片、`localStorage` 连胜与最佳分、复制战绩、返回标题；另外覆盖自定义种子校验、自由模式开局与退出确认、完整度归零结算、帮助页状态保持、音效开关持久化，以及续玩流程（行动中刷新 → 标题「继续上局」→ 恢复 HUD 与形态 → 确认退出后清除快照；清层后刷新 → 恢复清层面板 → 选择模块进入下一层）。
 - `e2e/game.mobile.spec.ts`：验证无横向溢出、NEXT 卡片位于棋盘上方，方向键、点按棋盘、翻转按钮与滑动输入的组合，以及翻转次数耗尽后的禁用状态与退出弹窗。
 
 CI（`.github/workflows/ci.yml`）把 `lint`（格式 + ESLint + 类型）、`unit`（覆盖率）、`build`、`e2e` 拆成 4 个必需检查；`e2e` 复用 `build` 上传的 `dist` 工件，失败时上传 Playwright 报告。本地对应命令：`npm run check`、`npm run build`、`npm run test:e2e`。
@@ -252,7 +260,7 @@ CI（`.github/workflows/ci.yml`）把 `lint`（格式 + ESLint + 类型）、`un
 
 ## 12. 已知权衡与后续方向
 
-- 目前每层状态不落盘，刷新页面会丢失进行中的一局（路线图：续玩）。
+- 续玩快照只保留最近一局（`parity01.run.v1`），开始新局会覆盖；每日快照仅当天有效；不保存历史多局或撤销栈。
 - 每日种子按**本地日期**生成，不同时区玩家在各自日历日拿到各自的图。
 - 生成器保证的是静态可解性（故障体按初始位置阻挡），不保证存在「零伤害」路线；故障体是动态压力来源。
 - Canvas 无离屏缓存；当前棋盘规模下每帧绘制开销可忽略，若未来图块更复杂可缓存静态层。

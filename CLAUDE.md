@@ -40,10 +40,10 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（102 项）
+npm test               # 仅单元测试（115 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（9 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（11 项；需先 build，首次 npx playwright install chromium）
 npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 ```
 
@@ -87,3 +87,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-19：A1 层间模块三选一 —— 每层清除后按 `seed + floorNumber` 确定性三选一强化模块（稳压器 / 脉冲电容 / 数据贪婪 / 猎手协议 / 缓冲核心），新增 `core/modules.ts`、`absorbed` 事件与模块选择面板；单元测试 80 项。
 - 2026-12-19：A2 哨兵 —— 新增 `sentinel` 敌人（`EnemyKind` / `hasLineOfSight`），第 4–6 层各 1 个、第 7 层起 2 个；同号视线射击、同号走入击破 +50（吃猎手协议加成）、缓冲核心可吸收；渲染器炮台 + 红色预射线；单元测试 87 项。
 - 2026-12-19：B1 每日评级与分享 —— 新增 `core/rating.ts`（`dailyRating` / `floorRating` / `floorRatings` / `formatGradeDetail` / `parStepsFor`），`RunState.floorLog` 与 `FloorState.integrityLost` 记录每层数据；结算页评级徽章 + 拆解 + 每层芯片，分享文本含评级与每层评价；`copyText` 加 800ms 超时回退；单元测试 102 项。
+- 2026-12-19：B3 续玩存档 —— 新增 `core/resume.ts`（`normalizeRunState` / `isResumable`）与 `save/storage.ts` 的 `loadRun` / `persistRun` / `clearRun`（键 `parity01.run.v1`）；标题页「继续上局」卡片、`App.persistActiveRun` / `resumeRun`；清层刷新可回到清层面板并选择模块；每日仅当天可续；单元测试 115 项、E2E 11 项。

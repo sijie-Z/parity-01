@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import { applyAction, createRun, getValidDirections } from '../src/core/rules';
+import { isResumable, normalizeRunState } from '../src/core/resume';
+import type { RunState } from '../src/core/types';
+import { makeFloor, makeRun, play } from './helpers';
+
+function roundTrip<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function midRun(mode: 'daily' | 'free'): RunState {
+  const state =
+    mode === 'daily'
+      ? createRun({ mode: 'daily', dayKey: '2026-12-19' })
+      : createRun({ mode: 'free', seed: 42 });
+  const dir = getValidDirections(state)[0] ?? 'wait';
+  return applyAction(state, dir).state;
+}
+
+function clearedRun(): RunState {
+  const floor = makeFloor(['#####', '#S..#', '#...#', '#.aE#', '#####']);
+  const state = play(makeRun(floor), ['right', 'down', 'down', 'right']).state;
+  expect(state.phase).toBe('floorClear');
+  return state;
+}
+
+describe('resume save validation', () => {
+  it('accepts a JSON round-trip of real free and daily runs', () => {
+    for (const mode of ['free', 'daily'] as const) {
+      const state = midRun(mode);
+      const restored = normalizeRunState(roundTrip(state));
+      expect(restored).not.toBeNull();
+      expect(restored).toEqual(state);
+    }
+  });
+
+  it('restored state behaves identically to the original', () => {
+    const state = midRun('free');
+    const restored = normalizeRunState(roundTrip(state))!;
+    const dir = getValidDirections(state)[0] ?? 'wait';
+    const fromOriginal = applyAction(state, dir);
+    const fromRestored = applyAction(restored, dir);
+    expect(fromRestored.state).toEqual(fromOriginal.state);
+    expect(fromRestored.events).toEqual(fromOriginal.events);
+  });
+
+  it('accepts a floorClear snapshot with modules and floor history', () => {
+    const cleared = clearedRun();
+    cleared.modules = ['pulse', 'hunter'];
+    cleared.floorLog.push({
+      floor: 1,
+      steps: 4,
+      integrityLost: 0,
+      motesCollected: 0,
+      motesTotal: 0,
+      shardsCollected: 1,
+      shardsTotal: 1,
+    });
+    const restored = normalizeRunState(roundTrip(cleared));
+    expect(restored).toEqual(cleared);
+  });
+
+  it('rejects non-objects and unsupported versions or modes', () => {
+    expect(normalizeRunState(null)).toBeNull();
+    expect(normalizeRunState('run')).toBeNull();
+    expect(normalizeRunState([])).toBeNull();
+    expect(normalizeRunState({})).toBeNull();
+    expect(normalizeRunState({ ...roundTrip(midRun('free')), version: 2 })).toBeNull();
+    expect(normalizeRunState({ ...roundTrip(midRun('free')), mode: 'ranked' })).toBeNull();
+  });
+
+  it('enforces daily/free metadata rules', () => {
+    const daily = roundTrip(midRun('daily'));
+    const free = roundTrip(midRun('free'));
+
+    expect(normalizeRunState({ ...daily, dayKey: null })).toBeNull();
+    expect(normalizeRunState({ ...daily, dayKey: '19-12-2026' })).toBeNull();
+    expect(normalizeRunState({ ...daily, targetFloors: null })).toBeNull();
+    expect(normalizeRunState({ ...free, dayKey: '2026-12-19' })).toBeNull();
+    expect(normalizeRunState({ ...free, targetFloors: 6 })).toBeNull();
+  });
+
+  it('rejects finished phases and invalid counters or modules', () => {
+    const base = roundTrip(midRun('free'));
+    expect(normalizeRunState({ ...base, phase: 'won' })).toBeNull();
+    expect(normalizeRunState({ ...base, phase: 'gameOver' })).toBeNull();
+    expect(normalizeRunState({ ...base, floorNumber: 0 })).toBeNull();
+    expect(normalizeRunState({ ...base, score: -1 })).toBeNull();
+    expect(normalizeRunState({ ...base, steps: 1.5 })).toBeNull();
+    expect(normalizeRunState({ ...base, modules: ['pulse', 'unknown'] })).toBeNull();
+    expect(normalizeRunState({ ...base, bufferUsed: 'yes' })).toBeNull();
+    expect(normalizeRunState({ ...base, floorLog: [{ floor: 1 }] })).toBeNull();
+  });
+
+  it('rejects malformed floors, tiles, players, enemies, items, and exits', () => {
+    const base = roundTrip(midRun('free'));
+    const floor = base.floor;
+
+    expect(normalizeRunState({ ...base, floor: { ...floor, index: 99 } })).toBeNull();
+    expect(normalizeRunState({ ...base, floor: { ...floor, tiles: floor.tiles.slice(0, -1) } })).toBeNull();
+    expect(
+      normalizeRunState({ ...base, floor: { ...floor, tiles: [{ ...floor.tiles[0], type: 'lava' }] } }),
+    ).toBeNull();
+    expect(
+      normalizeRunState({ ...base, floor: { ...floor, player: { ...floor.player, integrity: 0 } } }),
+    ).toBeNull();
+    expect(
+      normalizeRunState({
+        ...base,
+        floor: { ...floor, player: { ...floor.player, integrity: floor.player.maxIntegrity + 1 } },
+      }),
+    ).toBeNull();
+    expect(
+      normalizeRunState({ ...base, floor: { ...floor, player: { ...floor.player, pos: { x: -1, y: 0 } } } }),
+    ).toBeNull();
+    expect(
+      normalizeRunState({ ...base, floor: { ...floor, player: { ...floor.player, pos: { x: 0, y: 0 } } } }),
+    ).toBeNull();
+
+    const enemy = { id: 7, kind: 'glitch', pos: { x: 1, y: 1 }, parity: 0 };
+    expect(
+      normalizeRunState({ ...base, floor: { ...floor, enemies: [{ ...enemy, kind: 'boss' }] } }),
+    ).toBeNull();
+    expect(normalizeRunState({ ...base, floor: { ...floor, enemies: [enemy, enemy] } })).toBeNull();
+    expect(
+      normalizeRunState({ ...base, floor: { ...floor, enemies: [{ ...enemy, pos: { x: 0, y: 0 } }] } }),
+    ).toBeNull();
+
+    const item = { id: 3, kind: 'mote', pos: { x: 1, y: 1 }, collected: false };
+    expect(normalizeRunState({ ...base, floor: { ...floor, items: [{ ...item, kind: 'gem' }] } })).toBeNull();
+    expect(normalizeRunState({ ...base, floor: { ...floor, items: [item, item] } })).toBeNull();
+
+    expect(normalizeRunState({ ...base, floor: { ...floor, exit: { x: 1, y: 1 } } })).toBeNull();
+    expect(normalizeRunState({ ...base, floor: { ...floor, exitOpen: 'yes' } })).toBeNull();
+    expect(normalizeRunState({ ...base, floor: { ...floor, turn: -3 } })).toBeNull();
+  });
+});
+
+describe('resumability rules', () => {
+  it('always resumes free runs in live phases', () => {
+    const free = midRun('free');
+    expect(isResumable(free, '2026-12-19')).toBe(true);
+    expect(isResumable(free, '2030-01-01')).toBe(true);
+    expect(isResumable(clearedRun(), '2026-12-19')).toBe(true);
+  });
+
+  it('resumes a daily run only on the same local day', () => {
+    const daily = midRun('daily');
+    expect(daily.dayKey).toBe('2026-12-19');
+    expect(isResumable(daily, '2026-12-19')).toBe(true);
+    expect(isResumable(daily, '2026-12-20')).toBe(false);
+  });
+
+  it('never resumes finished runs', () => {
+    const daily = midRun('daily');
+    expect(isResumable({ ...daily, phase: 'won' }, '2026-12-19')).toBe(false);
+    expect(isResumable({ ...daily, phase: 'gameOver' }, '2026-12-19')).toBe(false);
+  });
+});

@@ -4,12 +4,13 @@ import { activeStreak, formatMonthDay, localDayKey } from '../core/daily';
 import { formatModuleList, MODULES, rollModuleChoices } from '../core/modules';
 import { applyRunResult, type SaveData } from '../core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../core/rating';
+import { isResumable } from '../core/resume';
 import { parseSeedCode, randomSeed, seedToCode } from '../core/rng';
 import { advanceFloor, applyAction, createRun, flip } from '../core/rules';
 import type { Action, GameEvent, Mode, ModuleId, RunState } from '../core/types';
 import { AmbientBackground } from '../render/ambient';
 import { Renderer } from '../render/renderer';
-import { loadSave, persistSave } from '../save/storage';
+import { clearRun, loadRun, loadSave, persistRun, persistSave } from '../save/storage';
 import { byId, formatScore, pad2 } from './dom';
 import { installInput } from './input';
 import { buildShareText, clearedFloors, copyText } from './share';
@@ -39,6 +40,8 @@ export class App {
   private readonly brandBtn = byId<HTMLButtonElement>('brand-btn');
   private readonly soundBtn = byId<HTMLButtonElement>('sound-btn');
   private readonly helpBtn = byId<HTMLButtonElement>('help-btn');
+  private readonly resumeCard = byId('resume-card');
+  private readonly resumeSummary = byId('resume-summary');
 
   private readonly gameMode = byId('game-mode');
   private readonly gameSector = byId('game-sector');
@@ -109,6 +112,12 @@ export class App {
       this.startRun('daily');
     });
 
+    byId<HTMLButtonElement>('btn-resume').addEventListener('click', () => {
+      this.sfx.unlock();
+      this.sfx.play('click');
+      this.resumeRun();
+    });
+
     byId<HTMLFormElement>('seed-form').addEventListener('submit', (event) => {
       event.preventDefault();
       this.handleFreeSubmit();
@@ -137,7 +146,10 @@ export class App {
     });
 
     this.confirmDialog.addEventListener('close', () => {
-      if (this.confirmDialog.returnValue === 'confirm') this.showTitle();
+      if (this.confirmDialog.returnValue === 'confirm') {
+        clearRun();
+        this.showTitle();
+      }
     });
 
     this.hurtVignette.addEventListener('animationend', () => {
@@ -264,6 +276,54 @@ export class App {
     byId('free-best').textContent = formatScore(progress.bestFree);
     byId('total-runs').textContent = String(progress.totalRuns);
     byId<HTMLInputElement>('seed-input').value = '';
+
+    const saved = loadRun();
+    const resumable = saved !== null && isResumable(saved, today);
+    if (saved !== null && !resumable) clearRun();
+    this.resumeCard.hidden = !resumable;
+    if (saved && resumable) {
+      const modeLabel = saved.mode === 'daily' ? '每日回路' : '自由回路';
+      const sectorLabel =
+        saved.targetFloors !== null
+          ? `扇区 ${pad2(saved.floorNumber)} / ${pad2(saved.targetFloors)}`
+          : `扇区 ${pad2(saved.floorNumber)}`;
+      const suffix = saved.phase === 'floorClear' ? ' · 扇区已清除' : '';
+      this.resumeSummary.textContent = `${modeLabel} · ${sectorLabel}${suffix} · 得分 ${formatScore(saved.score)}`;
+    }
+  }
+
+  private resumeRun(): void {
+    const saved = loadRun();
+    const today = localDayKey();
+    if (!saved || !isResumable(saved, today)) {
+      clearRun();
+      this.renderTitle();
+      this.showToast('没有可继续的回路');
+      return;
+    }
+    this.clearTimers();
+    this.state = saved;
+    this.resultRecorded = false;
+    this.resultNewBest = false;
+    this.clearHurt();
+    this.hideClearOverlay();
+    this.hideHint();
+    this.showScreen('game');
+    this.renderer.attach(saved);
+    this.updateGameUi();
+    this.blurActive();
+    if (saved.phase === 'floorClear') {
+      this.showClearOverlay(saved, BALANCE.score.floorClearPerFloor * saved.floorNumber);
+    } else {
+      this.showFloorBanner();
+    }
+  }
+
+  private persistActiveRun(): void {
+    const state = this.state;
+    if (!state) return;
+    if (state.phase === 'playing' || state.phase === 'floorClear') persistRun(state);
+    else clearRun();
   }
 
   private handleFreeSubmit(): void {
@@ -293,6 +353,7 @@ export class App {
     this.clearTimers();
     const today = localDayKey();
     this.state = createRun({ mode, seed, dayKey: today });
+    persistRun(this.state);
     this.resultRecorded = false;
     this.resultNewBest = false;
     this.clearHurt();
@@ -312,6 +373,7 @@ export class App {
     const previous = this.state;
     const { state, events } = applyAction(previous, action);
     this.state = state;
+    this.persistActiveRun();
     this.sfx.playEvents(events);
     this.renderer.update(state);
     this.renderer.handleEvents(events, state);
@@ -458,6 +520,7 @@ export class App {
     const previous = this.state;
     const { state, events } = advanceFloor(previous, moduleChoice);
     this.state = state;
+    this.persistActiveRun();
     this.sfx.playEvents(events);
     this.hideClearOverlay();
     this.blurActive();
@@ -497,6 +560,7 @@ export class App {
     }
     this.save = applyRunResult(this.save, state);
     persistSave(this.save);
+    clearRun();
     this.resultRecorded = true;
   }
 
@@ -573,6 +637,7 @@ export class App {
     const state = this.state;
     if (!state) return;
     this.recordResultIfNeeded();
+    clearRun();
     this.clearTimers();
     this.renderer.stop();
     this.hideClearOverlay();

@@ -2,6 +2,38 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-19 · B3 进行中的一局可续玩（Continue Run）
+
+### 做了什么
+
+- **纯校验核心 `src/core/resume.ts`**：
+  - `normalizeRunState(raw)` 对 JSON 快照逐字段校验：`version === 1`、`mode`、`seed`、每日 `dayKey` 格式与 `targetFloors`、`floorNumber`、阶段只能是 `playing | floorClear`、全部计数器、`modules`（合法 `ModuleId`）、`bufferUsed`、`floorLog` 每条记录、`floor` 维度（5–25）、`tiles` 长度与类型 / 形态 / spent、玩家位置 / 形态 / 完整度 / 翻转次数（且不能在墙里）、敌人（类型、位置、唯一 id、不能压墙）、物品（类型、位置、唯一 id）、出口位置与图块类型、楼层 `turn / integrityLost / totals` 以及 `floor.index === floorNumber`。任一不符返回 `null`。
+  - `isResumable(state, today)`：`playing | floorClear` 才可能可续；自由模式始终可续；每日模式仅 `dayKey === today`；已结束不可续。
+- **存储层**：`save/storage.ts` 导出 `SAVE_STORAGE_KEY` / `RUN_STORAGE_KEY` 与 `loadRun` / `persistRun` / `clearRun`（独立键 `parity01.run.v1`）；`safeStorage` 导出复用；读取失败、损坏 JSON、结构不合法或存储不可用都安全返回 `null` / `false`。
+- **写入时机（`ui/app.ts`）**：`App.persistActiveRun()` 在 `startRun`、每次有效 `handleAction`、`advanceFloor` 之后同步调用：`playing | floorClear` 写入快照；`gameOver / won` 立即清除。`recordResultIfNeeded` 与 `showResult` 也调用 `clearRun()` 兜底；确认框「退出本局」清除快照后回标题；取消则保留。
+- **续玩界面与恢复**：标题页模式卡上方新增 `#resume-card`（`#resume-summary` 显示「模式 · 扇区 · 得分」，清层快照带「扇区已清除」），仅在存在可续快照时显示；隔天的每日快照或损坏快照会被清理并隐藏。`resumeRun()` 恢复 `state`、`renderer.attach`、HUD 与输入状态：`playing` 快照显示扇区横幅；`floorClear` 快照重新弹出清层面板（随后照常进入 `rollModuleChoices` 模块三选一并调用 `advanceFloor`）。每次状态变更都落盘，因此刷新不会丢步数、完整度、形态、模块、`floorLog` 或得分。
+- **样式**：`.resume-card` 使用左侧青→黄绿渐变竖条与 `CONTINUE RUN` 小标题，桌面右对齐按钮、窄屏自动换行。
+- **测试**：新增 `tests/resume.test.ts`（18 项：JSON 往返行为一致、`floorClear` 快照、各类非法字段拒绝、`isResumable` 规则），`tests/storage.test.ts` 新增续玩快照读写 / 清除 / 损坏 / 容错测试；E2E 新增 2 项桌面用例——行动中刷新显示「继续上局」并恢复 `steps / flips / next-target`，确认退出后卡片隐藏且 `parity01.run.v1` 清空；清层后刷新出现「扇区已清除」，「继续游戏」恢复清层面板，再选模块进入扇区 02。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 B3：此前刷新页面会直接丢失整局，是轻量浏览器游戏最明显的体验缺口；续玩复用 `RunState` 的纯数据结构，不需要额外事件溯源。
+- 选择「每次状态变更同步保存」而不是节流定时器：状态 JSON 只有几 KB，同步写入成本可忽略，却能在刷新 / 关闭标签页时保证最后一步不丢（尤其是死亡/清层的瞬间）。死亡与通关立即清除，避免续玩已结束的对局或绕过结算写入。
+- 每日模式只允许当天续玩：隔天的每日存档若继续，会让 `dayKey` 与本地日期错位并影响连胜语义，因此 `renderTitle` 直接丢弃过期每日快照。
+- 清层后不额外保存 `choosingModule` 标记：清层与模块三选一都可以从 `floorClear` 状态确定性重建（选项由 `seed + floorNumber` 生成），刷新后回到清层面板再选一次即可，不会重复加分。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；11 个测试文件 / **115 项**单元测试全绿；覆盖率语句 91.03%、分支 88.45%、函数 93.54%、行 95.05%。
+- `npm run build`：成功，JS 71.68 KB（gzip 23.34 KB）、CSS 35.41 KB（gzip 7.85 KB）。
+- `npm run test:e2e`：**11 项**全部通过（本机高负载下 2.6m；CI 上通常约 1 分钟）；新增 2 项续玩用例通过。
+- 浏览器实测（开发服务器）：每日回路执行 `ArrowUp` + 两次 `Space`（steps 3、flips 1）后刷新，标题页出现「继续上局 / 每日回路 · 扇区 01 / 06 · 得分 0」，`parity01.run.v1` 中 `steps = 3`，截图布局正常。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**D2** 平衡模拟报告 → **B2** 每日记录日历 → **A3** 分裂体 → **C1** 设置面板 → **B4** 操作记录与回放。
+- 续玩快照与 `floorLog` 已具备做回放（B4）与调试用状态导入的基础。
+
 ## 2026-12-19 · B1 每日评级与战绩分享增强
 
 ### 做了什么
