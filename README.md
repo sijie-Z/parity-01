@@ -133,15 +133,20 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（115 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（119 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
 npm run build          # 类型检查 + 生产构建
 npm run test:e2e       # 11 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
+npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持 --seeds / --floors / --base-seed / --out）
 ```
 
-生产构建体积约 **JS 63 KB（gzip 21 KB）+ CSS 32 KB（gzip 7.3 KB）**，无运行时依赖、无外部字体或图片请求。
+生产构建体积约 **JS 72 KB（gzip 23 KB）+ CSS 35 KB（gzip 8 KB）**，无运行时依赖、无外部字体或图片请求。
+
+### 平衡模拟报告
+
+`npm run report` 调用纯函数模拟器 `core/simulate.ts`：用确定性种子批量生成楼层，并交给 `solveFloor` 统计可解率、兜底楼层、每层平均步数 / 翻转次数 / 静态失血率以及各类图块与敌人数量。默认 30 种子 × 6 层的基线结果：可解率 100%，兜底 0，至少需损失 1 点完整度的样本 3.3%；第 1→6 层平均步数 14.9→31.4、平均使用翻转 0.2→0.9。该指标不含故障体 / 哨兵的动态行为与模块加成，适合用来观察数值随深度的趋势。
 
 ## 项目结构
 
@@ -160,6 +165,7 @@ src/
     modules.ts     强化模块池、确定性三选一与效果计算
     rating.ts      每日评级、每层评价与步数预算
     resume.ts      续玩快照校验与可续条件
+    simulate.ts    平衡模拟与报告渲染（确定性种子 × 楼层）
     progress.ts    存档数据模型与结算合并
   render/          Canvas 2D 渲染
     renderer.ts    棋盘、实体、提示、粒子与震屏
@@ -174,9 +180,10 @@ src/
   audio/sfx.ts     WebAudio 实时合成的音效（无音频资源）
   save/storage.ts  localStorage 读写与容错（存档 + 续玩快照）
   styles.css       视觉系统与响应式布局
-tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩）
+tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩、评级、续玩、模拟）
 e2e/               Playwright E2E（桌面全流程 + 移动端触控）
   helpers.ts       基于核心规则的确定性动作规划器（通关 / 失败路径）
+scripts/           balance-report.ts：npm run report 的 CLI 包装
 .github/           CI / CodeQL / Release / Pages / Labeler 工作流、Dependabot、Issue 与 PR 模板
 docs/              架构、Git Flow、路线图、开发日志、截图
 ```

@@ -135,6 +135,12 @@ flowchart LR
 
 生成时 `budget = 3`，即保证存在一条**不需要击破敌人、最多损失 3 点完整度、不超过 3 次翻转**的静态路线（求解器不模拟哨兵视线，实际游玩时哨兵是额外的动态压力）。测试用 30 个种子 × 前 6 层验证：每层配置数量达标、且全部可解，因此正常流程不会落入兜底地图。
 
+### 平衡模拟（`core/simulate.ts` + `scripts/balance-report.ts`）
+
+- `runBalanceSimulation({ seeds, floors, baseSeed })`（参数钳制为 seeds 1–200、floors 1–12）对每个 `seed = deriveSeed(baseSeed, "sim:<i>")` 生成第 1–floors 层并调用 `solveFloor`，按层聚合：内墙 / 闸门 / 干扰格 / 电容 / 故障体 / 哨兵 / 校验位 / 数据核的平均数量、可解数、静态失血样本占比、平均失血、平均步数与平均翻转次数（平均步数 / 翻转按已解样本计）。
+- 通过「空房间缺配」特征识别兜底楼层（`gates = capacitors = enemies = 0` 且物品 ≤ 2，而该层参数本应有结构 / 更多物品），报告兜底数量。
+- `renderBalanceReport(report)` 输出纯 Markdown（标题、参数摘要、汇总与每层表格），不写文件；`scripts/balance-report.ts` 只做 CLI 参数解析（`--seeds`、`--floors`、`--base-seed`、`--out`），默认输出到 stdout。基线：30 种子 × 6 层 → 可解率 100%、兜底 0、失血样本 3.3%，平均步数 14.9 → 31.4、平均翻转 0.2 → 0.9。
+
 ## 6. 渲染层
 
 `render/renderer.ts` 是单个 Canvas 2D 类：
@@ -214,8 +220,9 @@ flowchart LR
 - `tests/rating.test.ts`：步数预算、仅对通关每日返回评级、S/A/B/C 各档边界（完整度、数据核比例、步数）、稳压器扩展完整度上限、得分拆解文本、每层评价与无数据核楼层。
 - `tests/resume.test.ts`：真实自由 / 每日快照的 JSON 往返与行为一致性、`floorClear` 快照（含模块与楼层记录）、拒绝非对象 / 版本 / 模式 / 日期 / 阶段 / 计数 / 模块 / 图块 / 玩家 / 敌人 / 物品 / 出口等非法字段，以及 `isResumable` 的同日、隔日与已结束规则。
 - `tests/share.test.ts`：各阶段清除层数、每日 / 自由模式战绩分享文本与种子码、评级与每层评价行（未通关 / 自由模式不出现）、已装配模块行。
+- `tests/simulate.test.ts`：确定性、早期楼层 100% 可解且 0 兜底、按层平均配置（闸门 / 故障体 / 哨兵 / 校验位）、参数钳制、Markdown 报告结构与行数（describe 级超时 30s）。
 
-当前共 **115 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（B3 后实测语句 91.03%、分支 88.45%、函数 93.54%、行 95.05%）。
+当前共 **119 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（D2 后实测语句 91.58%、分支 87.14%、函数 94.48%、行 95.31%）。
 
 ### E2E（Playwright）
 
