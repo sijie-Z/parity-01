@@ -1,7 +1,9 @@
 name: Labeler
 
+# Public repositories block pull_request_target by default (GitHub policy, Dec 2026),
+# and this action never checks out PR code, so the regular pull_request event is enough.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:

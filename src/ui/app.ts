@@ -1,13 +1,16 @@
 import { Sfx } from '../audio/sfx';
 import { BALANCE } from '../core/balance';
 import { activeStreak, formatMonthDay, localDayKey } from '../core/daily';
+import { formatModuleList, MODULES, rollModuleChoices } from '../core/modules';
 import { applyRunResult, type SaveData } from '../core/progress';
+import { dailyRating, floorRatings, formatGradeDetail } from '../core/rating';
+import { isResumable } from '../core/resume';
 import { parseSeedCode, randomSeed, seedToCode } from '../core/rng';
 import { advanceFloor, applyAction, createRun, flip } from '../core/rules';
-import type { Action, GameEvent, Mode, RunState } from '../core/types';
+import type { Action, GameEvent, Mode, ModuleId, RunState } from '../core/types';
 import { AmbientBackground } from '../render/ambient';
 import { Renderer } from '../render/renderer';
-import { loadSave, persistSave } from '../save/storage';
+import { clearRun, loadRun, loadSave, persistRun, persistSave } from '../save/storage';
 import { byId, formatScore, pad2 } from './dom';
 import { installInput } from './input';
 import { buildShareText, clearedFloors, copyText } from './share';
@@ -37,6 +40,8 @@ export class App {
   private readonly brandBtn = byId<HTMLButtonElement>('brand-btn');
   private readonly soundBtn = byId<HTMLButtonElement>('sound-btn');
   private readonly helpBtn = byId<HTMLButtonElement>('help-btn');
+  private readonly resumeCard = byId('resume-card');
+  private readonly resumeSummary = byId('resume-summary');
 
   private readonly gameMode = byId('game-mode');
   private readonly gameSector = byId('game-sector');
@@ -48,6 +53,7 @@ export class App {
   private readonly hudCaps = byId('hud-caps');
   private readonly hudKills = byId('hud-kills');
   private readonly hudSteps = byId('hud-steps');
+  private readonly hudModules = byId('hud-modules');
 
   private readonly nextCard = byId('next-card');
   private readonly nextCurrent = byId('next-current');
@@ -55,10 +61,14 @@ export class App {
   private readonly nextFlips = byId('next-flips');
 
   private readonly clearOverlay = byId('clear-overlay');
+  private readonly clearPanel = byId('clear-panel');
   private readonly clearKicker = byId('clear-kicker');
   private readonly clearTitle = byId('clear-title');
   private readonly clearBonus = byId('clear-bonus');
   private readonly clearNote = byId('clear-note');
+  private readonly clearKeyhint = byId('clear-keyhint');
+  private readonly modulePanel = byId('module-panel');
+  private readonly moduleOptions = byId('module-options');
   private readonly btnNextFloor = byId<HTMLButtonElement>('btn-next-floor');
   private readonly btnNextLabel = byId('btn-next-label');
 
@@ -76,6 +86,7 @@ export class App {
   private hintTimer = 0;
   private toastTimer = 0;
   private copyTimer = 0;
+  private choosingModule = false;
 
   constructor() {
     this.save = loadSave();
@@ -101,13 +112,26 @@ export class App {
       this.startRun('daily');
     });
 
+    byId<HTMLButtonElement>('btn-resume').addEventListener('click', () => {
+      this.sfx.unlock();
+      this.sfx.play('click');
+      this.resumeRun();
+    });
+
     byId<HTMLFormElement>('seed-form').addEventListener('submit', (event) => {
       event.preventDefault();
       this.handleFreeSubmit();
     });
 
     byId<HTMLButtonElement>('btn-exit').addEventListener('click', () => this.openConfirmExit());
-    this.btnNextFloor.addEventListener('click', () => this.advance());
+    this.btnNextFloor.addEventListener('click', () => this.handleNext());
+    this.moduleOptions.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const button = target?.closest<HTMLButtonElement>('[data-module]');
+      const id = button?.dataset.module as ModuleId | undefined;
+      if (id) this.chooseModule(id);
+    });
+    this.moduleOptions.addEventListener('keydown', (event) => this.handleModuleKeys(event));
 
     byId<HTMLButtonElement>('btn-replay').addEventListener('click', () => this.handleReplay());
     byId<HTMLButtonElement>('btn-copy').addEventListener('click', () => {
@@ -122,7 +146,10 @@ export class App {
     });
 
     this.confirmDialog.addEventListener('close', () => {
-      if (this.confirmDialog.returnValue === 'confirm') this.showTitle();
+      if (this.confirmDialog.returnValue === 'confirm') {
+        clearRun();
+        this.showTitle();
+      }
     });
 
     this.hurtVignette.addEventListener('animationend', () => {
@@ -249,6 +276,54 @@ export class App {
     byId('free-best').textContent = formatScore(progress.bestFree);
     byId('total-runs').textContent = String(progress.totalRuns);
     byId<HTMLInputElement>('seed-input').value = '';
+
+    const saved = loadRun();
+    const resumable = saved !== null && isResumable(saved, today);
+    if (saved !== null && !resumable) clearRun();
+    this.resumeCard.hidden = !resumable;
+    if (saved && resumable) {
+      const modeLabel = saved.mode === 'daily' ? '每日回路' : '自由回路';
+      const sectorLabel =
+        saved.targetFloors !== null
+          ? `扇区 ${pad2(saved.floorNumber)} / ${pad2(saved.targetFloors)}`
+          : `扇区 ${pad2(saved.floorNumber)}`;
+      const suffix = saved.phase === 'floorClear' ? ' · 扇区已清除' : '';
+      this.resumeSummary.textContent = `${modeLabel} · ${sectorLabel}${suffix} · 得分 ${formatScore(saved.score)}`;
+    }
+  }
+
+  private resumeRun(): void {
+    const saved = loadRun();
+    const today = localDayKey();
+    if (!saved || !isResumable(saved, today)) {
+      clearRun();
+      this.renderTitle();
+      this.showToast('没有可继续的回路');
+      return;
+    }
+    this.clearTimers();
+    this.state = saved;
+    this.resultRecorded = false;
+    this.resultNewBest = false;
+    this.clearHurt();
+    this.hideClearOverlay();
+    this.hideHint();
+    this.showScreen('game');
+    this.renderer.attach(saved);
+    this.updateGameUi();
+    this.blurActive();
+    if (saved.phase === 'floorClear') {
+      this.showClearOverlay(saved, BALANCE.score.floorClearPerFloor * saved.floorNumber);
+    } else {
+      this.showFloorBanner();
+    }
+  }
+
+  private persistActiveRun(): void {
+    const state = this.state;
+    if (!state) return;
+    if (state.phase === 'playing' || state.phase === 'floorClear') persistRun(state);
+    else clearRun();
   }
 
   private handleFreeSubmit(): void {
@@ -278,6 +353,7 @@ export class App {
     this.clearTimers();
     const today = localDayKey();
     this.state = createRun({ mode, seed, dayKey: today });
+    persistRun(this.state);
     this.resultRecorded = false;
     this.resultNewBest = false;
     this.clearHurt();
@@ -297,6 +373,7 @@ export class App {
     const previous = this.state;
     const { state, events } = applyAction(previous, action);
     this.state = state;
+    this.persistActiveRun();
     this.sfx.playEvents(events);
     this.renderer.update(state);
     this.renderer.handleEvents(events, state);
@@ -309,7 +386,7 @@ export class App {
       switch (event.type) {
         case 'blocked':
           if (event.reason === 'gate') this.showHint('闸门只认相同形态的落点 — 先看「下一次」');
-          else if (event.reason === 'enemy') this.showHint('形态不匹配，无法击破这个故障体');
+          else if (event.reason === 'enemy') this.showHint('形态不匹配，无法击破这个敌人');
           else if (event.reason === 'flips') this.showHint('翻转次数已用完，只能靠走位调整形态');
           else if (event.reason === 'wall') this.showHint('前面是墙');
           break;
@@ -342,21 +419,108 @@ export class App {
     this.clearBonus.textContent = `+${formatScore(bonus)}`;
     this.clearNote.textContent = finalFloor
       ? `完整度 ${Math.max(0, player.integrity)}/${player.maxIntegrity} 将计入结算奖励`
-      : `下一扇区：完整度 +${BALANCE.healOnFloorClear}，翻转次数恢复至 ${BALANCE.startFlips}`;
-    this.btnNextLabel.textContent = finalFloor ? '查看结算' : '进入下一扇区';
+      : `进入下一扇区前选择一个强化模块 · 完整度 +${BALANCE.healOnFloorClear}`;
+    this.btnNextLabel.textContent = finalFloor ? '查看结算' : '选择强化模块';
+    this.clearKeyhint.textContent = finalFloor ? '按 Enter / 空格查看结算' : '按 Enter / 空格选择模块';
+    this.choosingModule = false;
+    this.clearPanel.hidden = false;
+    this.modulePanel.hidden = true;
     this.clearOverlay.hidden = false;
     this.btnNextFloor.focus({ preventScroll: true });
   }
 
   private hideClearOverlay(): void {
     this.clearOverlay.hidden = true;
+    this.clearPanel.hidden = false;
+    this.modulePanel.hidden = true;
+    this.choosingModule = false;
   }
 
-  private advance(): void {
+  private handleNext(): void {
+    if (this.screen !== 'game' || !this.state || this.state.phase !== 'floorClear' || this.choosingModule) {
+      return;
+    }
+    const finalFloor = this.state.targetFloors !== null && this.state.floorNumber >= this.state.targetFloors;
+    if (finalFloor) this.advance();
+    else this.openModulePicker();
+  }
+
+  private openModulePicker(): void {
+    const state = this.state;
+    if (!state || state.phase !== 'floorClear') return;
+    const choices = rollModuleChoices(state.seed, state.floorNumber);
+    this.moduleOptions.replaceChildren();
+    choices.forEach((id, index) => {
+      const def = MODULES[id];
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'module-option';
+      button.dataset.module = id;
+      button.setAttribute('aria-label', `模块 ${index + 1}：${def.name}，${def.description}`);
+      const key = document.createElement('span');
+      key.className = 'module-key';
+      key.setAttribute('aria-hidden', 'true');
+      key.textContent = String(index + 1);
+      const glyph = document.createElement('span');
+      glyph.className = 'module-glyph';
+      glyph.setAttribute('aria-hidden', 'true');
+      glyph.textContent = def.glyph;
+      const info = document.createElement('span');
+      info.className = 'module-info';
+      const name = document.createElement('b');
+      name.textContent = def.name;
+      const desc = document.createElement('small');
+      desc.textContent = def.description;
+      info.append(name, desc);
+      button.append(key, glyph, info);
+      this.moduleOptions.append(button);
+    });
+    this.choosingModule = true;
+    this.clearPanel.hidden = true;
+    this.modulePanel.hidden = false;
+    this.moduleOptions.querySelector<HTMLButtonElement>('.module-option')?.focus({ preventScroll: true });
+  }
+
+  private handleModuleKeys(event: KeyboardEvent): void {
+    if (!this.choosingModule) return;
+    const buttons = Array.from(this.moduleOptions.querySelectorAll<HTMLButtonElement>('.module-option'));
+    if (buttons.length === 0) return;
+    const digitMatch = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
+    if (digitMatch) {
+      const target = buttons[Number(digitMatch[1]) - 1];
+      if (target) {
+        event.preventDefault();
+        this.chooseModule(target.dataset.module as ModuleId);
+      }
+      return;
+    }
+    const step =
+      event.code === 'ArrowRight' || event.code === 'ArrowDown'
+        ? 1
+        : event.code === 'ArrowLeft' || event.code === 'ArrowUp'
+          ? -1
+          : 0;
+    if (step === 0) return;
+    const current = buttons.findIndex((button) => button === document.activeElement);
+    if (current < 0) return;
+    event.preventDefault();
+    buttons[(current + step + buttons.length) % buttons.length]!.focus();
+  }
+
+  private chooseModule(moduleId: ModuleId): void {
+    if (this.screen !== 'game' || !this.state || this.state.phase !== 'floorClear' || !this.choosingModule) {
+      return;
+    }
+    this.sfx.play('click');
+    this.advance(moduleId);
+  }
+
+  private advance(moduleChoice?: ModuleId): void {
     if (this.screen !== 'game' || !this.state || this.state.phase !== 'floorClear') return;
     const previous = this.state;
-    const { state, events } = advanceFloor(previous);
+    const { state, events } = advanceFloor(previous, moduleChoice);
     this.state = state;
+    this.persistActiveRun();
     this.sfx.playEvents(events);
     this.hideClearOverlay();
     this.blurActive();
@@ -396,6 +560,7 @@ export class App {
     }
     this.save = applyRunResult(this.save, state);
     persistSave(this.save);
+    clearRun();
     this.resultRecorded = true;
   }
 
@@ -439,6 +604,8 @@ export class App {
     this.hudCaps.textContent = String(state.capacitorsCharged);
     this.hudKills.textContent = String(state.kills);
     this.hudSteps.textContent = String(state.steps);
+    this.hudModules.textContent = formatModuleList(state.modules);
+    this.hudModules.classList.toggle('is-empty', state.modules.length === 0);
 
     this.nextCard.classList.toggle('is-zero', nextParity === 0);
     this.nextCard.classList.toggle('is-one', nextParity === 1);
@@ -470,6 +637,7 @@ export class App {
     const state = this.state;
     if (!state) return;
     this.recordResultIfNeeded();
+    clearRun();
     this.clearTimers();
     this.renderer.stop();
     this.hideClearOverlay();
@@ -506,6 +674,33 @@ export class App {
     }
     byId('result-sub').textContent = subtitle;
 
+    const rating = dailyRating(state);
+    const ratingBox = byId('result-rating');
+    if (rating) {
+      const badge = byId('result-grade');
+      badge.textContent = rating.grade;
+      badge.dataset.grade = rating.grade;
+      byId('result-grade-label').textContent = rating.grade;
+      byId('result-grade-detail').textContent = formatGradeDetail(rating);
+      const floorGrades = byId('result-floor-grades');
+      floorGrades.replaceChildren();
+      const label = document.createElement('span');
+      label.textContent = '每层评价';
+      floorGrades.append(label);
+      floorRatings(state).forEach((item, index) => {
+        const chip = document.createElement('span');
+        chip.className = 'grade-chip';
+        chip.dataset.grade = item.grade;
+        chip.textContent = item.grade;
+        chip.title = `扇区 ${pad2(index + 1)}：${item.grade}（${item.points}/3）`;
+        chip.setAttribute('aria-label', `扇区 ${index + 1} 评价 ${item.grade}`);
+        floorGrades.append(chip);
+      });
+      ratingBox.hidden = false;
+    } else {
+      ratingBox.hidden = true;
+    }
+
     byId('result-score').textContent = formatScore(state.score);
     byId('result-floors').textContent =
       state.targetFloors !== null ? `${cleared}/${state.targetFloors}` : String(cleared);
@@ -516,6 +711,10 @@ export class App {
     byId('result-integrity').textContent =
       `${Math.max(0, state.floor.player.integrity)}/${state.floor.player.maxIntegrity}`;
     byId('result-seed').innerHTML = `种子 · <b>${seedToCode(state.seed)}</b>`;
+    const resultModules = byId('result-modules');
+    const moduleName = document.createElement('b');
+    moduleName.textContent = formatModuleList(state.modules);
+    resultModules.replaceChildren('模块 · ', moduleName);
     byId('btn-replay').textContent = daily ? '再次挑战今日回路' : '再来一局';
     byId('btn-copy').textContent = '复制战绩';
 
@@ -551,13 +750,13 @@ export class App {
   private handleSpace(): void {
     if (this.confirmDialog.open) return;
     if (this.screen !== 'game' || !this.state) return;
-    if (this.state.phase === 'floorClear') this.advance();
+    if (this.state.phase === 'floorClear') this.handleNext();
     else if (this.state.phase === 'playing') this.handleAction('wait');
   }
 
   private handleEnter(): void {
     if (this.confirmDialog.open) return;
-    if (this.screen === 'game' && this.state?.phase === 'floorClear') this.advance();
+    if (this.screen === 'game' && this.state?.phase === 'floorClear') this.handleNext();
   }
 
   private handleTap(): void {

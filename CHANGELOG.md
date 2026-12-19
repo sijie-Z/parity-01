@@ -4,6 +4,35 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+
+### Added
+
+- **平衡模拟报告（路线图 D2）**：新增纯函数 `src/core/simulate.ts`（`runBalanceSimulation`、`renderBalanceReport`）与 CLI `scripts/balance-report.ts`；`npm run report` 默认对 30 个确定性种子 × 6 层（`--seeds` / `--floors` / `--base-seed` 可调，`--out` 可写入文件）统计每层平均内墙 / 闸门 / 干扰格 / 电容 / 故障体 / 哨兵 / 校验位 / 数据核、可解率、静态失血样本占比、平均失血 / 步数 / 翻转，并识别兜底楼层。基线结果：180 样本可解率 100%、兜底 0、失血样本 3.3%，平均步数 14.9 → 31.4、平均翻转 0.2 → 0.9。
+- **测试**：新增 `tests/simulate.test.ts`（4 项：确定性、早期楼层可解且 0 兜底与按层平均配置、参数钳制、Markdown 报告结构与行数；describe 级 30s 超时），单元测试共 **119 项**。
+- **续玩存档（路线图 B3）**：新增 `src/core/resume.ts`（`normalizeRunState` 逐字段校验版本、模式、日期、计数、模块、楼层记录、棋盘/图块、玩家、敌人、物品、出口与阶段；`isResumable` 判定自由模式始终可续、每日模式仅当天、已结束不可续）。`save/storage.ts` 新增 `loadRun` / `persistRun` / `clearRun`（独立键 `parity01.run.v1`）。开始新局、每次有效行动与进入下一层后同步保存快照；`gameOver / won`、进入结算或确认退出时清除。
+- **标题页「继续上局」**：`#resume-card` 显示模式、扇区与当前得分（清层快照标注「扇区已清除」），点击恢复完整状态（含 HUD、形态与棋盘）；清层后刷新会重新打开清层面板并照常选择强化模块；隔天的每日快照会被清理。
+- **测试**：新增 `tests/resume.test.ts`（校验、往返行为一致、`isResumable` 规则），`tests/storage.test.ts` 增加续玩快照读写 / 清除 / 容错测试（共 115 项单元测试）；Playwright 新增 2 项 E2E（行动中刷新恢复并经退出确认清除快照；清层后刷新恢复面板并选模块进入下一层），E2E 共 11 项。
+- **每日评级（路线图 B1）**：新增纯函数 `src/core/rating.ts`。每日通关按「完整度（满 +2 / ≥半 +1）、数据核 ≥60%（+1）、步数 ≤ 预算（+1，预算 = `20 × 层数 + 3 × 可用校验位数`，每日 6 层 14 枚为 162 步）」给出 S/A/B/C；每层按「无伤 +2 / 损 1 点 +1、本层数据核 ≥50% +1」给出 S/A/B/C；`formatGradeDetail` 输出得分拆解。
+- **按层统计**：`FloorState` 新增 `integrityLost`，`RunState` 新增 `floorLog: FloorRecord[]`；清层时记录每层步数、完整度损失、数据核与校验位收集数；缓冲核心吸收的伤害不计入损失。清层时同步追加记录，跨层保留。
+- **评级展示与分享**：结算页在每日通关时显示评级徽章（S / A / B / C 分色）、拆解文本与每层评价芯片；「复制战绩」文本加入 `评级 X` 与 `每层评价 …` 行；自由模式与未通关不显示评级。结算与侧栏文案「击破故障体」统一为「击破敌人」。
+- **测试**：新增 `tests/rating.test.ts`（10 项），`tests/rules.test.ts` 新增 4 项楼层记录/受损统计测试，`tests/share.test.ts` 增加评级与每层评价行断言，桌面 E2E 核对评级徽章、拆解与 6 个评价芯片（共 102 项单元测试）。
+- **哨兵（路线图 A2）**：新增固定不动的炮台敌人 `sentinel`。与你同行或同列且中间没有墙 / void / 闸门时，若你回合结束的形态与它相同，被射击 −1 完整度（`hurt` / `absorbed` 事件支持 `source: 'sentinel'`，缓冲核心同样可吸收）；以相同形态走入即击破 +50 分，猎手协议同样 +20。第 4–6 层各 1 个、第 7 层起 2 个，确定性放置且距起点 ≥ 4、与其他敌人间隔 ≥ 2。
+- **哨兵表现**：Canvas 绘制方形炮台、十字刻度与镜环；可击破时发光、相邻可击破显示准星框；当哨兵能在你的下一次行动后命中时绘制红色虚线预射线与闪烁警告环。图例、帮助页与 README 同步更新。
+- **测试**：`tests/rules.test.ts` 新增 7 项哨兵规则测试（视线工具、同行/同列射击、形态不匹配不射击、墙/闸门/斜向遮挡、同号击破与猎手加成、错号阻挡、缓冲吸收），`tests/modules.test.ts` 补充哨兵击破加成，`tests/generator.test.ts` 更新为分别校验故障体与哨兵数量（共 87 项单元测试）。
+
+- **层间强化模块（路线图 A1）**：每清除一个扇区、进入下一扇区前，按 `seed + floorNumber` 确定性给出三个模块并三选一；整局持续生效，同类可叠加。`RunState` 新增 `modules`（已选模块）与 `bufferUsed`（本层缓冲核心是否已触发）。初始模块池（数值集中在 `core/balance.ts` 的 `BALANCE.modules`）：**稳压器**（完整度上限 +1）、**脉冲电容**（每扇区翻转次数 +1）、**数据贪婪**（每颗数据核额外 +10 分）、**猎手协议**（击破敌人额外 +20 分）、**缓冲核心**（每扇区首次受到的伤害 −1，最低 0）。新增纯函数模块 `src/core/modules.ts`（`MODULES`、`rollModuleChoices`、`maxIntegrityFor` / `startFlipsFor` / `moteValueFor` / `killValueFor` / `sentinelKillValueFor`、`formatModuleList`）；`advanceFloor(state, moduleChoice?)` 接受本层给出的三选一结果，求解器与生成器仍按基础数值校验可解性。
+- **模块选择界面与展示**：清层面板在非最终层变为「选择强化模块」，棋盘内弹出三选一面板，支持鼠标 / 触屏点选、`← →` 切换焦点、`Enter` 确认与数字键 `1–3` 直接选择；游戏侧栏「本局记录」显示已装配模块，结算页与「复制战绩」文本同步展示；帮助页新增「强化模块」说明与图例。缓冲核心触发时新增 `absorbed` 事件，渲染器显示青色「缓冲」环与飘字、音效新增 `buffer` 提示音（`sfx.ts` 与 `renderer.ts` 已同步）。
+- **测试**：新增 `tests/modules.test.ts` 与 `tests/rules.test.ts` 的模块规则用例（五类模块效果、叠加、未提供选项忽略、缓冲跨层重置与防致命一击、终层忽略选择、分享文本展示模块）。
+
+### Changed
+
+- 新增开发依赖 `tsx`（运行 TypeScript 脚本）；`tsconfig.json` 与 ESLint 纳入 `scripts/**/*.ts`；`package.json` 新增 `report` 脚本。
+- `copyText` 为 `navigator.clipboard.writeText` 增加 800ms 超时，超时或失败时回退到 `execCommand('copy')`，避免复制按钮在剪贴板挂起时卡住（并行 E2E 暴露的稳定性问题）。
+- Playwright 默认单测超时由 120s 调整为 180s，降低本地高负载时每日 6 层真实键盘用例的偶发超时。
+- `hasLineOfSight(floor, from, to)` 作为纯函数从 `core/rules.ts` 导出，规则与渲染器共用同一判定。
+- E2E 离线规划器 `e2e/helpers.ts` 支持模块流程：`buildDailyPlan` 返回每层三选一候选与选择，并在结算前应用对应模块；同时优化搜索（移动前用 `previewMove` 剪枝、精简状态键、加权 A*），让 6 层每日关卡在超时内稳定规划。桌面 E2E 通过方向键 + `Enter`、默认焦点 `Enter` 与数字键三种键盘路径完成模块选择，并核对 HUD、结算页的模块展示与最终分数。
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

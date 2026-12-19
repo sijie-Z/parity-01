@@ -11,8 +11,23 @@ export const BALANCE = {
     mote: 25,
     capacitor: 20,
     kill: 40,
+    sentinelKill: 50,
     floorClearPerFloor: 100,
     winIntegrityBonus: 100,
+  },
+  modules: {
+    choicesPerFloor: 3,
+    stabilizerMaxIntegrity: 1,
+    pulseFlips: 1,
+    greedyMoteBonus: 10,
+    hunterKillBonus: 20,
+    bufferDamageReduction: 1,
+  },
+  rating: {
+    baseStepsPerFloor: 20,
+    stepsPerShard: 3,
+    collectionPercent: 60,
+    floorMotePercent: 50,
   },
   generator: {
     maxAttempts: 48,

@@ -1,6 +1,6 @@
 {
   "name": "parity-01",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "PARITY//01 — a tiny turn-based micro-roguelike where every step flips you between 0 and 1.",
   "type": "module",
@@ -17,6 +17,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "report": "tsx scripts/balance-report.ts",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage"
   },
   "engines": {
@@ -40,6 +41,7 @@
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.0",
     "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
     "vite": "^8.4.4",

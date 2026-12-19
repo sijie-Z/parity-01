@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { formatModuleList } from '../src/core/modules';
+import { dailyRating, floorRatings, formatGradeDetail } from '../src/core/rating';
 import { parseSeedCode } from '../src/core/rng';
 import { createRun } from '../src/core/rules';
 import {
@@ -6,6 +8,7 @@ import {
   FIXED_DAY_KEY,
   FIXED_TIME,
   formatScore,
+  planFloorClear,
   planGameOver,
   pressActions,
   readSave,
@@ -28,14 +31,18 @@ test.describe('PARITY//01 desktop flows', () => {
   });
 
   test('clears the full daily run via real keyboard input and persists the streak', async ({ page }) => {
-    const plan = buildDailyPlan(FIXED_DAY_KEY);
+    const pickIndices = [1, 2, 0, 0, 1];
+    const plan = buildDailyPlan(FIXED_DAY_KEY, pickIndices);
     expect(plan.floors).toHaveLength(6);
+    expect(plan.choices).toHaveLength(5);
+    expect(plan.picks).toHaveLength(5);
 
     await page.goto('/');
     await page.click('#btn-daily');
     await expect(page.locator('#screen-game')).toBeVisible();
     await expect(page.locator('#game-mode')).toHaveText('每日回路');
     await expect(page.locator('#game-sector')).toHaveText('扇区 01 / 06');
+    await expect(page.locator('#hud-modules')).toHaveText('未装配');
 
     for (let index = 0; index < plan.floors.length; index += 1) {
       const actions = plan.floors[index]!;
@@ -47,8 +54,42 @@ test.describe('PARITY//01 desktop flows', () => {
       await expect(overlay).toBeVisible();
       await expect(page.locator('#clear-title')).toHaveText(`扇区 0${floorNumber} 清除`);
       const finalFloor = floorNumber === 6;
-      await expect(page.locator('#btn-next-label')).toHaveText(finalFloor ? '查看结算' : '进入下一扇区');
+      await expect(page.locator('#btn-next-label')).toHaveText(finalFloor ? '查看结算' : '选择强化模块');
+
+      if (finalFloor) {
+        await page.click('#btn-next-floor');
+        continue;
+      }
+
       await page.click('#btn-next-floor');
+      await expect(page.locator('#clear-panel')).toBeHidden();
+      await expect(page.locator('#module-panel')).toBeVisible();
+      const options = page.locator('#module-options .module-option');
+      await expect(options).toHaveCount(3);
+      const offered = plan.choices[index]!;
+      for (let optionIndex = 0; optionIndex < offered.length; optionIndex += 1) {
+        await expect(options.nth(optionIndex)).toHaveAttribute('data-module', offered[optionIndex]!);
+      }
+      const pick = plan.picks[index]!;
+      const pickPosition = offered.indexOf(pick);
+      await expect(options.nth(0)).toBeFocused();
+
+      if (index === 0) {
+        // Keyboard path: arrow keys move focus, Enter activates the focused option.
+        await page.keyboard.press('ArrowRight');
+        await expect(options.nth(1)).toBeFocused();
+        await page.keyboard.press('Enter');
+      } else if (index === 3) {
+        // Keyboard path: first option is focused by default.
+        await page.keyboard.press('Enter');
+      } else {
+        // Keyboard path: number shortcut picks directly.
+        await page.keyboard.press(`Digit${pickPosition + 1}`);
+      }
+
+      await expect(page.locator('#clear-overlay')).toBeHidden();
+      await expect(page.locator('#hud-modules')).toHaveText(formatModuleList(plan.picks.slice(0, index + 1)));
+      expect(pickPosition).toBe(pickIndices[index]);
     }
 
     const finalState = plan.finalState;
@@ -59,14 +100,32 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#result-kicker')).toHaveText(`DAILY RUN · ${FIXED_DAY_KEY}`);
     await expect(page.locator('#result-score')).toHaveText(expectedScore);
     await expect(page.locator('#result-floors')).toHaveText('6/6');
+    await expect(page.locator('#result-modules')).toContainText(formatModuleList(finalState.modules));
     await expect(page.locator('#result-shards')).toHaveText('14/14');
     await expect(page.locator('#result-motes')).toHaveText(
       `${finalState.motesCollected}/${finalState.motesAvailable}`,
     );
     await expect(page.locator('#result-steps')).toHaveText(formatScore(finalState.steps));
-    await expect(page.locator('#result-integrity')).toHaveText('4/4');
+    await expect(page.locator('#result-integrity')).toHaveText(
+      `${Math.max(0, finalState.floor.player.integrity)}/${finalState.floor.player.maxIntegrity}`,
+    );
     await expect(page.locator('#result-sub')).toContainText('连续完成 1 天');
     await expect(page.locator('#btn-replay')).toHaveText('再次挑战今日回路');
+
+    const rating = dailyRating(finalState);
+    expect(rating).not.toBeNull();
+    await expect(page.locator('#result-rating')).toBeVisible();
+    await expect(page.locator('#result-grade')).toHaveText(rating!.grade);
+    await expect(page.locator('#result-grade')).toHaveAttribute('data-grade', rating!.grade);
+    await expect(page.locator('#result-grade-label')).toHaveText(rating!.grade);
+    await expect(page.locator('#result-grade-detail')).toHaveText(formatGradeDetail(rating!));
+    const expectedFloorGrades = floorRatings(finalState).map((item) => item.grade);
+    expect(expectedFloorGrades).toHaveLength(6);
+    const gradeChips = page.locator('#result-floor-grades .grade-chip');
+    await expect(gradeChips).toHaveCount(6);
+    for (let index = 0; index < expectedFloorGrades.length; index += 1) {
+      await expect(gradeChips.nth(index)).toHaveText(expectedFloorGrades[index]!);
+    }
 
     const save = await readSave(page);
     expect(save?.progress.dailyStreak).toBe(1);
@@ -85,6 +144,73 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#daily-best')).toHaveText(expectedScore);
     await expect(page.locator('#daily-state')).toBeVisible();
     await expect(page.locator('#btn-daily-label')).toHaveText('再次挑战今日回路');
+  });
+
+  test('persists an in-progress run across reload and resumes it from the title', async ({ page }) => {
+    await page.goto('/');
+    await page.click('#btn-daily');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Space');
+    await expect(page.locator('#hud-steps')).toHaveText('2');
+    await expect(page.locator('#hud-flips')).toHaveText('2');
+    await expect(page.locator('#next-target')).toHaveText('1');
+
+    const storedBefore = await page.evaluate(() => window.localStorage.getItem('parity01.run.v1'));
+    expect(storedBefore).toContain('"mode":"daily"');
+
+    await page.reload();
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#resume-card')).toBeVisible();
+    await expect(page.locator('#resume-summary')).toContainText('每日回路');
+    await expect(page.locator('#resume-summary')).toContainText('扇区 01 / 06');
+    await expect(page.locator('#resume-summary')).toContainText('得分 0');
+
+    await page.click('#btn-resume');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('每日回路');
+    await expect(page.locator('#hud-steps')).toHaveText('2');
+    await expect(page.locator('#hud-flips')).toHaveText('2');
+    await expect(page.locator('#next-target')).toHaveText('1');
+
+    // Exiting the run clears the saved snapshot so the title stops offering it.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#confirm-dialog')).toBeVisible();
+    await page.click('#confirm-ok');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#resume-card')).toBeHidden();
+    const storedAfter = await page.evaluate(() => window.localStorage.getItem('parity01.run.v1'));
+    expect(storedAfter).toBeNull();
+  });
+
+  test('resumes a cleared floor at the module draft after reload', async ({ page }) => {
+    const plan = planFloorClear(createRun({ mode: 'daily', dayKey: FIXED_DAY_KEY }));
+    expect(plan).not.toBeNull();
+
+    await page.goto('/');
+    await page.click('#btn-daily');
+    await pressActions(page, plan!);
+    await expect(page.locator('#clear-overlay')).toBeVisible();
+    await expect(page.locator('#clear-title')).toHaveText('扇区 01 清除');
+
+    await page.reload();
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#resume-card')).toBeVisible();
+    await expect(page.locator('#resume-summary')).toContainText('扇区已清除');
+
+    await page.click('#btn-resume');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#clear-overlay')).toBeVisible();
+    await expect(page.locator('#clear-title')).toHaveText('扇区 01 清除');
+    await expect(page.locator('#btn-next-label')).toHaveText('选择强化模块');
+
+    await page.click('#btn-next-floor');
+    await expect(page.locator('#module-panel')).toBeVisible();
+    await page.keyboard.press('Digit1');
+    await expect(page.locator('#clear-overlay')).toBeHidden();
+    await expect(page.locator('#game-sector')).toContainText('扇区 02 / 06');
+    await expect(page.locator('#hud-steps')).toHaveText(String(plan!.length));
+    await expect(page.locator('#hud-modules')).not.toHaveText('未装配');
   });
 
   test('validates custom seeds, starts a free run, and guards exit with a dialog', async ({ page }) => {
@@ -143,6 +269,7 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#result-integrity')).toHaveText('0/4');
     await expect(page.locator('#result-floors')).toHaveText('0');
     await expect(page.locator('#result-sub')).toContainText('新纪录');
+    await expect(page.locator('#result-rating')).toBeHidden();
     await expect(page.locator('#btn-replay')).toHaveText('再来一局');
 
     const save = await readSave(page);

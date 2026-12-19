@@ -1,0 +1,160 @@
+import { MODULE_IDS } from './modules';
+import type { RunState } from './types';
+
+const TILE_TYPES = new Set(['void', 'wall', 'floor', 'gate', 'static', 'capacitor', 'exit']);
+const MODULE_SET = new Set<string>(MODULE_IDS);
+const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value);
+}
+
+function isNonNegativeInt(value: unknown): value is number {
+  return isInt(value) && value >= 0;
+}
+
+function isParity(value: unknown): value is 0 | 1 {
+  return value === 0 || value === 1;
+}
+
+function isPosInBounds(value: unknown, width: number, height: number): value is { x: number; y: number } {
+  return (
+    isRecord(value) &&
+    isInt(value.x) &&
+    isInt(value.y) &&
+    value.x >= 0 &&
+    value.y >= 0 &&
+    value.x < width &&
+    value.y < height
+  );
+}
+
+const COUNTER_KEYS = [
+  'score',
+  'steps',
+  'shardsCollected',
+  'shardsAvailable',
+  'motesCollected',
+  'motesAvailable',
+  'capacitorsCharged',
+  'kills',
+  'integrityLost',
+] as const;
+
+/**
+ * Validates a JSON-parsed run snapshot before it is offered as "continue run".
+ * Returns the original object typed as RunState, or null when anything is off.
+ */
+export function normalizeRunState(raw: unknown): RunState | null {
+  if (!isRecord(raw)) return null;
+  if (raw.version !== 1) return null;
+  if (raw.mode !== 'daily' && raw.mode !== 'free') return null;
+
+  const mode = raw.mode;
+  if (!isNonNegativeInt(raw.seed) || raw.seed > 0xffffffff) return null;
+
+  if (mode === 'daily') {
+    if (typeof raw.dayKey !== 'string' || !DAY_KEY_PATTERN.test(raw.dayKey)) return null;
+    if (!isInt(raw.targetFloors) || raw.targetFloors < 1 || raw.targetFloors > 10000) return null;
+  } else if (raw.dayKey !== null || raw.targetFloors !== null) {
+    return null;
+  }
+
+  if (!isInt(raw.floorNumber) || raw.floorNumber < 1 || raw.floorNumber > 100000) return null;
+  if (raw.phase !== 'playing' && raw.phase !== 'floorClear') return null;
+
+  for (const key of COUNTER_KEYS) {
+    if (!isNonNegativeInt(raw[key])) return null;
+  }
+
+  if (
+    !Array.isArray(raw.modules) ||
+    !raw.modules.every((id) => typeof id === 'string' && MODULE_SET.has(id))
+  ) {
+    return null;
+  }
+  if (typeof raw.bufferUsed !== 'boolean') return null;
+
+  if (!Array.isArray(raw.floorLog)) return null;
+  for (const entry of raw.floorLog) {
+    if (!isRecord(entry)) return null;
+    for (const key of [
+      'floor',
+      'steps',
+      'integrityLost',
+      'motesCollected',
+      'motesTotal',
+      'shardsCollected',
+      'shardsTotal',
+    ] as const) {
+      if (!isNonNegativeInt(entry[key])) return null;
+    }
+  }
+
+  const floor = raw.floor;
+  if (!isRecord(floor)) return null;
+  if (!isInt(floor.width) || floor.width < 5 || floor.width > 25) return null;
+  if (!isInt(floor.height) || floor.height < 5 || floor.height > 25) return null;
+  const { width, height } = floor;
+  if (floor.index !== raw.floorNumber) return null;
+  if (!Array.isArray(floor.tiles) || floor.tiles.length !== width * height) return null;
+  for (const tile of floor.tiles) {
+    if (!isRecord(tile) || typeof tile.type !== 'string' || !TILE_TYPES.has(tile.type)) return null;
+    if (tile.parity !== undefined && !isParity(tile.parity)) return null;
+    if (tile.spent !== undefined && typeof tile.spent !== 'boolean') return null;
+  }
+  const tileTypeAt = (x: number, y: number): string =>
+    (floor.tiles as Record<string, unknown>[])[y * width + x]!.type as string;
+
+  const player = floor.player;
+  if (!isRecord(player)) return null;
+  if (!isPosInBounds(player.pos, width, height)) return null;
+  if (!isParity(player.parity)) return null;
+  if (!isInt(player.maxIntegrity) || player.maxIntegrity < 1 || player.maxIntegrity > 99) return null;
+  if (!isInt(player.integrity) || player.integrity < 1 || player.integrity > player.maxIntegrity) return null;
+  if (!isNonNegativeInt(player.flips) || player.flips > 99) return null;
+  const playerTile = tileTypeAt(player.pos.x, player.pos.y);
+  if (playerTile === 'wall' || playerTile === 'void') return null;
+
+  if (!Array.isArray(floor.enemies)) return null;
+  const enemyIds = new Set<number>();
+  for (const enemy of floor.enemies) {
+    if (!isRecord(enemy)) return null;
+    if (!isInt(enemy.id) || enemyIds.has(enemy.id)) return null;
+    enemyIds.add(enemy.id);
+    if (enemy.kind !== 'glitch' && enemy.kind !== 'sentinel') return null;
+    if (!isPosInBounds(enemy.pos, width, height) || !isParity(enemy.parity)) return null;
+    const enemyTile = tileTypeAt(enemy.pos.x, enemy.pos.y);
+    if (enemyTile === 'wall' || enemyTile === 'void') return null;
+  }
+
+  if (!Array.isArray(floor.items)) return null;
+  const itemIds = new Set<number>();
+  for (const item of floor.items) {
+    if (!isRecord(item)) return null;
+    if (!isInt(item.id) || itemIds.has(item.id)) return null;
+    itemIds.add(item.id);
+    if (item.kind !== 'shard' && item.kind !== 'mote') return null;
+    if (!isPosInBounds(item.pos, width, height) || typeof item.collected !== 'boolean') return null;
+  }
+
+  if (!isPosInBounds(floor.exit, width, height)) return null;
+  if (tileTypeAt(floor.exit.x, floor.exit.y) !== 'exit') return null;
+  if (typeof floor.exitOpen !== 'boolean') return null;
+  for (const key of ['turn', 'integrityLost', 'shardsTotal', 'motesTotal', 'capacitorsTotal'] as const) {
+    if (!isNonNegativeInt(floor[key])) return null;
+  }
+
+  return raw as unknown as RunState;
+}
+
+/** Only live runs continue: any free run, or today's unfinished daily run. */
+export function isResumable(state: RunState, today: string): boolean {
+  if (state.phase !== 'playing' && state.phase !== 'floorClear') return false;
+  if (state.mode === 'daily') return state.dayKey === today;
+  return true;
+}

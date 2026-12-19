@@ -1,6 +1,6 @@
 # 架构设计
 
-> 适用版本：v0.2.0（2026-12-19）
+> 适用版本：v0.3.0（2026-12-19，含层间模块、哨兵、每日评级、续玩存档与平衡模拟报告）
 
 ## 1. 目标与约束
 
@@ -23,11 +23,14 @@ flowchart LR
     rng --> daily
     rng --> generator
     balance --> generator
+    rng --> modules
+    balance --> modules
     grid --> solver
     grid --> rules
     balance --> rules
     daily --> rules
     generator --> rules
+    modules --> rules
     daily --> progress
   end
   rules --> app
@@ -51,10 +54,13 @@ flowchart LR
 核心类型在 `src/core/types.ts`：
 
 - `Parity = 0 | 1`。
-- `FloorState`：单个扇区的完整快照——扁平的 `tiles` 数组、玩家、故障体、物品、出口位置、出口开关、回合数、总数统计。
-- `RunState`：整局快照——模式、种子、每日日期键、当前层、目标层数（自由模式为 `null`）、累计分数/步数/收集数、阶段 `playing | floorClear | gameOver | won`。
+- `FloorState`：单个扇区的完整快照——扁平的 `tiles` 数组、玩家、敌人（故障体 / 哨兵）、物品、出口位置、出口开关、回合数、本层完整度损失 `integrityLost`、总数统计。
+- `RunState`：整局快照——模式、种子、每日日期键、当前层、目标层数（自由模式为 `null`）、已选模块 `modules: ModuleId[]`、本层缓冲是否已触发 `bufferUsed`、已清除扇区记录 `floorLog: FloorRecord[]`（`floor`、`steps`、`integrityLost`、`motesCollected/motesTotal`、`shardsCollected/shardsTotal`）、累计分数/步数/收集数、阶段 `playing | floorClear | gameOver | won`。
+- `ModuleId = 'stabilizer' | 'pulse' | 'greedy' | 'hunter' | 'buffer'`；模块元数据、确定性三选一与效果计算集中在 `core/modules.ts`。
+- `Grade = 'S' | 'A' | 'B' | 'C'`；每日评级、每层评价与步数预算集中在 `core/rating.ts`（纯函数，不依赖 UI）。
+- `core/resume.ts`：`normalizeRunState(raw)` 对 JSON 解析后的整局快照做逐字段校验（版本、模式与日期、计数、模块、楼层记录、棋盘尺寸与图块、玩家、敌人、物品、出口、阶段必须是 `playing | floorClear`），返回 `RunState` 或 `null`；`isResumable(state, today)` 判定可续条件（自由模式始终可续，每日模式仅当天，且未结束）。
 - `Action = 'up' | 'down' | 'left' | 'right' | 'wait'`。
-- `GameEvent`：`move`、`wait`、`blocked`、`shard`、`mote`、`charge`、`exitOpen`、`hurt`、`enemyKilled`、`enemyFizzle`、`enemyMove`、`exitLocked`、`floorClear`、`win`、`gameOver`。
+- `GameEvent`：`move`、`wait`、`blocked`、`shard`、`mote`、`charge`、`exitOpen`、`hurt`、`absorbed`、`enemyKilled`、`enemyFizzle`、`enemyMove`、`exitLocked`、`floorClear`、`win`、`gameOver`。
 - `Transition = { state, events }`。
 
 所有状态都是可 `structuredClone` 的普通对象/数组，方便测试、未来做存档续玩与回放。
@@ -62,33 +68,44 @@ flowchart LR
 ### 关键不变量
 
 - 玩家形态只会在**有效行动**后翻转；被阻挡的行动不消耗回合、不消耗翻转次数、不改变状态引用。
-- `player.flips` 每层从 `BALANCE.startFlips`（3）开始，原地翻转 −1，最小为 0。
+- `player.flips` 每层从 `startFlipsFor(state.modules)` 开始（基础 `BALANCE.startFlips` = 3，每个脉冲电容 +1），原地翻转 −1，最小为 0。
+- 玩家完整度上限为 `maxIntegrityFor(state.modules)`（基础 4，每个稳压器 +1）；每层清除后的治疗以新上限为封顶。
+- 模块选择只在层间发生：`advanceFloor(state, moduleChoice?)` 只接受 `rollModuleChoices(state.seed, state.floorNumber)` 给出的三个模块之一；未提供的选项被忽略，每日终层不产生选择。`bufferUsed` 在每次进入新层时重置为 `false`。
 - 棋盘是棋盘染色网格且每次移动必翻转形态，因此只有「原地翻转」能改变玩家相对于格色的相位——这正是翻转次数成为资源的原因。
 - 出口只有在 `remainingShards === 0` 时打开；`floorClear` 只在「出口已开且玩家踏入」时进入。
-- 故障体按 `id` 顺序依次行动；它们不能穿过墙与闸门，但玩家站在闸门上时仍可被相邻故障体攻击。
+- 敌人按 `id` 顺序依次行动。故障体（`glitch`）每回合 BFS 向玩家走一步，不能穿过墙与闸门，但玩家站在闸门上时仍可被相邻故障体攻击；哨兵（`sentinel`）固定不动，只沿无遮挡的同行 / 同列射击。
 
 ## 4. 回合结算管线（`applyAction`）
 
 一次有效行动的固定顺序：
 
 1. **校验阶段**：`wait` 检查 `flips > 0`；方向行动用 `previewMove` 检查墙、闸门（按新形态）、目标格故障体（新形态不同则被弹开）。失败时只返回 `blocked` 事件，原状态不变。
-2. **玩家阶段**：新形态 `nextParity = 1 - parity`。方向行动先处理击破（同形态走入故障体 → 移除、`kills+1`、`+40`），再移动；`wait` 扣 1 次翻转。`steps` 与 `turn` 递增，产生 `move` / `wait` 事件。
+2. **玩家阶段**：新形态 `nextParity = 1 - parity`。方向行动先处理击破（同形态走入敌人 → 移除、`kills+1`、故障体 `+killValueFor(modules)`、哨兵 `+sentinelKillValueFor(modules)`；基础分 40 / 50，每个猎手协议 +20），再移动；`wait` 扣 1 次翻转。`steps` 与 `turn` 递增，产生 `move` / `wait` 事件。
 3. **落点图块**：按新形态结算。
-   - 干扰区同号：完整度 −1，产生 `hurt`；归零则立即 `gameOver` 并返回（不再有敌人阶段）。
+   - 干扰区同号：经统一伤害函数 `applyDamage` 结算。若拥有缓冲核心且本层尚未触发，第一次伤害被完全吸收（消耗 `bufferUsed`，产生 `absorbed`）并将完整度损失压低到 0；否则完整度 −1，产生 `hurt`；归零则立即 `gameOver` 并返回（不再有敌人阶段）。
    - 电容格同号且未充能：充能、`+20`，产生 `charge`。
-4. **拾取**：校验位 `+50`、剩余数减一；归零时打开出口并产生 `exitOpen`。数据核 `+25`。
-5. **出口**：站在出口且已开 → `floorClear`，加 `100 × floorNumber` 分并返回。出口未开时，方向行动踏入会产生 `exitLocked`。
-6. **故障体阶段**：
-   - 对每个存活故障体做 BFS（墙、`gate` 阻挡；玩家所在格始终视为可达目标，其他故障体视为占位）。
-   - 路径长度为 1（相邻）：若故障体形态 === 玩家当前形态 → 玩家 −1 完整度（归零则 `gameOver`）；否则 `enemyFizzle`。
+4. **拾取**：校验位 `+50`、剩余数减一；归零时打开出口并产生 `exitOpen`。数据核 `+moteValueFor(modules)`（基础 25，每个数据贪婪 +10）。
+5. **出口**：站在出口且已开 → `floorClear`，加 `100 × floorNumber` 分，并向 `next.floorLog` 追加本层记录（`steps = floor.turn`、`integrityLost = floor.integrityLost`、本层已收集的数据核 / 校验位数与总数），随后返回。出口未开时，方向行动踏入会产生 `exitLocked`。
+6. **敌人阶段**（按 `id` 顺序）：
+   - **哨兵**：不移动。若哨兵形态 === 玩家当前形态，且 `hasLineOfSight(floor, 哨兵, 玩家)`（同行或同列，中间无墙 / void / 闸门；目标格不阻挡）→ 走 `applyDamage(next, 'sentinel')`；否则无事发生。
+   - **故障体**：对每个存活故障体做 BFS（墙、`gate` 阻挡；玩家所在格始终视为可达目标，其他敌人视为占位）。
+   - 路径长度为 1（相邻）：若故障体形态 === 玩家当前形态 → 走 `applyDamage(next, 'glitch')`（缓冲核心同样吸收本层第一次伤害，否则玩家 −1 完整度，归零则 `gameOver`）；否则 `enemyFizzle`。
    - 路径长度 > 1：沿路径走一步，产生 `enemyMove`。
    - 路径不存在：原地不动。
 7. 返回 `{ state, events }`。`state` 是深拷贝，输入状态永不被修改。
 
-`advanceFloor` 只接受 `phase === 'floorClear'`：
+`advanceFloor(state, moduleChoice?)` 只接受 `phase === 'floorClear'`：
 
-- 若达到 `targetFloors`（每日模式第 6 层）：阶段变为 `won`，加 `100 × 剩余完整度`，产生 `win`。
-- 否则生成下一层，继承完整度并恢复 1 点（不超过上限），翻转次数回满，玩家形态重置为 0，累计可用校验位/数据核总数。
+- 若达到 `targetFloors`（每日模式第 6 层）：阶段变为 `won`，加 `100 × 剩余完整度`，产生 `win`；此分支忽略 `moduleChoice`。
+- 否则若提供 `moduleChoice` 且它属于本层 `rollModuleChoices(seed, floorNumber)` 的结果，则追加到 `next.modules`（同类可叠加）。
+- 生成下一层，继承完整度并恢复 1 点（不超过 `maxIntegrityFor(modules)`），翻转次数设为 `startFlipsFor(modules)`，完整度上限为 `maxIntegrityFor(modules)`，玩家形态重置为 0，`bufferUsed` 重置为 `false`，累计可用校验位/数据核总数。
+
+### 强化模块（`core/modules.ts`）
+
+- `rollModuleChoices(seed, floorNumber)` 以 `deriveSeed(seed, "modules:<floorNumber>")` 建立独立 RNG，洗牌 `MODULE_IDS` 后取 `BALANCE.modules.choicesPerFloor`（3）个，因此清层后给出的三选一完全由种子与当前层号决定。
+- 模块效果全部由纯函数计算，数值集中在 `BALANCE.modules`：稳压器（`maxIntegrityFor`）、脉冲电容（`startFlipsFor`）、数据贪婪（`moteValueFor`）、猎手协议（`killValueFor`）、缓冲核心（规则层 `absorbDamage`，每层首次伤害按层数降低，最低 0）。
+- 求解器与生成器仍只按基础数值校验可解性（额外强化只会让关卡更容易），因此生成器质量红线不依赖模块状态。
+- `formatModuleList(modules)` 负责把已选模块（含叠加次数）格式化为界面与分享文本使用的文案。
 
 `previewMove(floor, dir)` 与结算共享同一套判定，并额外给出 `kills / willHurt / willCharge / clearsFloor`，供 UI 描边提示与测试使用。
 
@@ -105,18 +122,24 @@ flowchart LR
 5. **干扰区**：2–3 格连通小片，同片同形态，避开起点 2 格内与出口邻格。
 6. **电容格**：彼此尽量分散，形态随机，`spent=false`。
 7. **校验位**：以「起点、出口、已放置校验位」为锚点，按 `2 × 最近锚点距离 + 距起点距离` 排序，在前 25% 中随机选取，保证分散。
-8. **数据核**与**故障体**：故障体距起点 ≥ 4、彼此间隔 ≥ 2，形态交替分布，不占用任何物品/特殊格。
+8. **数据核**与**敌人**：故障体距起点 ≥ 4、彼此间隔 ≥ 2，形态交替分布；哨兵在第 4–6 层各 1 个、第 7 层起 2 个，同样距起点 ≥ 4 且与所有敌人间隔 ≥ 2（`id` 从 2000 起，故障体从 1000 起）。两者都不占用任何物品 / 特殊格。
 9. **可解性校验**：交给 `solveFloor`。
 
 ### 求解器（`core/solver.ts`）
 
 状态空间为 `(格子, 形态, 已收集校验位掩码, 剩余翻转次数)`。代价只计「完整度损失」（进入或停在同号干扰区 +1），使用按代价分层的 0-1 BFS：
 
-- 方向移动：受墙、闸门（新形态）、故障体初始位置（保守视为障碍）阻挡。
+- 方向移动：受墙、闸门（新形态）、敌人初始位置（保守视为障碍）阻挡。
 - 原地翻转：仅当 `flipsLeft > 0`。
 - 目标：在出口格且校验位掩码全满，总代价 ≤ `budget`。
 
-生成时 `budget = 3`，即保证存在一条**不需要击破故障体、最多损失 3 点完整度、不超过 3 次翻转**的静态路线。测试用 30 个种子 × 前 6 层验证：每层配置数量达标、且全部可解，因此正常流程不会落入兜底地图。
+生成时 `budget = 3`，即保证存在一条**不需要击破敌人、最多损失 3 点完整度、不超过 3 次翻转**的静态路线（求解器不模拟哨兵视线，实际游玩时哨兵是额外的动态压力）。测试用 30 个种子 × 前 6 层验证：每层配置数量达标、且全部可解，因此正常流程不会落入兜底地图。
+
+### 平衡模拟（`core/simulate.ts` + `scripts/balance-report.ts`）
+
+- `runBalanceSimulation({ seeds, floors, baseSeed })`（参数钳制为 seeds 1–200、floors 1–12）对每个 `seed = deriveSeed(baseSeed, "sim:<i>")` 生成第 1–floors 层并调用 `solveFloor`，按层聚合：内墙 / 闸门 / 干扰格 / 电容 / 故障体 / 哨兵 / 校验位 / 数据核的平均数量、可解数、静态失血样本占比、平均失血、平均步数与平均翻转次数（平均步数 / 翻转按已解样本计）。
+- 通过「空房间缺配」特征识别兜底楼层（`gates = capacitors = enemies = 0` 且物品 ≤ 2，而该层参数本应有结构 / 更多物品），报告兜底数量。
+- `renderBalanceReport(report)` 输出纯 Markdown（标题、参数摘要、汇总与每层表格），不写文件；`scripts/balance-report.ts` 只做 CLI 参数解析（`--seeds`、`--floors`、`--base-seed`、`--out`），默认输出到 stdout。基线：30 种子 × 6 层 → 可解率 100%、兜底 0、失血样本 3.3%，平均步数 14.9 → 31.4、平均翻转 0.2 → 0.9。
 
 ## 6. 渲染层
 
@@ -125,7 +148,7 @@ flowchart LR
 - **尺寸**：容器为正方形，`ResizeObserver` 触发重设 canvas 像素尺寸（DPR 上限 2）与棋盘几何；格子尺寸由可用空间自动计算，支持 9/11/13 尺寸。
 - **平滑**：玩家与故障体保存平滑坐标，每帧以 `1 - e^(-24·dt)` 插值到逻辑位置；新层淡入 0.36 秒。
 - **棋盘图块**：地面使用极低透明度的棋盘染色（帮助判断格色/相位），墙、闸门、干扰区、电容格、出口与物品均为程序化矢量绘制。
-- **「下一次落点」高亮**：绘制层直接读取 `previewMove` 与 `flip(player.parity)`。同号的闸门/电容/故障体发亮；同号干扰区变为危险红框并显示 `-1`；可走的相邻格描边；相邻且可击破的故障体显示准星框。
+- **「下一次落点」高亮**：绘制层直接读取 `previewMove`、`flip(player.parity)` 与 `hasLineOfSight`。同号的闸门/电容/敌人发亮；同号干扰区变为危险红框并显示 `-1`；可走的相邻格描边；相邻且可击破的敌人显示准星框。哨兵绘制为带十字刻度与镜环的方形炮台，当它能在你的下一次行动后命中时（形态相同且有视线），会向玩家画出一条红色虚线预射线并闪烁警告环。
 - **粒子**：`ParticleSystem` 用格子坐标保存 `dot / ring / text` 三类粒子，绘制时换算为像素；`handleEvents` 按事件类型触发爆发、文字与震屏。
 - **可访问性**：`prefers-reduced-motion` 会关闭震屏、缩小发光并减少/取消 CSS 动画；棋盘带随状态更新的 `aria-label`，HUD 数值同步到 DOM。
 - 所有主题色、字体栈集中在 `render/theme.ts`，与 `styles.css` 中的 CSS 变量保持一致（0 青色、1 琥珀色、危险粉红、出口黄绿）。
@@ -136,13 +159,14 @@ flowchart LR
 
 `ui/app.ts` 管理四个屏幕：`title`、`game`、`result`、`help`。
 
-- **开始**：`startRun` 创建 `RunState` → 显示 game → `renderer.attach` → 更新 HUD → 显示扇区横幅。标题页、重玩、帮助页 CTA 都走这一入口。
-- **游戏中**：`handleAction` 调 `applyAction` → 播放事件音效 → `renderer.update` + `renderer.handleEvents` → 更新 HUD → `processUiEvents` 处理提示、受击暗角、清层面板与结算调度。
-- **清层**：`floorClear` 事件弹出棋盘内面板并聚焦主按钮；按钮 / `Space` / `Enter` 触发 `advance`。最终层 `advance` 后进入 `won` 并展示结算。
+- **开始**：`startRun` 创建 `RunState` → 立即写入续玩快照 → 显示 game → `renderer.attach` → 更新 HUD → 显示扇区横幅。标题页、重玩、帮助页 CTA 都走这一入口。
+- **游戏中**：`handleAction` 调 `applyAction` → `persistActiveRun()`（`playing | floorClear` 写入 `parity01.run.v1`，`gameOver / won` 则清除）→ 播放事件音效 → `renderer.update` + `renderer.handleEvents` → 更新 HUD → `processUiEvents` 处理提示、受击暗角、清层面板与结算调度。
+- **续玩**：`renderTitle` 调 `loadRun()`，当 `saved && isResumable(saved, today)` 时显示 `#resume-card` 与摘要（模式 · 扇区 · 得分；清层快照标注「扇区已清除」），否则隐藏并清理过期/无效快照（隔天的每日存档会被丢弃）。点击「继续游戏」进入 `resumeRun()`：恢复 `state`、`renderer.attach`、HUD，若快照阶段为 `floorClear` 则重新弹出清层面板并照常进入模块三选一；若为 `playing` 则显示扇区横幅。
+- **清层**：`floorClear` 事件弹出棋盘内面板并聚焦主按钮；非最终层主按钮为「选择强化模块」，按钮 / `Space` / `Enter` 切到三选一面板（`rollModuleChoices` 生成的 3 个真实 `<button>`，默认聚焦第一个；`← → ↑ ↓` 移动焦点、`Enter` 激活、数字键 `1–3` 直接选择、也可鼠标 / 触屏点选），选定后调用 `advanceFloor(state, moduleId)` 并进入下一层。最终层保持「查看结算」，`advanceFloor` 后进入 `won` 并展示结算。侧栏「本局记录」与结算页展示已装配模块。
 - **失败**：`gameOver` 后延迟 760ms 展示结算，让受击粒子与震屏播完；若此时确认弹窗打开则顺延。
-- **结算**：`recordResultIfNeeded` 只执行一次，合并进度并写入 `localStorage`，随后停止渲染循环。
+- **结算**：`recordResultIfNeeded` 只执行一次，合并进度并写入 `localStorage`，随后停止渲染循环。每日通关时调用 `dailyRating(state)` 渲染评级徽章、得分拆解 `formatGradeDetail` 与 `floorRatings(state)` 的每层评价芯片；自由模式或未通关时不显示评级区。复制战绩文本同步包含 `评级 X` 与 `每层评价 …` 行。`copyText` 对 `navigator.clipboard.writeText` 设置 800ms 超时，超时或失败时退回 `execCommand('copy')`，避免按钮卡在未响应状态。
 - **帮助**：记录来源屏幕，关闭后原路返回（游戏进度保持不变）。
-- **退出**：游戏中点击品牌、退出按钮或按 `Esc` 打开原生 `<dialog>` 确认。
+- **退出**：游戏中点击品牌、退出按钮或按 `Esc` 打开原生 `<dialog>` 确认；确认后清除续玩快照并返回标题（取消则继续游戏）。
 
 输入层 `ui/input.ts`：
 
@@ -151,7 +175,7 @@ flowchart LR
 
 ## 8. 音效
 
-`audio/sfx.ts` 是纯 WebAudio 合成器：首次用户手势时创建 `AudioContext` 与主增益；每个音效由若干振荡器 + 指数包络组成（移动按新形态使用不同音高、校验位琶音、受击下滑锯齿波、通关六音上行等）。`playEvents` 把事件映射到音效并对同名音效做 24ms 节流与每次最多 2 次触发。任何音频异常都被吞掉，不影响游戏。
+`audio/sfx.ts` 是纯 WebAudio 合成器：首次用户手势时创建 `AudioContext` 与主增益；每个音效由若干振荡器 + 指数包络组成（移动按新形态使用不同音高、校验位琶音、受击下滑锯齿波、通关六音上行等）。`playEvents` 把事件映射到音效并对同名音效做 24ms 节流与每次最多 2 次触发；`absorbed` 事件映射到 `buffer` 缓冲提示音。任何音频异常都被吞掉，不影响游戏。
 
 ## 9. 存档与进度
 
@@ -176,25 +200,36 @@ flowchart LR
 - 连胜规则（`core/daily.ts`）：同日重复通关不重复计数；上次完成日是昨天则 +1；否则重置为 1。标题页显示「有效连胜」——上次完成日早于昨天则显示 0。
 - `normalizeSave` 对未知/损坏数据做逐字段校验与回退；`save/storage.ts` 捕获 `localStorage` 不可用与 JSON 解析错误，始终返回可用存档。
 
+### 续玩快照（`parity01.run.v1`）
+
+- `save/storage.ts` 同时导出 `loadRun` / `persistRun` / `clearRun`（键 `parity01.run.v1`），每次行动、清层与 `advanceFloor` 之后由 `App.persistActiveRun()` 覆盖写入当前 `RunState`（JSON）；`gameOver / won`、进入结算、确认退出时清除。每次写入都同步完成，状态 JSON 只有几 KB；不保留历史多局。
+- 读取时经 `normalizeRunState` 校验，任一字段不合法、JSON 损坏或 `localStorage` 不可用都返回 `null`，标题页按「没有可继续的回路」处理。
+- 续玩条件由 `isResumable(state, today)` 决定：阶段必须为 `playing` 或 `floorClear`；自由模式始终可续；每日模式仅当 `state.dayKey === today`。
+- 清层后刷新不会丢失已获得的分数与 `floorLog`：快照阶段为 `floorClear`，恢复后重新打开清层 / 模块选择面板（模块选项由 `seed + floorNumber` 确定性给出）。
+
 ## 10. 测试策略
 
 - `tests/rng.test.ts`：确定性、范围、洗牌不修改入参、种子码往返。
 - `tests/daily.test.ts`：日期键、跨月/跨年相邻判断、连胜与有效连胜。
 - `tests/solver.test.ts`：寻路、故障体阻挡、伤害预算、翻转次数上限。
 - `tests/generator.test.ts`：参数随深度增长、确定性、结构约束、5 个种子 × 8 层可解性、30 个种子 × 6 层「零兜底」质量测试、每日同图。
-- `tests/rules.test.ts`：移动/翻转/阻挡、闸门、干扰区与死亡、电容一次性、校验位与出口锁、故障体击破/反击/抵消/移动/被闸门阻挡、预览、层间推进与每日胜利。`tests/helpers.ts` 提供 ASCII 地图 DSL（`# . S E 0 1 x y c d a m g h`）。
+- `tests/modules.test.ts`：三选一确定性、选项不重复且随种子/层变化、模块元数据、效果叠加、展示格式。
+- `tests/rules.test.ts`：移动/翻转/阻挡、闸门、干扰区与死亡、电容一次性、校验位与出口锁、故障体击破/反击/抵消/移动/被闸门阻挡、哨兵（视线判定、同行/同列射击、墙与闸门遮挡、斜向不命中、同号击破 +50、猎手加成、缓冲核心吸收）、预览、层间推进与每日胜利，以及层间模块（记录合法选项、忽略未提供选项与终层选择、五类效果与叠加、缓冲吸收与防致命一击、跨层重置）。`tests/helpers.ts` 提供 ASCII 地图 DSL（`# . S E 0 1 x y c d a m g h s t`，其中 `s/t` 为形态 0/1 的哨兵）。
 - `tests/progress.test.ts`：自由/每日成绩合并、连胜与断签、最佳分保护、30 天裁剪、损坏存档归一化。
-- `tests/storage.test.ts`：`localStorage` 读写往返、损坏 JSON 回退、局部字段归一化、存储抛错时不崩溃。
-- `tests/share.test.ts`：各阶段清除层数、每日 / 自由模式战绩分享文本与种子码。
+- `tests/storage.test.ts`：存档与续玩快照的读写往返、清除、损坏 JSON 回退、局部字段归一化、存储抛错时不崩溃。
+- `tests/rating.test.ts`：步数预算、仅对通关每日返回评级、S/A/B/C 各档边界（完整度、数据核比例、步数）、稳压器扩展完整度上限、得分拆解文本、每层评价与无数据核楼层。
+- `tests/resume.test.ts`：真实自由 / 每日快照的 JSON 往返与行为一致性、`floorClear` 快照（含模块与楼层记录）、拒绝非对象 / 版本 / 模式 / 日期 / 阶段 / 计数 / 模块 / 图块 / 玩家 / 敌人 / 物品 / 出口等非法字段，以及 `isResumable` 的同日、隔日与已结束规则。
+- `tests/share.test.ts`：各阶段清除层数、每日 / 自由模式战绩分享文本与种子码、评级与每层评价行（未通关 / 自由模式不出现）、已装配模块行。
+- `tests/simulate.test.ts`：确定性、早期楼层 100% 可解且 0 兜底、按层平均配置（闸门 / 故障体 / 哨兵 / 校验位）、参数钳制、Markdown 报告结构与行数（describe 级超时 30s）。
 
-当前共 **61 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（v0.2.0 实测约 91.5% / 86.8% / 94.3% / 93.8%，核心层约 93.6% / 87.3% / 95.1% / 96.5%）。
+当前共 **119 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（D2 后实测语句 91.48%、分支 87.00%、函数 94.48%、行 95.31%）。
 
 ### E2E（Playwright）
 
-`e2e/` 对**生产构建**（`vite preview`）运行 9 项测试，分 `desktop`（1280×800）与 `mobile`（390×844，触摸）两个项目：
+`e2e/` 对**生产构建**（`vite preview`）运行 11 项测试，分 `desktop`（1280×800）与 `mobile`（390×844，触摸）两个项目：
 
-- `e2e/helpers.ts`：在 Node 侧直接导入纯函数核心，以固定日期的每日种子运行 A* 规划器得到整局 6 层的动作序列（以及用于失败流程的 BFS「速死」序列）；不依赖浏览器内的 DEV 调试钩子，也不在运行时搜索。
-- `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层，核对清层面板、结算分数/步数/完整度、`localStorage` 连胜与最佳分、复制战绩、返回标题；另外覆盖自定义种子校验、自由模式开局与退出确认、完整度归零结算、帮助页状态保持、音效开关持久化。
+- `e2e/helpers.ts`：在 Node 侧直接导入纯函数核心，以固定日期的每日种子运行加权 A* 规划器得到整局 6 层的动作序列（以及用于失败流程的 BFS「速死」序列）；`buildDailyPlan(dayKey, pickIndices?)` 同时记录每层三选一候选、按指定位置选择模块并调用 `advanceFloor(state, pick)`。规划器在行动前用 `previewMove` 剪枝、使用精简状态键与加权启发式（权重 4），将带模块的整局规划控制在约 10–15 秒；不依赖浏览器内的 DEV 调试钩子，也不在运行时搜索。`stateKey` 包含 `bufferUsed`，确保缓冲消耗与否不会被错误合并。
+- `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层，核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、结算分数/步数/完整度/模块/评级徽章与每层芯片、`localStorage` 连胜与最佳分、复制战绩、返回标题；另外覆盖自定义种子校验、自由模式开局与退出确认、完整度归零结算、帮助页状态保持、音效开关持久化，以及续玩流程（行动中刷新 → 标题「继续上局」→ 恢复 HUD 与形态 → 确认退出后清除快照；清层后刷新 → 恢复清层面板 → 选择模块进入下一层）。
 - `e2e/game.mobile.spec.ts`：验证无横向溢出、NEXT 卡片位于棋盘上方，方向键、点按棋盘、翻转按钮与滑动输入的组合，以及翻转次数耗尽后的禁用状态与退出弹窗。
 
 CI（`.github/workflows/ci.yml`）把 `lint`（格式 + ESLint + 类型）、`unit`（覆盖率）、`build`、`e2e` 拆成 4 个必需检查；`e2e` 复用 `build` 上传的 `dist` 工件，失败时上传 Playwright 报告。本地对应命令：`npm run check`、`npm run build`、`npm run test:e2e`。
@@ -219,7 +254,12 @@ CI（`.github/workflows/ci.yml`）把 `lint`（格式 + ESLint + 类型）、`un
 
 ### 局间强化 / 模块
 
-建议在 `RunState` 增加 `modules: ModuleId[]`，把 `balance.ts` 中的固定值改为由纯函数计算（例如 `maxIntegrity(state)`、`startFlips(state)`），`advanceFloor` 增加可选选择步骤，`solver/generator` 仍按基础值验证可解性（额外强化只会让关卡更容易）。UI 在 `phase === 'floorClear'` 与下一层之间插入选择面板。
+已实现（见 4.1「强化模块」）：`RunState` 持有 `modules: ModuleId[]` 与 `bufferUsed`，`balance.ts` 集中数值，`core/modules.ts` 提供 `MODULES`、`rollModuleChoices` 与各效果函数，`advanceFloor` 接受可选的层间选择，`solver/generator` 仍按基础值验证可解性，UI 在 `floorClear` 与下一层之间插入三选一面板。新增模块时：
+
+1. `types.ts` 的 `ModuleId` 增加 id；`balance.ts` 的 `BALANCE.modules` 增加对应数值。
+2. `core/modules.ts`：在 `MODULE_IDS`、`MODULES` 与相应效果函数中加入新模块（须为纯函数，读取 `modules` 数组）。
+3. `core/rules.ts`：在 `applyAction`（伤害、拾取、击破等）或 `advanceFloor`（生成下一层时）消费新效果；需要新事件时同步 `GameEvent`、`sfx.ts` 与 `renderer.ts`。
+4. `index.html` 帮助页与测试：`tests/modules.test.ts`、`tests/rules.test.ts`；若影响搜索状态，记得同步 `e2e/helpers.ts` 的 `stateKey`。
 
 ### 新屏幕 / 新流程
 
@@ -227,7 +267,7 @@ CI（`.github/workflows/ci.yml`）把 `lint`（格式 + ESLint + 类型）、`un
 
 ## 12. 已知权衡与后续方向
 
-- 目前每层状态不落盘，刷新页面会丢失进行中的一局（路线图：续玩）。
+- 续玩快照只保留最近一局（`parity01.run.v1`），开始新局会覆盖；每日快照仅当天有效；不保存历史多局或撤销栈。
 - 每日种子按**本地日期**生成，不同时区玩家在各自日历日拿到各自的图。
 - 生成器保证的是静态可解性（故障体按初始位置阻挡），不保证存在「零伤害」路线；故障体是动态压力来源。
 - Canvas 无离屏缓存；当前棋盘规模下每帧绘制开销可忽略，若未来图块更复杂可缓存静态层。

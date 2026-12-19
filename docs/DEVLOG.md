@@ -2,6 +2,195 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-19 · D2 平衡模拟报告
+
+### 做了什么
+
+- **纯函数模拟核心 `src/core/simulate.ts`**：
+  - `runBalanceSimulation({ seeds, floors, baseSeed })`（钳制到 1–200 种子 / 1–12 层，默认 baseSeed `20261219`）对 `deriveSeed(baseSeed, "sim:<i>")` 逐层生成楼层并调用 `solveFloor`，按层聚合可解 / 不可解 / 兜底样本、静态失血样本与平均失血、平均步数、平均翻转次数（后三者按已解样本计）以及平均内墙 / 闸门 / 干扰格 / 电容 / 故障体 / 哨兵 / 校验位 / 数据核数量。
+  - 兜底识别：楼层没有闸门、电容与敌人且物品 ≤ 2，但该层参数本应有结构或更多物品（覆盖第 1 层与高层，不会把合法少物品误判为兜底）。
+  - `renderBalanceReport(report)` 生成 Markdown（参数摘要、汇总行、按层平均表）。
+- **CLI `scripts/balance-report.ts`**：`npm run report` 默认 30 种子 × 6 层；支持 `--seeds`、`--floors`、`--base-seed`、`--out <file>`；非法数字参数给出用法并以退出码 1 结束；新增开发依赖 `tsx@4.23.16`，`tsconfig.json` 与 ESLint 纳入 `scripts/**/*.ts`。
+- **测试**：新增 `tests/simulate.test.ts`（确定性、早期楼层 100% 可解且 0 兜底及按层配置、参数钳制、Markdown 结构与行数）；describe 级 30s 超时，样本量压到 2–3 种子并把种子 / 楼层上界钳制拆成两个轻量用例（`seeds: 9999, floors: 1` 与 `seeds: 1, floors: 99`），全套 simulate 测试约 0.6s。
+
+### 为什么这样做
+
+- 路线图 D2：在加入模块、哨兵之后，需要一把可重复的量尺观察「深度 × 难度」趋势。基线显示第 1→6 层平均步数 14.9 → 31.4、平均翻转 0.2 → 0.9、静态失血样本 3.3%、可解率 100%、兜底 0——生成器预算仍健康，且第 3–4 层就可以开始考虑新的压力来源。
+- 把聚合与渲染放进 `core/` 而不是全部写在脚本里：可以享受同一套覆盖率门槛和单元测试，CLI 只负责参数解析与输出，未来做 D5 体积预算或更多模拟维度时可直接复用。
+
+### 验证记录
+
+- `npm run report -- --seeds 30 --floors 6`：180 样本，可解率 100.0%，兜底 0，失血样本 3.3%；输出 Markdown 表（第 1–6 层）正常。
+- `npm run check`：格式、ESLint（零警告）、类型通过；12 个测试文件 / **119 项**单元测试全绿；覆盖率语句 91.48%、分支 87.00%、函数 94.48%、行 95.31%。
+- 无生产代码与依赖变更（仅新增开发依赖 `tsx`），`npm run build` 产物不受影响。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**B2** 每日记录日历 → **A3** 分裂体 → **C1** 设置面板 → **B4** 操作记录与回放 → **D3** 楼层可视化脚本。
+
+## 2026-12-19 · B3 进行中的一局可续玩（Continue Run）
+
+### 做了什么
+
+- **纯校验核心 `src/core/resume.ts`**：
+  - `normalizeRunState(raw)` 对 JSON 快照逐字段校验：`version === 1`、`mode`、`seed`、每日 `dayKey` 格式与 `targetFloors`、`floorNumber`、阶段只能是 `playing | floorClear`、全部计数器、`modules`（合法 `ModuleId`）、`bufferUsed`、`floorLog` 每条记录、`floor` 维度（5–25）、`tiles` 长度与类型 / 形态 / spent、玩家位置 / 形态 / 完整度 / 翻转次数（且不能在墙里）、敌人（类型、位置、唯一 id、不能压墙）、物品（类型、位置、唯一 id）、出口位置与图块类型、楼层 `turn / integrityLost / totals` 以及 `floor.index === floorNumber`。任一不符返回 `null`。
+  - `isResumable(state, today)`：`playing | floorClear` 才可能可续；自由模式始终可续；每日模式仅 `dayKey === today`；已结束不可续。
+- **存储层**：`save/storage.ts` 导出 `SAVE_STORAGE_KEY` / `RUN_STORAGE_KEY` 与 `loadRun` / `persistRun` / `clearRun`（独立键 `parity01.run.v1`）；`safeStorage` 导出复用；读取失败、损坏 JSON、结构不合法或存储不可用都安全返回 `null` / `false`。
+- **写入时机（`ui/app.ts`）**：`App.persistActiveRun()` 在 `startRun`、每次有效 `handleAction`、`advanceFloor` 之后同步调用：`playing | floorClear` 写入快照；`gameOver / won` 立即清除。`recordResultIfNeeded` 与 `showResult` 也调用 `clearRun()` 兜底；确认框「退出本局」清除快照后回标题；取消则保留。
+- **续玩界面与恢复**：标题页模式卡上方新增 `#resume-card`（`#resume-summary` 显示「模式 · 扇区 · 得分」，清层快照带「扇区已清除」），仅在存在可续快照时显示；隔天的每日快照或损坏快照会被清理并隐藏。`resumeRun()` 恢复 `state`、`renderer.attach`、HUD 与输入状态：`playing` 快照显示扇区横幅；`floorClear` 快照重新弹出清层面板（随后照常进入 `rollModuleChoices` 模块三选一并调用 `advanceFloor`）。每次状态变更都落盘，因此刷新不会丢步数、完整度、形态、模块、`floorLog` 或得分。
+- **样式**：`.resume-card` 使用左侧青→黄绿渐变竖条与 `CONTINUE RUN` 小标题，桌面右对齐按钮、窄屏自动换行。
+- **测试**：新增 `tests/resume.test.ts`（18 项：JSON 往返行为一致、`floorClear` 快照、各类非法字段拒绝、`isResumable` 规则），`tests/storage.test.ts` 新增续玩快照读写 / 清除 / 损坏 / 容错测试；E2E 新增 2 项桌面用例——行动中刷新显示「继续上局」并恢复 `steps / flips / next-target`，确认退出后卡片隐藏且 `parity01.run.v1` 清空；清层后刷新出现「扇区已清除」，「继续游戏」恢复清层面板，再选模块进入扇区 02。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 B3：此前刷新页面会直接丢失整局，是轻量浏览器游戏最明显的体验缺口；续玩复用 `RunState` 的纯数据结构，不需要额外事件溯源。
+- 选择「每次状态变更同步保存」而不是节流定时器：状态 JSON 只有几 KB，同步写入成本可忽略，却能在刷新 / 关闭标签页时保证最后一步不丢（尤其是死亡/清层的瞬间）。死亡与通关立即清除，避免续玩已结束的对局或绕过结算写入。
+- 每日模式只允许当天续玩：隔天的每日存档若继续，会让 `dayKey` 与本地日期错位并影响连胜语义，因此 `renderTitle` 直接丢弃过期每日快照。
+- 清层后不额外保存 `choosingModule` 标记：清层与模块三选一都可以从 `floorClear` 状态确定性重建（选项由 `seed + floorNumber` 生成），刷新后回到清层面板再选一次即可，不会重复加分。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；11 个测试文件 / **115 项**单元测试全绿；覆盖率语句 91.03%、分支 88.45%、函数 93.54%、行 95.05%。
+- `npm run build`：成功，JS 71.68 KB（gzip 23.34 KB）、CSS 35.41 KB（gzip 7.85 KB）。
+- `npm run test:e2e`：**11 项**全部通过（本机高负载下 2.6m；CI 上通常约 1 分钟）；新增 2 项续玩用例通过。
+- 浏览器实测（开发服务器）：每日回路执行 `ArrowUp` + 两次 `Space`（steps 3、flips 1）后刷新，标题页出现「继续上局 / 每日回路 · 扇区 01 / 06 · 得分 0」，`parity01.run.v1` 中 `steps = 3`，截图布局正常。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**D2** 平衡模拟报告 → **B2** 每日记录日历 → **A3** 分裂体 → **C1** 设置面板 → **B4** 操作记录与回放。
+- 续玩快照与 `floorLog` 已具备做回放（B4）与调试用状态导入的基础。
+
+## 2026-12-19 · B1 每日评级与战绩分享增强
+
+### 做了什么
+
+- **评级核心**：新增 `src/core/rating.ts`：
+  - `parStepsFor(floors, shardsAvailable) = 20 × 层数 + 3 × 可用校验位数`（每日 6 层 14 枚 = 162 步）。
+  - `dailyRating(state)` 仅对通关的每日回路返回 4 分制拆解：完整度（满 +2、≥半 +1、否则 0）、数据核收集率 ≥60%（+1，整数比较避免浮点误差）、步数 ≤ 预算（+1）；4 分 S、3 分 A、2 分 B、≤1 分 C。稳压器等提高完整度上限的模块按 `maxIntegrity` 计算。
+  - `floorRating(record)` / `floorRatings(state)` 给出每层 S/A/B/C（无伤 +2、损 1 点 +1、本层数据核 ≥50% +1）；`formatGradeDetail` 输出 `完整度 +2/2 · 数据核 +1/1 · 步数 +1/1（≤162 步）`。
+- **按层记录**：`FloorState` 增加 `integrityLost`（`applyDamage` 中随真实伤害累加，缓冲核心吸收时不计）；`RunState` 增加 `floorLog: FloorRecord[]`，在 `applyAction` 进入 `floorClear` 时追加本层 `steps = floor.turn`、`integrityLost`、已收集数据核与校验位及其总数。`createRun` 初始化空数组，`advanceFloor` 通过 `structuredClone` 保留。
+- **结算与分享**：`index.html` 结算卡片新增 `#result-rating`（评级徽章 `.grade-badge`、拆解 `#result-grade-detail`、每层芯片 `#result-floor-grades`），S 用出口黄绿、A 青色、B 琥珀、C 灰蓝；`App.showResult` 只在 `dailyRating` 非空时显示并填充芯片（带每层 title / aria-label）。`buildShareText` 在每日通关时追加 `· 评级 X` 与 `每层评价 S · A · …` 行；自由模式与未通关不出现评级。结算 / 侧栏「击破故障体」文案统一为「击破敌人」。
+- **稳定性修复**：`copyText` 对 `navigator.clipboard.writeText` 增加 800ms `Promise.race` 超时，超时或失败时回退 `execCommand('copy')`；Playwright 默认单测超时 120s → 180s。
+- **测试**：新增 `tests/rating.test.ts`（10 项），`tests/rules.test.ts` 新增 4 项楼层记录与受损统计测试，`tests/share.test.ts` 增加评级行、每层评价与非每日 / 未通关不含评级的断言；E2E 每日通关用例核对徽章、`data-grade`、拆解文本、6 个评价芯片，并在自由模式失败用例确认评级区隐藏。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 B1：每日回路需要可比较、可分享的「成绩表达」。用 4 分制把完整度、探索度与节奏各拆一项，规则透明（结算页直接列出得分拆解），且与模块系统自然衔接（稳压器按新上限判断是否满血）。
+- 把每层数据写进确定性状态 `floorLog`，而不是在 UI 现算：分享文本、结算页、未来的回放 / 平衡报告都可以复用同一份纯数据。
+- `copyText` 超时是 E2E 在并行 worker 下暴露的真实稳定性问题（剪贴板写入偶发挂起导致按钮一直停在「复制战绩」），加超时回退比在测试里绕过更合理。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；10 个测试文件 / **102 项**单元测试全绿；覆盖率语句 91.79%、分支 88.11%、函数 92.85%、行 94.40%。
+- `npm run build`：成功，JS 67.45 KB（gzip 22.23 KB）、CSS 34.55 KB（gzip 7.73 KB）。
+- `npm run test:e2e`：9 项通过（并行 2 worker，本机高负载下 1.7m；单跑每日用例 46.7s）；修复剪贴板挂起后全量稳定通过。
+- 浏览器实测（开发服务器）：构造 S 级每日结算，截图确认 S 徽章、拆解文本与 `S A B A S S` 每层芯片渲染正常，HUD / 结算的「击破敌人」文案生效。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**B3** 续玩存档 → **D2** 平衡模拟报告 → **B2** 每日记录日历 → **A3** 分裂体 → **C1** 设置面板。
+- `floorLog` 已为 B3 的存档序列化做好结构准备（续玩校验需包含该字段）。
+
+## 2026-12-19 · A2 哨兵（Sentinel）— 让战斗多出「视线」维度
+
+### 做了什么
+
+- **核心规则**：`EnemyKind` 增加 `sentinel`，`DamageSource` 统一为 `'static' | 'glitch' | 'sentinel'`；`core/rules.ts` 导出纯函数 `hasLineOfSight(floor, from, to)`（同行或同列、中间无 `wall` / `void` / `gate`，目标格本身不阻挡）。哨兵在敌人阶段不移动：若哨兵形态 === 玩家当前形态且有视线，经 `applyDamage(next, 'sentinel')` 造成 1 点伤害（缓冲核心照常吸收）；否则无事发生。以相同形态走入哨兵即击破 `+50`，猎手协议同样 `+20`（`sentinelKillValueFor`）；错号走入仍被挡下且不消耗回合。
+- **生成器**：`floorParams.sentinels` 为第 4–6 层 1 个、第 7 层起 2 个（确定性出现，便于每日同图与「零兜底」质量测试）；`id` 从 2000 起、故障体保持 1000 起；距起点 ≥ 4、与所有敌人间隔 ≥ 2、不占物品/特殊格；求解器继续把所有敌人视为静态障碍并验证可解性，放不下时重试生成。
+- **渲染**：`drawEnemy` 按类型分派；哨兵绘制为带十字刻度与镜环的方形炮台（可击破时与同号敌人一样发光，相邻可击破加准星框）。当哨兵能在你的下一次行动后命中（`parity === nextParity` 且有视线）时，绘制红色虚线预射线（带流动 dash）与闪烁警告环，让玩家在行动前就能看见威胁。受击震屏按来源区分（静态 9 / 敌人 8）。
+- **界面与文档**：侧栏图例、帮助页新增哨兵条目与 `.glyph-sentinel` 样式；「形态不匹配」提示改为通用的「无法击破这个敌人」；NEXT FORM 说明、猎手协议文案（击破敌人 +20）、README、架构文档与路线图同步。
+- **测试**：`tests/helpers.ts` 新增 ASCII 地图字符 `s/t`（形态 0/1 哨兵）；`tests/rules.test.ts` 新增 7 项哨兵测试；`tests/modules.test.ts` 补哨兵击破加成；`tests/generator.test.ts` 改为分别校验故障体与哨兵数量，并检查敌人 id 唯一。
+
+### 为什么这样做
+
+- 路线图推荐顺序第二项：故障体是「追逃」压力，哨兵提供「视线 + 形态」的静态威胁，且可以被墙或闸门遮挡——让闸门在战斗中也成为可利用的掩体。
+- 采用按层数确定性放置而非随机概率：每日同图需要完全确定性，质量测试也能精确断言每层数量；4–6 层每天固定遇到 1 个哨兵，保证新内容在每日回路中可见。
+- 预射线只根据 `nextParity` 与当前视线计算：因为任何有效行动后形态都会翻转为 `nextParity`，所以它精确表达「如果下一次行动后仍留在视线里就会挨打」，与「下一次落点」高亮体系一致。
+
+### 验证记录
+
+- `npm run check`：Prettier、ESLint（零警告）、`tsc --noEmit` 通过；9 个测试文件 / **87 项**单元测试全绿；覆盖率语句 91.94%、分支 87.80%、函数 95.09%、行 94.39%。
+- `npm run build`：成功，JS 65.33 KB（gzip 21.50 KB）、CSS 32.40 KB（gzip 7.36 KB）、HTML 26.78 KB（gzip 6.67 KB）。
+- `npm run test:e2e`：9 项全部通过（57.3 秒）；每日 6 层真实键盘通关（含第 4–6 层的哨兵）仍在超时内完成。
+- 浏览器实测（开发服务器 + Playwright）：`seed=46` 自由模式第 4 层，哨兵位于 (5,4) 形态 1、玩家位于 (5,9) 形态 0，截图确认炮台外观与红色虚线预射线正确指向玩家，NEXT FORM 显示下一次落点 1。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**B1** 每日评级与分享 → **B3** 续玩存档 → **D2** 平衡模拟报告 → **B2** 每日记录日历 → **A3** 分裂体。
+- 哨兵的视线判定纯函数可直接被后续「每日评级」「回放」「平衡报告」复用。
+
+## 2026-12-19 · A1 层间模块三选一 — 每层清除后的构筑选择
+
+### 今天做了什么
+
+- **核心模块系统**：新增 `src/core/modules.ts`，定义五种强化模块与确定性三选一：
+  - `rollModuleChoices(seed, floorNumber)` 用 `deriveSeed(seed, "modules:<floorNumber>")` 生成独立 RNG，洗牌模块池后取前 3 个；同种子同日同层永远给出同一组选项。
+  - 模块池与数值集中在 `balance.ts` 的 `BALANCE.modules`：**稳压器** 完整度上限 +1、**脉冲电容** 每扇区翻转次数 +1、**数据贪婪** 数据核额外 +10 分、**猎手协议** 击破故障体额外 +20 分、**缓冲核心** 每扇区首次受到的伤害 −1（最低 0）；提供 `maxIntegrityFor` / `startFlipsFor` / `moteValueFor` / `killValueFor` / `countModule` / `formatModuleList` 纯函数，同类模块可叠加。
+- **规则接入**：`RunState` 新增 `modules: ModuleId[]` 与 `bufferUsed: boolean`；`applyAction` 的击破、数据核、干扰区与故障体伤害统一走模块加成（伤害经 `applyDamage` 处理，缓冲核心首次触发时消耗本层额度并产生新事件 `absorbed`）；`advanceFloor(state, moduleChoice?)` 校验所选模块属于本层给出的三选一后记录，并在生成下一层时套用上限、治疗上限与翻转次数，重置 `bufferUsed`；终层（每日第 6 层）不提供选择并忽略传入的 `moduleChoice`。求解器与生成器保持基础数值，不做改动（额外强化只会让关卡更容易）。
+- **事件表现同步**：`GameEvent` 增加 `{ type: 'absorbed'; pos; source }`；`audio/sfx.ts` 新增 `buffer` 提示音并映射 `absorbed`；`render/renderer.ts` 在受击位置绘制青色光环、粒子与「缓冲」飘字（不震屏、不触发受击暗角）。
+- **界面**：清层面板在非最终层显示「选择强化模块」，点击 / `Enter` / `Space` 后在棋盘内切换到三选一面板（按固定顺序列出编号、字形、名称与说明），默认聚焦第一个选项；支持 `← → ↑ ↓` 切换焦点、`Enter` 确认、数字键 `1–3` 直接选择与鼠标 / 触屏点选。侧栏「本局记录」新增模块行，结算页新增「模块 · …」，复制战绩文本在有模块时追加 `模块：…`；帮助页新增「强化模块」卡片并更新操作说明。
+- **测试**：新增 `tests/modules.test.ts`（确定性、三选一不重复、跨种子/层变化、元数据、叠加效果、展示格式），`tests/rules.test.ts` 新增 12 项模块规则测试（含合法性校验、叠加、缓冲防致命一击与跨层重置、纯函数性），`tests/share.test.ts` 覆盖模块分享文本；单元测试由 61 项增至 **80 项**。
+- **E2E**：`e2e/helpers.ts` 的 `buildDailyPlan(dayKey, pickIndices?)` 记录每层三选一候选与选择并在推进时应用；桌面每日通关用例新增模块面板断言，分别用方向键 + `Enter`、默认焦点 `Enter` 与数字键 `1/2/3` 完成三次选择，并核对 HUD 模块行、模块效果（脉冲电容后翻转 4 次）与结算页模块展示。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 A1：在不增加单局时长的前提下给每日与自由模式带来构筑差异，让「三选一」成为每层清除后的稳定期待。
+- 模块选择遵循「确定性 + 纯函数」红线：选项只由 `seed + floorNumber` 决定，RuleState 记录所有状态，未来可无缝接入续玩存档与回放；效果计算集中在 `core/modules.ts`，规则层不散落魔法数字。
+- 缓冲核心采用「每层首次受到的伤害 −1（最低 0）」并在每层开始时重置；多枚叠加时按层数降低首次伤害（基础伤害为 1，因此一枚即可完全吸收一次），同时在规则层不改变 `previewMove` 的威胁提示，由 `absorbed` 事件给出明确反馈。
+- 求解器与生成器仍按基础数值生成与校验，避免模块系统影响 30 种子 × 6 层「零兜底 + 全部可解」的生成器红线。
+
+### 验证记录
+
+- `npm run check`：Prettier、ESLint（零警告）、`tsc --noEmit` 全部通过；9 个测试文件 / **80 项**单元测试全绿；覆盖率语句 91.94%、分支 87.44%、函数 94.84%、行 94.12%（核心层 93.95 / 87.91 / 95.60 / 96.69；`core/modules.ts` 100%），高于 90 / 85 / 90 / 90 门槛；生成器质量测试（30 种子 × 6 层零兜底 + 可解）通过。
+- `npm run build`：成功，产物 JS 63.17 KB（gzip 20.97 KB）、CSS 32.11 KB（gzip 7.32 KB）、HTML 25.93 KB（gzip 6.45 KB）。
+- `npm run test:e2e`：**9 项全部通过**（33.0s；每日 6 层真实键盘用例 30.4s），覆盖模块三选一面板、三种键盘路径、HUD / 结算模块展示、连续天数与最佳分落盘、自由模式失败流程、帮助页、音效持久化与移动端触控。
+- 浏览器实测（生产构建，Playwright 脚本）：桌面 1280×800 模块面板完整位于棋盘遮罩内且视口内（无横向溢出），`ArrowRight` + `Enter` 选中脉冲电容后 HUD 显示「脉冲电容」、进入扇区 02 且翻转次数为 4；移动端 390×844 触摸下三选一面板完整可见、无横向溢出，点选后进入下一扇区并更新 HUD；帮助页新增「强化模块」卡片在 390px 下无溢出。截图存于 `.scratch/`（未纳入版本库）。
+
+### 过程中的问题与处理
+
+- **E2E 规划器在模块加入后超时**：`planFloorClear` 的状态维度新增了 `bufferUsed` 与更高翻转上限，原 A*（权重 1.08、每步都先 `applyAction` 深拷贝）在本地单次规划一度需要 80 秒级，导致每日 E2E 用例超过 120 秒测试超时。处理：移动前先用纯函数 `previewMove` 剪枝，精简 `stateKey` 字符串拼接，改为加权 A*（权重 4），规划时间降到约 10–13 秒，整套 E2E 33 秒通过。
+- **测试断言硬编码完整度**：模块可能改变 `maxIntegrity`（稳压器）或回复量，桌面用例的 `#result-integrity` 改为根据离线模拟的 `finalState` 计算期望值（`integrity/maxIntegrity`），避免与模块选择耦合。
+- 运行期间遇到本机其他后台程序导致的环境卡顿（非代码问题），在系统空闲后复跑单项与全量 E2E 均稳定通过。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**A2** 哨兵 → **B1** 每日评级与分享 → **B3** 续玩存档 → **D2** 平衡模拟报告 → **B2** 每日记录日历。
+- A2 实现前可先评估 `absorbed` 事件与哨兵「视线」规则对 `previewMove` / 求解器保守假设的影响；模块系统可直接作为后续 B1 评级与 B5 成就的展示素材。
+
+## 2026-12-19 · 工程基线 v0.2.0 — Git Flow、质量门禁、E2E 与首次正式发布
+
+### 今天做了什么
+
+- 建立 Git Flow：新增 `develop` 并设为默认分支，`main` 只保留稳定发布版本；`feature/* → develop`、`release/* → main`、`hotfix/* → main` 与回合并流程写入 `docs/GIT_FLOW.md`、`CONTRIBUTING.md`、PR 模板与 `CLAUDE.md`。
+- 接入代码质量：ESLint 10 扁平配置 + Prettier 3；为满足 `typescript-eslint@8.76` 的 peer 范围（`>=4.8.4 <6.1.0`）把 TypeScript 由 7.1.2 固定到 6.0.3；`npm run check` 串联格式检查、Lint、类型检查与覆盖率单测。
+- 单测与覆盖率：新增 `tests/storage.test.ts`、`tests/share.test.ts`，共 61 项；Vitest v8 覆盖率覆盖 `src/core/**`、`src/save/**`、`src/ui/share.ts`，门槛 90/85/90/90，实测语句 91.51%、分支 86.79%、函数 94.25%、行 93.84%（核心层 93.63/87.31/95.06/96.53）。
+- Playwright E2E：`@playwright/test` 最终为 1.66.1，9 项测试分 `desktop`（1280×800）与 `mobile`（390×844 触摸）两个项目；`e2e/helpers.ts` 在 Node 侧导入纯函数核心，按固定日期种子用 A* / BFS 离线规划整局 6 层动作序列，再用真实键盘/触屏事件驱动生产构建。覆盖：每日 6 层完整通关（清层面板、结算、连胜与最佳分写入 `localStorage`、复制战绩、返回标题）、自定义种子校验、自由模式与退出确认、完整度归零结算、帮助页状态保持、音效开关持久化、移动端方向键/点按/滑动/翻转按钮与溢出检查。
+- CI 拆分：`lint`、`unit`、`build`、`e2e` 四个必需检查 job，`e2e` 复用 `build` 上传的 `dist` 工件，失败时上传 Playwright 报告；`push` 仅触发 `main`/`develop`，PR 触发全部，避免 feature 分支重复跑两套。
+- 机器人与仓库配置：CodeQL、Dependabot（npm + Actions 分组周更）、CodeRabbit 配置、Labeler、CODEOWNERS、Release 工作流与 `.github/release.yml`；启用漏洞警报、自动安全修复、私密漏洞报告；创建 `gameplay / balance / tests / ci / release / dependencies` 标签。
+- 社区文件：`CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`、`docs/GIT_FLOW.md`、PR 模板、Bug / 功能建议 Issue 表单、`.nvmrc`、README 徽章与工程章节。
+
+### 过程中发现并处理的问题
+
+- **真实键盘 `Esc` 被默认行为立刻关掉确认框**：E2E 桌面测试发现，`showModal()` 在 `keydown` 中打开对话框后，同一按键的浏览器默认行为会马上把它关闭；在 `src/ui/input.ts` 对已处理的 `Escape` 调用 `preventDefault()` 修复并回归。（通过 `window.dispatchEvent` 的合成事件无法发现这个问题。）
+- **CI 的 `e2e` 在 Ubuntu 26.04 上失败**：Playwright 1.58.0 报 `does not support chromium on ubuntu26.04-x64`；升级到 `@playwright/test@1.66.1` 后本地 9 项与 CI 均通过（CI 用时约 56 秒）。
+- **并行跑全量 E2E 超时**：本机默认 worker 过多导致 60 秒超时，统一限制 `workers: 2` 并把测试超时提升到 120 秒；每日 6 层真实按键测试本地约 60 秒。
+- **Dependabot 第一个 PR（TypeScript 7.0.2）被 CI 拦下**：`npm ci` 因 typescript-eslint peer 冲突 `ERESOLVE` 失败，符合门禁预期；已在 PR #2 说明并关闭，`.github/dependabot.yml` 增加 TypeScript `semver-major` 忽略，路线图新增 D6 跟踪升级时机。
+- **Labeler `startup_failure`**：2026-12-02 起 GitHub 默认禁止公开仓库使用 `pull_request_target` 触发工作流；`actions/labeler` 不检出 PR 代码，改用 `pull_request` 事件即可，无需放宽仓库权限设置（未修改默认只读工作流权限）。
+
+### Git Flow 与发布记录
+
+- PR #1 `feature/dev-infrastructure → develop`：`lint / unit / build / e2e` 与 CodeQL 全部通过后 squash 合并为 `41d976a`，远端分支自动删除。
+- 分支保护：`main` 与 `develop` 禁止直接推送与强推/删除；必需检查 `lint`、`unit`、`build`、`e2e`（strict 同步基线）；需要解决对话；允许 0 个批准、squash + merge commit、auto-merge、合并后自动删除分支。
+- PR #3 `release/v0.2.0 → main`：检查全绿后 merge commit 合并为 `119a172`；在 `main` 打附注标签 `v0.2.0` 并推送。
+- Release 工作流成功：生成 GitHub Release `PARITY//01 v0.2.0`，附 `parity-01-v0.2.0.zip`（32,944 字节）与 `.github/release.yml` 分类说明；Deploy 工作流成功，线上页脚已显示 `v0.2.0`。
+- PR #4 `main → develop` 回合并完成（`81d2c18`）。
+- CodeRabbit：App 已安装并读取 `.coderabbit.yaml`；仓库少于 10 星时默认跳过自动审查，手动 `@coderabbitai review` 可触发，PR #1 上生成了变更讲评（合并后才完成，未产生行内评论）；后续在 PR 上继续观察。
+
+### 下一步
+
+- 路线图推荐顺序：**A1** 层间模块三选一 → **A2** 哨兵 → **B1** 每日评级与分享 → **B3** 续玩存档 → **D2** 平衡模拟报告。
+- 每日迭代改为 Git Flow：`feature/daily-* → develop`（PR + auto-merge，CI 全绿才合入）；发版走 `release/* → main` + tag。
+
 ## 2026-12-19 · Day 1 — 从空文件夹到 v0.1.0
 
 ### 今天做了什么
