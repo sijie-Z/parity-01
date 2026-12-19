@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { formatModuleList } from '../src/core/modules';
 import { dailyRating, floorRatings, formatGradeDetail } from '../src/core/rating';
 import { parseSeedCode } from '../src/core/rng';
@@ -211,6 +213,35 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#game-sector')).toContainText('扇区 02 / 06');
     await expect(page.locator('#hud-steps')).toHaveText(String(plan!.length));
     await expect(page.locator('#hud-modules')).not.toHaveText('未装配');
+  });
+
+  test('runs offline from the single-file build opened via file://', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+
+    await page.goto(pathToFileURL(resolve('dist/play.html')).href);
+    await expect(page.locator('meta[name="standalone-build"]')).toHaveCount(1);
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#btn-daily-label')).toHaveText('开始今日回路');
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(5, 8, 15)');
+
+    await page.click('#btn-daily');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Space');
+    await expect(page.locator('#hud-steps')).toHaveText('2');
+    await expect(page.locator('#hud-flips')).toHaveText('2');
+    await expect(page.locator('#next-target')).toHaveText('1');
+    expect(errors).toEqual([]);
+
+    // Opening the Vite source entry via file:// forwards to the standalone play.html.
+    await page.goto(pathToFileURL(resolve('index.html')).href);
+    await expect(page.locator('meta[name="standalone-build"]')).toHaveCount(1);
+    await expect(page.locator('#screen-title')).toBeVisible();
+    expect(page.url()).toContain('play.html');
   });
 
   test('validates custom seeds, starts a free run, and guards exit with a dialog', async ({ page }) => {

@@ -39,6 +39,14 @@ export default tseslint.config(
     },
   },
   {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
+  {
     files: ['*.config.ts', 'vite.config.ts', 'playwright.config.ts'],
     languageOptions: {
       globals: {

@@ -4,6 +4,12 @@
 > 单个条目应能在一次 20–40 分钟的会话内完成；大功能先拆成小步再逐日推进。
 > 状态：`[x]` 已完成 · `[ ]` 待做 · `[~]` 进行中（若标记进行中，请在 DEVLOG 写明剩余步骤）。
 
+## v0.3.1 — 单文件离线可玩修复（2026-12-20 发布）
+
+- [x] `npm run build` 追加 `scripts/make-standalone.mjs`，把 JS / CSS / 图标内联为单文件 `play.html`（同时写入 `dist/index.html`、`dist/play.html` 与根目录 `play.html`）
+- [x] 根目录 `index.html` 在 `file://` 下自动跳转到 `play.html`；Release zip 解压后双击 `index.html` / `play.html` 即可离线游玩
+- [x] Playwright E2E 新增 `file://` 离线运行用例（共 12 项）；README 增加「直接游玩（免安装）」说明
+
 ## v0.3.0 — 玩法与每日体验扩充（2026-12-19 发布）
 
 - [x] **A1** 层间强化模块三选一（`core/modules.ts`、模块面板、五种模块与叠加）

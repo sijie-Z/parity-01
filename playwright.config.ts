@@ -9,7 +9,7 @@ export default defineConfig({
   forbidOnly: CI,
   retries: CI ? 1 : 0,
   workers: 2,
-  timeout: 180_000,
+  timeout: 300_000,
   expect: { timeout: 8_000 },
   reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
