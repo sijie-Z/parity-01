@@ -88,6 +88,7 @@ export function createRun(options: CreateRunOptions): RunState {
     phase: 'playing',
     modules: [],
     bufferUsed: false,
+    floorLog: [],
     score: 0,
     steps: 0,
     shardsCollected: 0,
@@ -190,6 +191,7 @@ function applyDamage(next: RunState, source: DamageSource, events: GameEvent[]):
   }
   player.integrity -= damage;
   next.integrityLost += damage;
+  next.floor.integrityLost += damage;
   events.push({
     type: 'hurt',
     pos: { ...player.pos },
@@ -373,6 +375,22 @@ export function applyAction(state: RunState, action: Action): Transition {
       const bonus = BALANCE.score.floorClearPerFloor * next.floorNumber;
       next.score += bonus;
       next.phase = 'floorClear';
+      let motesCollected = 0;
+      let shardsCollected = 0;
+      for (const item of floor.items) {
+        if (!item.collected) continue;
+        if (item.kind === 'mote') motesCollected += 1;
+        else shardsCollected += 1;
+      }
+      next.floorLog.push({
+        floor: next.floorNumber,
+        steps: floor.turn,
+        integrityLost: floor.integrityLost,
+        motesCollected,
+        motesTotal: floor.motesTotal,
+        shardsCollected,
+        shardsTotal: floor.shardsTotal,
+      });
       events.push({ type: 'floorClear', floor: next.floorNumber, bonus });
       return { state: next, events };
     }

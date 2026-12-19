@@ -1,4 +1,5 @@
 import { formatModuleList } from '../core/modules';
+import { dailyRating, floorRatings } from '../core/rating';
 import { seedToCode } from '../core/rng';
 import type { RunState } from '../core/types';
 
@@ -14,12 +15,19 @@ export function buildShareText(state: RunState): string {
   const cleared = clearedFloors(state);
   const floorProgress = state.targetFloors !== null ? `${cleared}/${state.targetFloors}` : `${cleared}`;
   const integrity = Math.max(0, state.floor.player.integrity);
+  const rating = dailyRating(state);
   const lines = [
     modeLine,
-    `${outcome} · 得分 ${state.score}`,
+    `${outcome} · 得分 ${state.score}${rating ? ` · 评级 ${rating.grade}` : ''}`,
     `扇区 ${floorProgress} · 校验位 ${state.shardsCollected}/${state.shardsAvailable} · 数据核 ${state.motesCollected}/${state.motesAvailable}`,
     `击破 ${state.kills} · 步数 ${state.steps} · 完整度 ${integrity}/${state.floor.player.maxIntegrity} · 种子 ${seedToCode(state.seed)}`,
   ];
+  if (rating) {
+    const grades = floorRatings(state);
+    if (grades.length > 0) {
+      lines.push(`每层评价 ${grades.map((item) => item.grade).join(' · ')}`);
+    }
+  }
   if (state.modules.length > 0) lines.push(`模块：${formatModuleList(state.modules)}`);
   return lines.join('\n');
 }
@@ -27,8 +35,13 @@ export function buildShareText(state: RunState): string {
 export async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return true;
+      const wrote = await Promise.race([
+        navigator.clipboard.writeText(text).then(() => true),
+        new Promise<boolean>((resolve) => {
+          window.setTimeout(() => resolve(false), 800);
+        }),
+      ]);
+      if (wrote) return true;
     }
   } catch {
     // Fall through to the legacy path.

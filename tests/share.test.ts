@@ -13,7 +13,7 @@ describe('share helpers', () => {
     expect(clearedFloors(makeRun(floor, { phase: 'won', floorNumber: 6 }))).toBe(6);
   });
 
-  it('builds a daily summary with mode, score, progress, and seed', () => {
+  it('builds a daily summary with mode, score, progress, rating, and seed', () => {
     const state = makeRun(floor, {
       mode: 'daily',
       dayKey: '2026-12-19',
@@ -28,16 +28,73 @@ describe('share helpers', () => {
       motesCollected: 15,
       motesAvailable: 33,
       seed: 0xabc,
+      floorLog: [
+        {
+          floor: 1,
+          steps: 20,
+          integrityLost: 0,
+          motesCollected: 2,
+          motesTotal: 4,
+          shardsCollected: 1,
+          shardsTotal: 1,
+        },
+        {
+          floor: 2,
+          steps: 21,
+          integrityLost: 1,
+          motesCollected: 2,
+          motesTotal: 4,
+          shardsCollected: 2,
+          shardsTotal: 2,
+        },
+        {
+          floor: 3,
+          steps: 22,
+          integrityLost: 1,
+          motesCollected: 0,
+          motesTotal: 4,
+          shardsCollected: 2,
+          shardsTotal: 2,
+        },
+        {
+          floor: 4,
+          steps: 23,
+          integrityLost: 0,
+          motesCollected: 1,
+          motesTotal: 4,
+          shardsCollected: 3,
+          shardsTotal: 3,
+        },
+        {
+          floor: 5,
+          steps: 24,
+          integrityLost: 0,
+          motesCollected: 2,
+          motesTotal: 4,
+          shardsCollected: 3,
+          shardsTotal: 3,
+        },
+        {
+          floor: 6,
+          steps: 23,
+          integrityLost: 0,
+          motesCollected: 3,
+          motesTotal: 4,
+          shardsCollected: 3,
+          shardsTotal: 3,
+        },
+      ],
     });
     const text = buildShareText(state);
     expect(text).toContain('PARITY//01 · 每日回路 2026-12-19');
-    expect(text).toContain('回路稳定 · 得分 3895');
+    expect(text).toContain('回路稳定 · 得分 3895 · 评级 A');
     expect(text).toContain('扇区 6/6');
     expect(text).toContain('校验位 14/14');
     expect(text).toContain('数据核 15/33');
     expect(text).toContain('击破 6');
     expect(text).toContain('步数 133');
     expect(text).toContain('完整度 4/4');
+    expect(text).toContain('每层评价 S · A · B · A · S · S');
     expect(text).toContain('种子');
   });
 
@@ -67,5 +124,22 @@ describe('share helpers', () => {
     expect(text).toContain('扇区 3');
     expect(text).toContain('完整度 0/4');
     expect(text).toContain('种子 0000001');
+    expect(text).not.toContain('评级');
+    expect(text).not.toContain('每层评价');
+  });
+
+  it('omits rating lines for a daily run that was not completed', () => {
+    const state = makeRun(floor, {
+      mode: 'daily',
+      dayKey: '2026-12-19',
+      targetFloors: 6,
+      floorNumber: 3,
+      phase: 'gameOver',
+      score: 120,
+      steps: 40,
+    });
+    const text = buildShareText(state);
+    expect(text).toContain('信号中断 · 得分 120');
+    expect(text).not.toContain('评级');
   });
 });

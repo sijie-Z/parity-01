@@ -23,6 +23,12 @@ export const BALANCE = {
     hunterKillBonus: 20,
     bufferDamageReduction: 1,
   },
+  rating: {
+    baseStepsPerFloor: 20,
+    stepsPerShard: 3,
+    collectionPercent: 60,
+    floorMotePercent: 50,
+  },
   generator: {
     maxAttempts: 48,
     maxSolveHpLoss: 3,

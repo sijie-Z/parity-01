@@ -632,6 +632,50 @@ describe('sentinels', () => {
   });
 });
 
+describe('floor log and per-floor stats', () => {
+  it('records steps, collected motes, shards, and a clean integrity loss on floor clear', () => {
+    const cleared = play(makeRun(makeFloor(['#SmaE#'])), ['right', 'right', 'right']).state;
+    expect(cleared.phase).toBe('floorClear');
+    expect(cleared.floor.integrityLost).toBe(0);
+    expect(cleared.floorLog).toEqual([
+      {
+        floor: 1,
+        steps: 3,
+        integrityLost: 0,
+        motesCollected: 1,
+        motesTotal: 1,
+        shardsCollected: 1,
+        shardsTotal: 1,
+      },
+    ]);
+  });
+
+  it('tracks integrity lost inside the floor record', () => {
+    const cleared = play(makeRun(makeFloor(['#SyaE#'])), ['right', 'right', 'right']).state;
+    expect(cleared.phase).toBe('floorClear');
+    expect(cleared.floor.player.integrity).toBe(3);
+    expect(cleared.floor.integrityLost).toBe(1);
+    expect(cleared.floorLog[0]).toMatchObject({ floor: 1, steps: 3, integrityLost: 1 });
+  });
+
+  it('does not count damage absorbed by buffer core as integrity lost', () => {
+    const run = makeRun(makeFloor(['#SyaE#']), { modules: ['buffer'] });
+    const cleared = play(run, ['right', 'right', 'right']).state;
+    expect(cleared.floor.player.integrity).toBe(4);
+    expect(cleared.integrityLost).toBe(0);
+    expect(cleared.floorLog[0]).toMatchObject({ integrityLost: 0, steps: 3 });
+  });
+
+  it('keeps the floor log across floors and resets the per-floor counter', () => {
+    const cleared = play(makeRun(makeFloor(['#SmaE#'])), ['right', 'right', 'right']).state;
+    const next = advanceFloor(cleared).state;
+    expect(next.floorLog).toHaveLength(1);
+    expect(next.floorLog[0]!.floor).toBe(1);
+    expect(next.floorNumber).toBe(2);
+    expect(next.floor.integrityLost).toBe(0);
+  });
+});
+
 describe('daily run creation', () => {
   it('creates a playable daily run with shared counters', () => {
     const run: RunState = createRun({ mode: 'daily', dayKey: '2026-12-19' });

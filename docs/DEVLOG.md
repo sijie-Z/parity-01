@@ -2,6 +2,37 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-19 · B1 每日评级与战绩分享增强
+
+### 做了什么
+
+- **评级核心**：新增 `src/core/rating.ts`：
+  - `parStepsFor(floors, shardsAvailable) = 20 × 层数 + 3 × 可用校验位数`（每日 6 层 14 枚 = 162 步）。
+  - `dailyRating(state)` 仅对通关的每日回路返回 4 分制拆解：完整度（满 +2、≥半 +1、否则 0）、数据核收集率 ≥60%（+1，整数比较避免浮点误差）、步数 ≤ 预算（+1）；4 分 S、3 分 A、2 分 B、≤1 分 C。稳压器等提高完整度上限的模块按 `maxIntegrity` 计算。
+  - `floorRating(record)` / `floorRatings(state)` 给出每层 S/A/B/C（无伤 +2、损 1 点 +1、本层数据核 ≥50% +1）；`formatGradeDetail` 输出 `完整度 +2/2 · 数据核 +1/1 · 步数 +1/1（≤162 步）`。
+- **按层记录**：`FloorState` 增加 `integrityLost`（`applyDamage` 中随真实伤害累加，缓冲核心吸收时不计）；`RunState` 增加 `floorLog: FloorRecord[]`，在 `applyAction` 进入 `floorClear` 时追加本层 `steps = floor.turn`、`integrityLost`、已收集数据核与校验位及其总数。`createRun` 初始化空数组，`advanceFloor` 通过 `structuredClone` 保留。
+- **结算与分享**：`index.html` 结算卡片新增 `#result-rating`（评级徽章 `.grade-badge`、拆解 `#result-grade-detail`、每层芯片 `#result-floor-grades`），S 用出口黄绿、A 青色、B 琥珀、C 灰蓝；`App.showResult` 只在 `dailyRating` 非空时显示并填充芯片（带每层 title / aria-label）。`buildShareText` 在每日通关时追加 `· 评级 X` 与 `每层评价 S · A · …` 行；自由模式与未通关不出现评级。结算 / 侧栏「击破故障体」文案统一为「击破敌人」。
+- **稳定性修复**：`copyText` 对 `navigator.clipboard.writeText` 增加 800ms `Promise.race` 超时，超时或失败时回退 `execCommand('copy')`；Playwright 默认单测超时 120s → 180s。
+- **测试**：新增 `tests/rating.test.ts`（10 项），`tests/rules.test.ts` 新增 4 项楼层记录与受损统计测试，`tests/share.test.ts` 增加评级行、每层评价与非每日 / 未通关不含评级的断言；E2E 每日通关用例核对徽章、`data-grade`、拆解文本、6 个评价芯片，并在自由模式失败用例确认评级区隐藏。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 B1：每日回路需要可比较、可分享的「成绩表达」。用 4 分制把完整度、探索度与节奏各拆一项，规则透明（结算页直接列出得分拆解），且与模块系统自然衔接（稳压器按新上限判断是否满血）。
+- 把每层数据写进确定性状态 `floorLog`，而不是在 UI 现算：分享文本、结算页、未来的回放 / 平衡报告都可以复用同一份纯数据。
+- `copyText` 超时是 E2E 在并行 worker 下暴露的真实稳定性问题（剪贴板写入偶发挂起导致按钮一直停在「复制战绩」），加超时回退比在测试里绕过更合理。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；10 个测试文件 / **102 项**单元测试全绿；覆盖率语句 91.79%、分支 88.11%、函数 92.85%、行 94.40%。
+- `npm run build`：成功，JS 67.45 KB（gzip 22.23 KB）、CSS 34.55 KB（gzip 7.73 KB）。
+- `npm run test:e2e`：9 项通过（并行 2 worker，本机高负载下 1.7m；单跑每日用例 46.7s）；修复剪贴板挂起后全量稳定通过。
+- 浏览器实测（开发服务器）：构造 S 级每日结算，截图确认 S 徽章、拆解文本与 `S A B A S S` 每层芯片渲染正常，HUD / 结算的「击破敌人」文案生效。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**B3** 续玩存档 → **D2** 平衡模拟报告 → **B2** 每日记录日历 → **A3** 分裂体 → **C1** 设置面板。
+- `floorLog` 已为 B3 的存档序列化做好结构准备（续玩校验需包含该字段）。
+
 ## 2026-12-19 · A2 哨兵（Sentinel）— 让战斗多出「视线」维度
 
 ### 做了什么
