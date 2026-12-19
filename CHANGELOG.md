@@ -4,6 +4,21 @@
 
 ## [Unreleased]
 
+### Added
+
+- **单文件离线版 `play.html`**：`npm run build` 在 Vite 构建后运行 `scripts/make-standalone.mjs`，移除 `#file-redirect`、把构建后的 JS / CSS 与 base64 图标内联为约 133 KB（gzip 38 KB）的自包含 HTML，同时写出 `dist/index.html`、`dist/play.html` 与仓库根目录 `play.html`。可直接双击离线游玩，存档写入 `localStorage`；Release zip 解压后双击 `index.html` 或 `play.html` 同样可用。
+
+### Fixed
+
+- **修复直接打开 `index.html` 只有无样式裸 HTML 的问题**：根目录 `index.html` 是 Vite 源码入口，`file://` 下浏览器会拦截 `/src/main.ts` 模块脚本与样式；现在它在 `file://` 下自动跳转到 `play.html`。`dist/index.html` 在构建后已是内联单文件，不再依赖外部资源加载。
+- 清理 README 项目结构中重复的 `modules.ts` 行。
+
+### Changed
+
+- `npm run build` 现在包含 `node scripts/make-standalone.mjs`；根目录 `play.html` 视为生成物（`.gitattributes` 标记 `linguist-generated -diff`，`.prettierignore` 忽略），每次构建自动更新。
+- Playwright E2E 新增 1 项（共 12 项）：通过 `file://` 打开 `dist/play.html` 验证离线可玩与零控制台报错，并验证根目录 `index.html` 自动跳转到 `play.html`。
+- Playwright 默认单测超时 180s → 300s，降低本机高负载时每日 6 层真实键盘用例的偶发超时（CI 上通常约 1 分钟）。
+
 ## [0.3.0] - 2026-12-19
 
 ### Added

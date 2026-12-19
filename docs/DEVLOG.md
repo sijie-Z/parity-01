@@ -2,6 +2,31 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-20 · v0.3.1 修复：直接打开 index.html 只有裸 HTML → 单文件离线可玩
+
+### 背景
+
+用户反馈「怎么回事一个 html」。复现确认：直接双击仓库根目录的 `index.html` 或解压 Release 后双击 `index.html` 时，浏览器在 `file://` 下以 CORS 拦截 `/src/main.ts`（源码入口）或 `./assets/*.js|css`（构建入口），页面只剩无样式的裸 HTML。仓库本身有 86 个跟踪文件、源码分层完整，但本地一键打开体验不合格。
+
+### 做了什么
+
+- **单文件内联构建**：新增 `scripts/make-standalone.mjs`，`npm run build` 改为 `tsc --noEmit && vite build && node scripts/make-standalone.mjs`。脚本读取 Vite 产物，移除 `#file-redirect`，内联 CSS（`<style>`）与 JS（`<script type="module">`，转义 `</script`）、把 `favicon.svg` 转为 base64 `data:` 图标、插入 `<meta name="standalone-build" content="true">`，并断言不再残留 `./assets/` 或 `./favicon.svg` 外部引用；同一份 HTML（约 133 KB，gzip 38 KB）写入 `dist/index.html`、`dist/play.html` 与仓库根目录 `play.html`。
+- **根目录入口自动跳转**：源码 `index.html` 的 `<head>` 加入 `<script id="file-redirect">`，当 `location.protocol === 'file:'` 时 `location.replace('./play.html')`；Vite 开发与 `http(s)` 部署不受影响。
+- **生成物管理**：`play.html` 加入 `.prettierignore`，`.gitattributes` 标记 `linguist-generated -diff`，并提交进仓库，用户 clone 后无需构建即可双击游玩；`CLAUDE.md` 要求改前端后重新构建并提交 `play.html`。
+- **E2E**：新增 1 项桌面用例，通过 `file://` 打开 `dist/play.html`，校验 `standalone-build` 标记、深色背景样式、开局后 `ArrowUp` + `Space` 的步数 / 翻转 / 下一次形态、零控制台报错；再打开根目录 `index.html` 验证跳转到 `play.html`。共 12 项 E2E。
+- **文档**：README 顶部新增「直接游玩（免安装）」三条路径（根目录 `play.html` / Release zip 解压后双击 `index.html` / 在线站点），说明 `index.html` 是开发入口；架构文档新增「构建与单文件离线版」小节；ROADMAP 增加 v0.3.1 小节；顺手清理 README 中重复的 `modules.ts` 行。
+
+### 验证记录
+
+- `npm run build`：成功，`Standalone single-file build ready: dist/index.html, dist/play.html, play.html (132.6 KB)`；`play.html` 中 `file-redirect` 0 处、`standalone-build` 1 处、无 `./assets/` / `./favicon.svg` 残留。
+- 本地 `file://` 实测（Chromium）：`root index.html` 自动跳到 `play.html`、`play.html`、`dist/index.html`、`dist/play.html` 四种入口均加载完整样式（`rgb(5, 8, 15)`），可开局、移动与翻转（steps 2 / flips 2 / next 1），`localStorage` 续玩快照可写入；除根目录 index 跳转前的一次无效模块请求外，控制台零报错。
+- `npx playwright test --project=desktop -g "offline from the single-file"`：1 项通过（8.5s）。
+
+### 下一步
+
+- 发布 v0.3.1（release/v0.3.1 → main → tag → Release zip 内含单文件 index.html / play.html → Pages 更新 → 回合并 develop），让 Release 附件与线上页脚同步为修复版。
+- 后续路线图推荐顺序不变：**B2** 每日记录日历 → **A3** 分裂体 → **C1** 设置面板 → **B4** 操作记录与回放 → **D3** 楼层可视化脚本。
+
 ## 2026-12-19 · D2 平衡模拟报告
 
 ### 做了什么
