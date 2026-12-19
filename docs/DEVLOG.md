@@ -11,7 +11,7 @@
   - 兜底识别：楼层没有闸门、电容与敌人且物品 ≤ 2，但该层参数本应有结构或更多物品（覆盖第 1 层与高层，不会把合法少物品误判为兜底）。
   - `renderBalanceReport(report)` 生成 Markdown（参数摘要、汇总行、按层平均表）。
 - **CLI `scripts/balance-report.ts`**：`npm run report` 默认 30 种子 × 6 层；支持 `--seeds`、`--floors`、`--base-seed`、`--out <file>`；非法数字参数给出用法并以退出码 1 结束；新增开发依赖 `tsx@4.23.16`，`tsconfig.json` 与 ESLint 纳入 `scripts/**/*.ts`。
-- **测试**：新增 `tests/simulate.test.ts`（确定性、早期楼层 100% 可解且 0 兜底及按层配置、参数钳制、Markdown 结构与行数）；describe 级 30s 超时（全套并行时 6 层 sim 会超过 Vitest 默认 5s），重测试的采样从 6 种子降到 4 种子保证 CI 稳定。
+- **测试**：新增 `tests/simulate.test.ts`（确定性、早期楼层 100% 可解且 0 兜底及按层配置、参数钳制、Markdown 结构与行数）；describe 级 30s 超时，样本量压到 2–3 种子并把种子 / 楼层上界钳制拆成两个轻量用例（`seeds: 9999, floors: 1` 与 `seeds: 1, floors: 99`），全套 simulate 测试约 0.6s。
 
 ### 为什么这样做
 
@@ -21,7 +21,7 @@
 ### 验证记录
 
 - `npm run report -- --seeds 30 --floors 6`：180 样本，可解率 100.0%，兜底 0，失血样本 3.3%；输出 Markdown 表（第 1–6 层）正常。
-- `npm run check`：格式、ESLint（零警告）、类型通过；12 个测试文件 / **119 项**单元测试全绿；覆盖率语句 91.58%、分支 87.14%、函数 94.48%、行 95.31%。
+- `npm run check`：格式、ESLint（零警告）、类型通过；12 个测试文件 / **119 项**单元测试全绿；覆盖率语句 91.48%、分支 87.00%、函数 94.48%、行 95.31%。
 - 无生产代码与依赖变更（仅新增开发依赖 `tsx`），`npm run build` 产物不受影响。
 
 ### 下一步

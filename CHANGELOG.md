@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+
 ### Added
 
 - **平衡模拟报告（路线图 D2）**：新增纯函数 `src/core/simulate.ts`（`runBalanceSimulation`、`renderBalanceReport`）与 CLI `scripts/balance-report.ts`；`npm run report` 默认对 30 个确定性种子 × 6 层（`--seeds` / `--floors` / `--base-seed` 可调，`--out` 可写入文件）统计每层平均内墙 / 闸门 / 干扰格 / 电容 / 故障体 / 哨兵 / 校验位 / 数据核、可解率、静态失血样本占比、平均失血 / 步数 / 翻转，并识别兜底楼层。基线结果：180 样本可解率 100%、兜底 0、失血样本 3.3%，平均步数 14.9 → 31.4、平均翻转 0.2 → 0.9。

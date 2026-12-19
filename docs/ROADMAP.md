@@ -4,6 +4,15 @@
 > 单个条目应能在一次 20–40 分钟的会话内完成；大功能先拆成小步再逐日推进。
 > 状态：`[x]` 已完成 · `[ ]` 待做 · `[~]` 进行中（若标记进行中，请在 DEVLOG 写明剩余步骤）。
 
+## v0.3.0 — 玩法与每日体验扩充（2026-12-19 发布）
+
+- [x] **A1** 层间强化模块三选一（`core/modules.ts`、模块面板、五种模块与叠加）
+- [x] **A2** 哨兵「视线」敌人（`sentinel`、`hasLineOfSight`、炮台与红色预射线）
+- [x] **B1** 每日评级与战绩分享增强（`core/rating.ts`、评级徽章、每层评价芯片、分享文本）
+- [x] **B3** 进行中的一局可续玩（`core/resume.ts`、`parity01.run.v1`、标题页「继续上局」）
+- [x] **D2** 平衡模拟报告（`core/simulate.ts`、`npm run report`）
+- [x] 单元测试 119 项、Playwright E2E 11 项、覆盖率门槛维持 90/85/90/90
+
 ## v0.2.0 — 工程基线（2026-12-19）
 
 - [x] Git Flow：`develop` 默认集成分支、`main` 稳定发布分支，`feature/* → develop`、`release/* → main`、`hotfix/* → main` 与回合并流程（[docs/GIT_FLOW.md](GIT_FLOW.md)）
