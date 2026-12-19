@@ -1,6 +1,6 @@
 {
   "name": "parity-01",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "PARITY//01 — a tiny turn-based micro-roguelike where every step flips you between 0 and 1.",
   "type": "module",

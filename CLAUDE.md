@@ -10,7 +10,7 @@
 - **远端**：`origin` → `git@github.com:sijie-Z/parity-01.git`（SSH）；默认分支 `develop`（集成分支），`main` 只放稳定发布版本。
 - **在线地址**：https://sijie-z.github.io/parity-01/ （GitHub Pages，GitHub Actions 部署；推送到 `main` 后由 `deploy.yml` 自动发布）。
 - **仓库**：https://github.com/sijie-Z/parity-01 （public）。
-- **版本**：v0.2.0（2026-12-19 工程基线发布；v0.1.0 为首发）。
+- **版本**：v0.3.0（2026-12-19 玩法与每日体验扩充；v0.2.0 为工程基线，v0.1.0 为首发）。
 - **分支保护**：`main` 与 `develop` 都禁止直接推送，PR 必须通过 `lint` / `unit` / `build` / `e2e` 四个必需检查（严格同步基线）才能合并。
 
 ## 每日迭代流程（默认工作方式，Git Flow）
