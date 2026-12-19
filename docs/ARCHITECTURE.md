@@ -54,9 +54,10 @@ flowchart LR
 核心类型在 `src/core/types.ts`：
 
 - `Parity = 0 | 1`。
-- `FloorState`：单个扇区的完整快照——扁平的 `tiles` 数组、玩家、故障体、物品、出口位置、出口开关、回合数、总数统计。
-- `RunState`：整局快照——模式、种子、每日日期键、当前层、目标层数（自由模式为 `null`）、已选模块 `modules: ModuleId[]`、本层缓冲是否已触发 `bufferUsed`、累计分数/步数/收集数、阶段 `playing | floorClear | gameOver | won`。
+- `FloorState`：单个扇区的完整快照——扁平的 `tiles` 数组、玩家、敌人（故障体 / 哨兵）、物品、出口位置、出口开关、回合数、本层完整度损失 `integrityLost`、总数统计。
+- `RunState`：整局快照——模式、种子、每日日期键、当前层、目标层数（自由模式为 `null`）、已选模块 `modules: ModuleId[]`、本层缓冲是否已触发 `bufferUsed`、已清除扇区记录 `floorLog: FloorRecord[]`（`floor`、`steps`、`integrityLost`、`motesCollected/motesTotal`、`shardsCollected/shardsTotal`）、累计分数/步数/收集数、阶段 `playing | floorClear | gameOver | won`。
 - `ModuleId = 'stabilizer' | 'pulse' | 'greedy' | 'hunter' | 'buffer'`；模块元数据、确定性三选一与效果计算集中在 `core/modules.ts`。
+- `Grade = 'S' | 'A' | 'B' | 'C'`；每日评级、每层评价与步数预算集中在 `core/rating.ts`（纯函数，不依赖 UI）。
 - `Action = 'up' | 'down' | 'left' | 'right' | 'wait'`。
 - `GameEvent`：`move`、`wait`、`blocked`、`shard`、`mote`、`charge`、`exitOpen`、`hurt`、`absorbed`、`enemyKilled`、`enemyFizzle`、`enemyMove`、`exitLocked`、`floorClear`、`win`、`gameOver`。
 - `Transition = { state, events }`。
@@ -83,7 +84,7 @@ flowchart LR
    - 干扰区同号：经统一伤害函数 `applyDamage` 结算。若拥有缓冲核心且本层尚未触发，第一次伤害被完全吸收（消耗 `bufferUsed`，产生 `absorbed`）并将完整度损失压低到 0；否则完整度 −1，产生 `hurt`；归零则立即 `gameOver` 并返回（不再有敌人阶段）。
    - 电容格同号且未充能：充能、`+20`，产生 `charge`。
 4. **拾取**：校验位 `+50`、剩余数减一；归零时打开出口并产生 `exitOpen`。数据核 `+moteValueFor(modules)`（基础 25，每个数据贪婪 +10）。
-5. **出口**：站在出口且已开 → `floorClear`，加 `100 × floorNumber` 分并返回。出口未开时，方向行动踏入会产生 `exitLocked`。
+5. **出口**：站在出口且已开 → `floorClear`，加 `100 × floorNumber` 分，并向 `next.floorLog` 追加本层记录（`steps = floor.turn`、`integrityLost = floor.integrityLost`、本层已收集的数据核 / 校验位数与总数），随后返回。出口未开时，方向行动踏入会产生 `exitLocked`。
 6. **敌人阶段**（按 `id` 顺序）：
    - **哨兵**：不移动。若哨兵形态 === 玩家当前形态，且 `hasLineOfSight(floor, 哨兵, 玩家)`（同行或同列，中间无墙 / void / 闸门；目标格不阻挡）→ 走 `applyDamage(next, 'sentinel')`；否则无事发生。
    - **故障体**：对每个存活故障体做 BFS（墙、`gate` 阻挡；玩家所在格始终视为可达目标，其他敌人视为占位）。
@@ -155,7 +156,7 @@ flowchart LR
 - **游戏中**：`handleAction` 调 `applyAction` → 播放事件音效 → `renderer.update` + `renderer.handleEvents` → 更新 HUD → `processUiEvents` 处理提示、受击暗角、清层面板与结算调度。
 - **清层**：`floorClear` 事件弹出棋盘内面板并聚焦主按钮；非最终层主按钮为「选择强化模块」，按钮 / `Space` / `Enter` 切到三选一面板（`rollModuleChoices` 生成的 3 个真实 `<button>`，默认聚焦第一个；`← → ↑ ↓` 移动焦点、`Enter` 激活、数字键 `1–3` 直接选择、也可鼠标 / 触屏点选），选定后调用 `advanceFloor(state, moduleId)` 并进入下一层。最终层保持「查看结算」，`advanceFloor` 后进入 `won` 并展示结算。侧栏「本局记录」与结算页展示已装配模块。
 - **失败**：`gameOver` 后延迟 760ms 展示结算，让受击粒子与震屏播完；若此时确认弹窗打开则顺延。
-- **结算**：`recordResultIfNeeded` 只执行一次，合并进度并写入 `localStorage`，随后停止渲染循环。
+- **结算**：`recordResultIfNeeded` 只执行一次，合并进度并写入 `localStorage`，随后停止渲染循环。每日通关时调用 `dailyRating(state)` 渲染评级徽章、得分拆解 `formatGradeDetail` 与 `floorRatings(state)` 的每层评价芯片；自由模式或未通关时不显示评级区。复制战绩文本同步包含 `评级 X` 与 `每层评价 …` 行。`copyText` 对 `navigator.clipboard.writeText` 设置 800ms 超时，超时或失败时退回 `execCommand('copy')`，避免按钮卡在未响应状态。
 - **帮助**：记录来源屏幕，关闭后原路返回（游戏进度保持不变）。
 - **退出**：游戏中点击品牌、退出按钮或按 `Esc` 打开原生 `<dialog>` 确认。
 
@@ -201,9 +202,12 @@ flowchart LR
 - `tests/rules.test.ts`：移动/翻转/阻挡、闸门、干扰区与死亡、电容一次性、校验位与出口锁、故障体击破/反击/抵消/移动/被闸门阻挡、哨兵（视线判定、同行/同列射击、墙与闸门遮挡、斜向不命中、同号击破 +50、猎手加成、缓冲核心吸收）、预览、层间推进与每日胜利，以及层间模块（记录合法选项、忽略未提供选项与终层选择、五类效果与叠加、缓冲吸收与防致命一击、跨层重置）。`tests/helpers.ts` 提供 ASCII 地图 DSL（`# . S E 0 1 x y c d a m g h s t`，其中 `s/t` 为形态 0/1 的哨兵）。
 - `tests/progress.test.ts`：自由/每日成绩合并、连胜与断签、最佳分保护、30 天裁剪、损坏存档归一化。
 - `tests/storage.test.ts`：`localStorage` 读写往返、损坏 JSON 回退、局部字段归一化、存储抛错时不崩溃。
-- `tests/share.test.ts`：各阶段清除层数、每日 / 自由模式战绩分享文本与种子码、已装配模块行。
+- `tests/rating.test.ts`：步数预算、仅对通关每日返回评级、S/A/B/C 各档边界（完整度、数据核比例、步数）、稳压器扩展完整度上限、得分拆解文本、每层评价与无数据核楼层。
+- `tests/share.test.ts`：各阶段清除层数、每日 / 自由模式战绩分享文本与种子码、评级与每层评价行（未通关 / 自由模式不出现）、已装配模块行。
+- `tests/progress.test.ts`：自由/每日成绩合并、连胜与断签、最佳分保护、30 天裁剪、损坏存档归一化。
+- `tests/storage.test.ts`：`localStorage` 读写往返、损坏 JSON 回退、局部字段归一化、存储抛错时不崩溃。
 
-当前共 **87 项单元测试**（加入哨兵后），覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（实测数据见 CI 的 `coverage` 工件与 `docs/DEVLOG.md`）。
+当前共 **102 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（B1 后实测语句 91.79%、分支 88.11%、函数 92.85%、行 94.40%）。
 
 ### E2E（Playwright）
 

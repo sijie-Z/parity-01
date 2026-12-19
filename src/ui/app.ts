@@ -3,6 +3,7 @@ import { BALANCE } from '../core/balance';
 import { activeStreak, formatMonthDay, localDayKey } from '../core/daily';
 import { formatModuleList, MODULES, rollModuleChoices } from '../core/modules';
 import { applyRunResult, type SaveData } from '../core/progress';
+import { dailyRating, floorRatings, formatGradeDetail } from '../core/rating';
 import { parseSeedCode, randomSeed, seedToCode } from '../core/rng';
 import { advanceFloor, applyAction, createRun, flip } from '../core/rules';
 import type { Action, GameEvent, Mode, ModuleId, RunState } from '../core/types';
@@ -607,6 +608,33 @@ export class App {
         : `止步于扇区 ${pad2(state.floorNumber)} · 清除 ${cleared} 层 · 历史最高 ${formatScore(progress.bestFree)}`;
     }
     byId('result-sub').textContent = subtitle;
+
+    const rating = dailyRating(state);
+    const ratingBox = byId('result-rating');
+    if (rating) {
+      const badge = byId('result-grade');
+      badge.textContent = rating.grade;
+      badge.dataset.grade = rating.grade;
+      byId('result-grade-label').textContent = rating.grade;
+      byId('result-grade-detail').textContent = formatGradeDetail(rating);
+      const floorGrades = byId('result-floor-grades');
+      floorGrades.replaceChildren();
+      const label = document.createElement('span');
+      label.textContent = '每层评价';
+      floorGrades.append(label);
+      floorRatings(state).forEach((item, index) => {
+        const chip = document.createElement('span');
+        chip.className = 'grade-chip';
+        chip.dataset.grade = item.grade;
+        chip.textContent = item.grade;
+        chip.title = `扇区 ${pad2(index + 1)}：${item.grade}（${item.points}/3）`;
+        chip.setAttribute('aria-label', `扇区 ${index + 1} 评价 ${item.grade}`);
+        floorGrades.append(chip);
+      });
+      ratingBox.hidden = false;
+    } else {
+      ratingBox.hidden = true;
+    }
 
     byId('result-score').textContent = formatScore(state.score);
     byId('result-floors').textContent =

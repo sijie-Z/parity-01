@@ -264,7 +264,7 @@
                     <dd id="hud-caps">0</dd>
                   </div>
                   <div>
-                    <dt>击破故障体</dt>
+                    <dt>击破敌人</dt>
                     <dd id="hud-kills">0</dd>
                   </div>
                   <div>
@@ -332,6 +332,15 @@
             <h1 id="result-title">回路稳定</h1>
             <p id="result-sub" class="result-sub">今日回路已完成</p>
 
+            <div class="result-rating" id="result-rating" hidden>
+              <div class="grade-badge" id="result-grade" data-grade="A" aria-hidden="true">A</div>
+              <div class="rating-info">
+                <p class="rating-title">今日评级 <b id="result-grade-label">A</b></p>
+                <p class="rating-detail" id="result-grade-detail"></p>
+                <p class="rating-floors" id="result-floor-grades"></p>
+              </div>
+            </div>
+
             <div class="result-score">
               <span>最终得分</span>
               <b id="result-score">0</b>
@@ -351,7 +360,7 @@
                 <dd id="result-motes">0/0</dd>
               </div>
               <div>
-                <dt>击破故障体</dt>
+                <dt>击破敌人</dt>
                 <dd id="result-kills">0</dd>
               </div>
               <div>

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { formatModuleList } from '../src/core/modules';
+import { dailyRating, floorRatings, formatGradeDetail } from '../src/core/rating';
 import { parseSeedCode } from '../src/core/rng';
 import { createRun } from '../src/core/rules';
 import {
@@ -110,6 +111,21 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#result-sub')).toContainText('连续完成 1 天');
     await expect(page.locator('#btn-replay')).toHaveText('再次挑战今日回路');
 
+    const rating = dailyRating(finalState);
+    expect(rating).not.toBeNull();
+    await expect(page.locator('#result-rating')).toBeVisible();
+    await expect(page.locator('#result-grade')).toHaveText(rating!.grade);
+    await expect(page.locator('#result-grade')).toHaveAttribute('data-grade', rating!.grade);
+    await expect(page.locator('#result-grade-label')).toHaveText(rating!.grade);
+    await expect(page.locator('#result-grade-detail')).toHaveText(formatGradeDetail(rating!));
+    const expectedFloorGrades = floorRatings(finalState).map((item) => item.grade);
+    expect(expectedFloorGrades).toHaveLength(6);
+    const gradeChips = page.locator('#result-floor-grades .grade-chip');
+    await expect(gradeChips).toHaveCount(6);
+    for (let index = 0; index < expectedFloorGrades.length; index += 1) {
+      await expect(gradeChips.nth(index)).toHaveText(expectedFloorGrades[index]!);
+    }
+
     const save = await readSave(page);
     expect(save?.progress.dailyStreak).toBe(1);
     expect(save?.progress.lastDailyDay).toBe(FIXED_DAY_KEY);
@@ -185,6 +201,7 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#result-integrity')).toHaveText('0/4');
     await expect(page.locator('#result-floors')).toHaveText('0');
     await expect(page.locator('#result-sub')).toContainText('新纪录');
+    await expect(page.locator('#result-rating')).toBeHidden();
     await expect(page.locator('#btn-replay')).toHaveText('再来一局');
 
     const save = await readSave(page);

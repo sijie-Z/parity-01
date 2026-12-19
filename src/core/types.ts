@@ -56,12 +56,25 @@ export interface FloorState {
   exit: Pos;
   exitOpen: boolean;
   turn: number;
+  integrityLost: number;
   shardsTotal: number;
   motesTotal: number;
   capacitorsTotal: number;
 }
 
 export type RunPhase = 'playing' | 'floorClear' | 'gameOver' | 'won';
+
+export type Grade = 'S' | 'A' | 'B' | 'C';
+
+export interface FloorRecord {
+  floor: number;
+  steps: number;
+  integrityLost: number;
+  motesCollected: number;
+  motesTotal: number;
+  shardsCollected: number;
+  shardsTotal: number;
+}
 
 export interface RunState {
   version: 1;
@@ -74,6 +87,7 @@ export interface RunState {
   phase: RunPhase;
   modules: ModuleId[];
   bufferUsed: boolean;
+  floorLog: FloorRecord[];
   score: number;
   steps: number;
   shardsCollected: number;
