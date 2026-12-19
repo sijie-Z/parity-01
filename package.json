@@ -1,13 +1,13 @@
 {
   "name": "parity-01",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "PARITY//01 — a tiny turn-based micro-roguelike where every step flips you between 0 and 1.",
   "type": "module",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/make-standalone.mjs",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",

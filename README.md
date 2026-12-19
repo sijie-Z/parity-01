@@ -18,6 +18,12 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 </div>
 
+## 直接游玩（免安装）
+
+- **本地离线**：直接双击仓库根目录的 **`play.html`**；或下载 [最新 Release](https://github.com/sijie-Z/parity-01/releases/latest) 的 zip 解压后双击 `index.html`（或 `play.html`）。它是自包含的单文件构建（JS、CSS、图标全部内联，约 133 KB），不联网也能完整游玩，进度保存在浏览器 `localStorage`。
+- **在线**：打开 <https://sijie-z.github.io/parity-01/>。
+- **注意**：根目录的 `index.html` 是 Vite 开发入口（源码入口），直接双击时会自动跳转到 `play.html`；不要在未构建的情况下只复制 `index.html` 到别处。离线分发请用 `play.html`、`dist/` 或 Release 附件。
+
 ## 游戏截图
 
 | 桌面端                                     | 移动端                                              |
@@ -126,9 +132,11 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 ```bash
 npm install
 npm run dev       # http://127.0.0.1:5173
-npm run build     # 类型检查 + 产物输出到 dist/
+npm run build     # 类型检查 + 生产构建 → dist/ 与根目录 play.html（单文件离线版）
 npm run preview   # 本地预览生产构建
 ```
+
+`npm run build` 会先用 Vite 生成 `dist/index.html` 与 `assets/`，随后 `scripts/make-standalone.mjs` 把 JS、CSS 与图标内联，写出三份内容一致的单文件：`dist/index.html`、`dist/play.html` 与仓库根目录的 `play.html`。它们既能在 `file://` 下双击离线运行，也能直接部署到任意静态服务器。
 
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
@@ -138,11 +146,11 @@ npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
 npm run build          # 类型检查 + 生产构建
-npm run test:e2e       # 11 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
+npm run test:e2e       # 12 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持 --seeds / --floors / --base-seed / --out）
 ```
 
-生产构建体积约 **JS 72 KB（gzip 23 KB）+ CSS 35 KB（gzip 8 KB）**，无运行时依赖、无外部字体或图片请求。
+生产构建体积：常规资源 JS 72 KB（gzip 23 KB）+ CSS 35 KB（gzip 8 KB）；同一次构建内联出的单文件 `play.html` 约 133 KB（gzip 38 KB）。无运行时依赖、无外部字体或图片请求。
 
 ### 平衡模拟报告
 
@@ -160,8 +168,6 @@ src/
     daily.ts       每日种子、连续天数
     generator.ts   程序化楼层生成
     solver.ts      静态可解性求解器（0-1 代价搜索）
-    modules.ts     强化模块池、确定性三选一与效果计算
-    rules.ts       createRun / applyAction / advanceFloor / previewMove / hasLineOfSight
     modules.ts     强化模块池、确定性三选一与效果计算
     rating.ts      每日评级、每层评价与步数预算
     resume.ts      续玩快照校验与可续条件
@@ -183,7 +189,8 @@ src/
 tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩、评级、续玩、模拟）
 e2e/               Playwright E2E（桌面全流程 + 移动端触控）
   helpers.ts       基于核心规则的确定性动作规划器（通关 / 失败路径）
-scripts/           balance-report.ts：npm run report 的 CLI 包装
+scripts/           balance-report.ts（npm run report）、make-standalone.mjs（内联单文件构建）
+play.html          由 npm run build 生成的单文件离线版（直接双击即可游玩；已标记 generated）
 .github/           CI / CodeQL / Release / Pages / Labeler 工作流、Dependabot、Issue 与 PR 模板
 docs/              架构、Git Flow、路线图、开发日志、截图
 ```

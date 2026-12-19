@@ -1,6 +1,6 @@
 # 架构设计
 
-> 适用版本：v0.3.0（2026-12-19，含层间模块、哨兵、每日评级、续玩存档与平衡模拟报告）
+> 适用版本：v0.3.1（2026-12-20，含单文件离线版 `play.html`；功能基线 v0.3.0）
 
 ## 1. 目标与约束
 
@@ -155,6 +155,14 @@ flowchart LR
 
 环境背景 `render/ambient.ts` 是独立的固定全屏 canvas：柔和的双色光晕、缓慢移动的暗网格与漂浮的 0/1 比特；同样尊重减少动态偏好。
 
+### 构建与单文件离线版
+
+- `npm run build` 依次执行 `tsc --noEmit` → `vite build` → `node scripts/make-standalone.mjs`。
+- Vite 先生成 `dist/index.html` 与 `dist/assets/*`；随后 `make-standalone.mjs`：移除 `#file-redirect` 脚本 → 把构建后的 CSS 内联为 `<style>`、JS 内联为 `<script type="module">`（转义 `</script`）→ 把 `favicon.svg` 转成 base64 `data:` 图标 → 插入 `<meta name="standalone-build" content="true">` → 断言产物中不再残留 `./assets/` 或 `./favicon.svg` 引用。
+- 同一份内联 HTML 写入三处：`dist/index.html`（GitHub Pages / 静态托管 / Release zip）、`dist/play.html` 与仓库根目录 `play.html`（直接双击离线运行）。根目录 `play.html` 标记为 `linguist-generated` 且被 Prettier 忽略，由每次 `npm run build` 覆盖更新。
+- 根目录 `index.html` 是 Vite 源码入口（`<script type="module" src="/src/main.ts">`），在 `file://` 下浏览器会以 CORS 拦截模块脚本与样式；因此它包含一段 `id="file-redirect"` 的内联脚本：当 `location.protocol === 'file:'` 时跳转到 `./play.html`。单文件产物会移除该脚本，避免自我跳转循环。
+- `file://` 下 Chromium 仍允许 `localStorage`，续玩与存档可用；`navigator.clipboard` 不可用时 `copyText` 自动回退到 `execCommand('copy')`。
+
 ## 7. UI 状态机与输入
 
 `ui/app.ts` 管理四个屏幕：`title`、`game`、`result`、`help`。
@@ -226,10 +234,10 @@ flowchart LR
 
 ### E2E（Playwright）
 
-`e2e/` 对**生产构建**（`vite preview`）运行 11 项测试，分 `desktop`（1280×800）与 `mobile`（390×844，触摸）两个项目：
+`e2e/` 对**生产构建**（`vite preview`）运行 12 项测试，分 `desktop`（1280×800）与 `mobile`（390×844，触摸）两个项目：
 
 - `e2e/helpers.ts`：在 Node 侧直接导入纯函数核心，以固定日期的每日种子运行加权 A* 规划器得到整局 6 层的动作序列（以及用于失败流程的 BFS「速死」序列）；`buildDailyPlan(dayKey, pickIndices?)` 同时记录每层三选一候选、按指定位置选择模块并调用 `advanceFloor(state, pick)`。规划器在行动前用 `previewMove` 剪枝、使用精简状态键与加权启发式（权重 4），将带模块的整局规划控制在约 10–15 秒；不依赖浏览器内的 DEV 调试钩子，也不在运行时搜索。`stateKey` 包含 `bufferUsed`，确保缓冲消耗与否不会被错误合并。
-- `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层，核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、结算分数/步数/完整度/模块/评级徽章与每层芯片、`localStorage` 连胜与最佳分、复制战绩、返回标题；另外覆盖自定义种子校验、自由模式开局与退出确认、完整度归零结算、帮助页状态保持、音效开关持久化，以及续玩流程（行动中刷新 → 标题「继续上局」→ 恢复 HUD 与形态 → 确认退出后清除快照；清层后刷新 → 恢复清层面板 → 选择模块进入下一层）。
+- `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层，核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、结算分数/步数/完整度/模块/评级徽章与每层芯片、`localStorage` 连胜与最佳分、复制战绩、返回标题；另外覆盖自定义种子校验、自由模式开局与退出确认、完整度归零结算、帮助页状态保持、音效开关持久化，以及续玩流程（行动中刷新 → 标题「继续上局」→ 恢复 HUD 与形态 → 确认退出后清除快照；清层后刷新 → 恢复清层面板 → 选择模块进入下一层）；并通过 `file://` 直接打开 `dist/play.html` 验证单文件离线版（样式已加载、可开局移动 / 翻转、控制台零报错），再打开根目录 `index.html` 验证自动跳转到 `play.html`。
 - `e2e/game.mobile.spec.ts`：验证无横向溢出、NEXT 卡片位于棋盘上方，方向键、点按棋盘、翻转按钮与滑动输入的组合，以及翻转次数耗尽后的禁用状态与退出弹窗。
 
 CI（`.github/workflows/ci.yml`）把 `lint`（格式 + ESLint + 类型）、`unit`（覆盖率）、`build`、`e2e` 拆成 4 个必需检查；`e2e` 复用 `build` 上传的 `dist` 工件，失败时上传 Playwright 报告。本地对应命令：`npm run check`、`npm run build`、`npm run test:e2e`。

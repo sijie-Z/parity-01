@@ -10,7 +10,7 @@
 - **远端**：`origin` → `git@github.com:sijie-Z/parity-01.git`（SSH）；默认分支 `develop`（集成分支），`main` 只放稳定发布版本。
 - **在线地址**：https://sijie-z.github.io/parity-01/ （GitHub Pages，GitHub Actions 部署；推送到 `main` 后由 `deploy.yml` 自动发布）。
 - **仓库**：https://github.com/sijie-Z/parity-01 （public）。
-- **版本**：v0.3.0（2026-12-19 玩法与每日体验扩充；v0.2.0 为工程基线，v0.1.0 为首发）。
+- **版本**：v0.3.1（2026-12-20 单文件离线修复；v0.3.0 为模块 / 哨兵 / 评级 / 续玩 / 平衡报告；v0.2.0 工程基线；v0.1.0 首发）。
 - **分支保护**：`main` 与 `develop` 都禁止直接推送，PR 必须通过 `lint` / `unit` / `build` / `e2e` 四个必需检查（严格同步基线）才能合并。
 
 ## 每日迭代流程（默认工作方式，Git Flow）
@@ -43,7 +43,7 @@ npm run typecheck      # tsc --noEmit
 npm test               # 仅单元测试（119 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（11 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（12 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
 npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 ```
@@ -73,6 +73,7 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - **文案与代码风格**：Prettier 统一格式（单引号、110 列、尾随逗号），ESLint 零警告；提交前 `npm run format`。测试的固定点：核心覆盖率门槛不可降低，生成器质量测试不可放松。
 - **调试句柄**：`window.__parityApp` 只在 `import.meta.env.DEV` 下挂载；E2E 走生产构建与真实用户输入，不依赖该句柄。
 - **文档同步**：玩法、计分、操作、图块、项目结构变化时同步 README 与 `docs/ARCHITECTURE.md`；必要时更新 `docs/screenshots/` 截图。
+- **单文件离线版**：`npm run build` 会调用 `scripts/make-standalone.mjs` 生成 `dist/index.html`、`dist/play.html` 与根目录 `play.html`（内联 JS/CSS 的单文件离线构建）。修改 `src/`、`index.html`、`styles.css` 后务必重新 `npm run build` 并提交更新后的 `play.html`；不要手工编辑 `play.html`。根目录 `index.html` 仍是 Vite 源码入口，`file://` 下会自动跳转到 `play.html`。
 
 ## 操作纪律
 
@@ -90,3 +91,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-19：B1 每日评级与分享 —— 新增 `core/rating.ts`（`dailyRating` / `floorRating` / `floorRatings` / `formatGradeDetail` / `parStepsFor`），`RunState.floorLog` 与 `FloorState.integrityLost` 记录每层数据；结算页评级徽章 + 拆解 + 每层芯片，分享文本含评级与每层评价；`copyText` 加 800ms 超时回退；单元测试 102 项。
 - 2026-12-19：B3 续玩存档 —— 新增 `core/resume.ts`（`normalizeRunState` / `isResumable`）与 `save/storage.ts` 的 `loadRun` / `persistRun` / `clearRun`（键 `parity01.run.v1`）；标题页「继续上局」卡片、`App.persistActiveRun` / `resumeRun`；清层刷新可回到清层面板并选择模块；每日仅当天可续；单元测试 115 项、E2E 11 项。
 - 2026-12-19：D2 平衡模拟报告 —— 新增 `core/simulate.ts`（`runBalanceSimulation` / `renderBalanceReport`）与 `scripts/balance-report.ts`（`npm run report`、`tsx` 开发依赖）；30 种子 × 6 层基线可解率 100%、兜底 0、失血样本 3.3%；单元测试 119 项。
+- 2026-12-20：v0.3.1 单文件离线修复 —— `scripts/make-standalone.mjs` 内联构建 `play.html`（同时写入 `dist/index.html`、`dist/play.html` 与根目录 `play.html`）；根目录 `index.html` 在 `file://` 下跳转到 `play.html`；E2E 新增 `file://` 离线用例（共 12 项）。
