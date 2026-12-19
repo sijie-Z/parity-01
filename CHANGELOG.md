@@ -6,6 +6,8 @@
 
 ### Added
 
+- **平衡模拟报告（路线图 D2）**：新增纯函数 `src/core/simulate.ts`（`runBalanceSimulation`、`renderBalanceReport`）与 CLI `scripts/balance-report.ts`；`npm run report` 默认对 30 个确定性种子 × 6 层（`--seeds` / `--floors` / `--base-seed` 可调，`--out` 可写入文件）统计每层平均内墙 / 闸门 / 干扰格 / 电容 / 故障体 / 哨兵 / 校验位 / 数据核、可解率、静态失血样本占比、平均失血 / 步数 / 翻转，并识别兜底楼层。基线结果：180 样本可解率 100%、兜底 0、失血样本 3.3%，平均步数 14.9 → 31.4、平均翻转 0.2 → 0.9。
+- **测试**：新增 `tests/simulate.test.ts`（4 项：确定性、早期楼层可解且 0 兜底与按层平均配置、参数钳制、Markdown 报告结构与行数；describe 级 30s 超时），单元测试共 **119 项**。
 - **续玩存档（路线图 B3）**：新增 `src/core/resume.ts`（`normalizeRunState` 逐字段校验版本、模式、日期、计数、模块、楼层记录、棋盘/图块、玩家、敌人、物品、出口与阶段；`isResumable` 判定自由模式始终可续、每日模式仅当天、已结束不可续）。`save/storage.ts` 新增 `loadRun` / `persistRun` / `clearRun`（独立键 `parity01.run.v1`）。开始新局、每次有效行动与进入下一层后同步保存快照；`gameOver / won`、进入结算或确认退出时清除。
 - **标题页「继续上局」**：`#resume-card` 显示模式、扇区与当前得分（清层快照标注「扇区已清除」），点击恢复完整状态（含 HUD、形态与棋盘）；清层后刷新会重新打开清层面板并照常选择强化模块；隔天的每日快照会被清理。
 - **测试**：新增 `tests/resume.test.ts`（校验、往返行为一致、`isResumable` 规则），`tests/storage.test.ts` 增加续玩快照读写 / 清除 / 容错测试（共 115 项单元测试）；Playwright 新增 2 项 E2E（行动中刷新恢复并经退出确认清除快照；清层后刷新恢复面板并选模块进入下一层），E2E 共 11 项。
@@ -23,6 +25,7 @@
 
 ### Changed
 
+- 新增开发依赖 `tsx`（运行 TypeScript 脚本）；`tsconfig.json` 与 ESLint 纳入 `scripts/**/*.ts`；`package.json` 新增 `report` 脚本。
 - `copyText` 为 `navigator.clipboard.writeText` 增加 800ms 超时，超时或失败时回退到 `execCommand('copy')`，避免复制按钮在剪贴板挂起时卡住（并行 E2E 暴露的稳定性问题）。
 - Playwright 默认单测超时由 120s 调整为 180s，降低本地高负载时每日 6 层真实键盘用例的偶发超时。
 - `hasLineOfSight(floor, from, to)` 作为纯函数从 `core/rules.ts` 导出，规则与渲染器共用同一判定。
