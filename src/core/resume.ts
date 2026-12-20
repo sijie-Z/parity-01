@@ -126,7 +126,7 @@ export function normalizeRunState(raw: unknown): RunState | null {
     if (!isRecord(enemy)) return null;
     if (!isInt(enemy.id) || enemyIds.has(enemy.id)) return null;
     enemyIds.add(enemy.id);
-    if (enemy.kind !== 'glitch' && enemy.kind !== 'sentinel') return null;
+    if (enemy.kind !== 'glitch' && enemy.kind !== 'sentinel' && enemy.kind !== 'splitter') return null;
     if (!isPosInBounds(enemy.pos, width, height) || !isParity(enemy.parity)) return null;
     const enemyTile = tileTypeAt(enemy.pos.x, enemy.pos.y);
     if (enemyTile === 'wall' || enemyTile === 'void') return null;

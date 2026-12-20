@@ -78,6 +78,10 @@ export function sentinelKillValueFor(modules: readonly ModuleId[]): number {
   return BALANCE.score.sentinelKill + countModule(modules, 'hunter') * BALANCE.modules.hunterKillBonus;
 }
 
+export function splitterKillValueFor(modules: readonly ModuleId[]): number {
+  return BALANCE.score.splitterKill + countModule(modules, 'hunter') * BALANCE.modules.hunterKillBonus;
+}
+
 export function formatModuleList(modules: readonly ModuleId[]): string {
   if (modules.length === 0) return '未装配';
   const counts = new Map<ModuleId, number>();

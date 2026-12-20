@@ -269,7 +269,7 @@
                 </div>
                 <p class="next-rule">
                   <span class="next-rule-text"
-                    >闸门、干扰区、电容格、故障体、哨兵都按<b>下一次落点</b>的形态结算。</span
+                    >闸门、干扰区、电容格、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算。</span
                   >
                   <span id="next-flips" class="next-flips">本扇区剩余翻转：3 次</span>
                 </p>
@@ -331,6 +331,10 @@
                   <li>
                     <span class="glyph glyph-sentinel o" aria-hidden="true">1</span>
                     <span><b>哨兵 0 / 1</b>：不动；同行/列无遮挡且同号时射击 −1；同号走入击破 +50</span>
+                  </li>
+                  <li>
+                    <span class="glyph glyph-splitter o" aria-hidden="true">1</span>
+                    <span><b>分裂体 0 / 1</b>：不动；同号击破 +60，并在相邻空格分裂出 0 与 1 故障体</span>
                   </li>
                   <li>
                     <span class="glyph glyph-mote" aria-hidden="true">✦</span>
@@ -502,6 +506,18 @@
                     ><span
                       >固定不动的炮台。与你同行或同列且中间没有墙或闸门时，若你回合结束的形态与它相同，它会射击造成
                       −1 完整度；以相同形态走入可击破 +50 分。第 4 扇区起出现，行动前会显示红色预射线。</span
+                    >
+                  </div>
+                </li>
+                <li>
+                  <span class="glyph glyph-splitter o" aria-hidden="true">1</span>
+                  <div>
+                    <b>分裂体 0 / 1</b
+                    ><span
+                      >固定不动的双叶核心。以相同形态走入即可击破 +60
+                      分，但它会立刻按「上、右、下、左」顺序在相邻空格分裂出两只故障体（先 0 后
+                      1，当回合不行动）；四周没有可落脚的格子时直接湮灭。第 7
+                      扇区起出现（自由模式深层）。</span
                     >
                   </div>
                 </li>
