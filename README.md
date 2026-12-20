@@ -104,7 +104,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 ### 两种模式
 
-- **每日回路**：按本地日期生成固定种子（`parity01:daily:<YYYY-MM-DD>`），共 6 个扇区。完成全部扇区会延续「连续完成」天数，并记录当日最佳分数；同一天可重复挑战刷新最佳。
+- **每日回路**：按本地日期生成固定种子（`parity01:daily:<YYYY-MM-DD>`），共 6 个扇区。完成全部扇区会延续「连续完成」天数，并记录当日最佳分数；同一天可重复挑战刷新最佳。标题页每日卡片可展开「每日记录 · 最近 14 天」小方格日历：已通关显示当日最佳分数，未通关显示 `—`，今天以青色描边标示（尚未挑战显示「待挑战」）。
 - **自由回路**：无限扇区，房间尺寸与敌人数量随深度增长。随机开局或输入 1–7 位种子；结算页会给出 7 位种子码，方便分享复现。
 
 ### 续玩
@@ -141,16 +141,16 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（119 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（123 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
 npm run build          # 类型检查 + 生产构建
-npm run test:e2e       # 12 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
+npm run test:e2e       # 13 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持 --seeds / --floors / --base-seed / --out）
 ```
 
-生产构建体积：常规资源 JS 72 KB（gzip 23 KB）+ CSS 35 KB（gzip 8 KB）；同一次构建内联出的单文件 `play.html` 约 133 KB（gzip 38 KB）。无运行时依赖、无外部字体或图片请求。
+生产构建体积：常规资源 JS 73 KB（gzip 24 KB）+ CSS 37 KB（gzip 8 KB）；同一次构建内联出的单文件 `play.html` 约 136 KB（gzip 38 KB）。无运行时依赖、无外部字体或图片请求。
 
 ### 平衡模拟报告
 
@@ -165,7 +165,7 @@ src/
     balance.ts     数值与楼层规模
     rng.ts         可复现随机数、种子编解码
     grid.ts        网格工具
-    daily.ts       每日种子、连续天数
+    daily.ts       每日种子、连续天数、最近 14 天记录日历
     generator.ts   程序化楼层生成
     solver.ts      静态可解性求解器（0-1 代价搜索）
     modules.ts     强化模块池、确定性三选一与效果计算

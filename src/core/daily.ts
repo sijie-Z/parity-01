@@ -50,3 +50,47 @@ export function formatDayLabel(dayKey: string): string {
   const { month, day } = formatMonthDay(dayKey);
   return `${month} ${Number(day)} 日`;
 }
+
+export function dayKeyFromNumber(dayNum: number): string {
+  return new Date(dayNum * 86400000).toISOString().slice(0, 10);
+}
+
+export function shiftDayKey(dayKey: string, offsetDays: number): string {
+  return dayKeyFromNumber(dayNumber(dayKey) + offsetDays);
+}
+
+export interface DailyCalendarCell {
+  dayKey: string;
+  month: number;
+  day: number;
+  completed: boolean;
+  score: number | null;
+  isToday: boolean;
+}
+
+export const DAILY_CALENDAR_DAYS = 14;
+
+export function dailyCalendar(
+  dailyBest: Record<string, number>,
+  today: string,
+  days: number = DAILY_CALENDAR_DAYS,
+): DailyCalendarCell[] {
+  const count = Number.isFinite(days) ? Math.max(1, Math.min(60, Math.floor(days))) : DAILY_CALENDAR_DAYS;
+  const todayNum = dayNumber(today);
+  const cells: DailyCalendarCell[] = [];
+  for (let offset = count - 1; offset >= 0; offset -= 1) {
+    const dayKey = dayKeyFromNumber(todayNum - offset);
+    const rawScore = dailyBest[dayKey];
+    const score =
+      typeof rawScore === 'number' && Number.isFinite(rawScore) && rawScore >= 0 ? rawScore : null;
+    cells.push({
+      dayKey,
+      month: Number(dayKey.slice(5, 7)),
+      day: Number(dayKey.slice(8, 10)),
+      completed: score !== null,
+      score,
+      isToday: dayKey === today,
+    });
+  }
+  return cells;
+}

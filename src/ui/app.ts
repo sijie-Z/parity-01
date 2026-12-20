@@ -1,6 +1,6 @@
 import { Sfx } from '../audio/sfx';
 import { BALANCE } from '../core/balance';
-import { activeStreak, formatMonthDay, localDayKey } from '../core/daily';
+import { activeStreak, dailyCalendar, formatDayLabel, formatMonthDay, localDayKey } from '../core/daily';
 import { formatModuleList, MODULES, rollModuleChoices } from '../core/modules';
 import { applyRunResult, type SaveData } from '../core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../core/rating';
@@ -42,6 +42,8 @@ export class App {
   private readonly helpBtn = byId<HTMLButtonElement>('help-btn');
   private readonly resumeCard = byId('resume-card');
   private readonly resumeSummary = byId('resume-summary');
+  private readonly dailyCalendarMeta = byId('daily-calendar-meta');
+  private readonly dailyCalendarGrid = byId('daily-calendar-grid');
 
   private readonly gameMode = byId('game-mode');
   private readonly gameSector = byId('game-sector');
@@ -277,6 +279,8 @@ export class App {
     byId('total-runs').textContent = String(progress.totalRuns);
     byId<HTMLInputElement>('seed-input').value = '';
 
+    this.renderDailyCalendar(today, progress.dailyBest);
+
     const saved = loadRun();
     const resumable = saved !== null && isResumable(saved, today);
     if (saved !== null && !resumable) clearRun();
@@ -290,6 +294,36 @@ export class App {
       const suffix = saved.phase === 'floorClear' ? ' · 扇区已清除' : '';
       this.resumeSummary.textContent = `${modeLabel} · ${sectorLabel}${suffix} · 得分 ${formatScore(saved.score)}`;
     }
+  }
+
+  private renderDailyCalendar(today: string, dailyBest: Record<string, number>): void {
+    const cells = dailyCalendar(dailyBest, today);
+    const completedCount = cells.filter((cell) => cell.completed).length;
+    this.dailyCalendarMeta.textContent = completedCount > 0 ? `完成 ${completedCount} 天` : '尚无记录';
+    this.dailyCalendarGrid.replaceChildren(
+      ...cells.map((cell) => {
+        const item = document.createElement('li');
+        item.className = 'calendar-cell';
+        item.classList.toggle('is-completed', cell.completed);
+        item.classList.toggle('is-today', cell.isToday);
+        item.dataset.day = cell.dayKey;
+        if (cell.completed) item.dataset.completed = 'true';
+        if (cell.isToday) item.setAttribute('aria-current', 'date');
+        const valueText = cell.score !== null ? formatScore(cell.score) : cell.isToday ? '待挑战' : '—';
+        const statusText = cell.score !== null ? `${valueText} 分` : cell.isToday ? '今日待挑战' : '未完成';
+        const label = `${formatDayLabel(cell.dayKey)}${cell.isToday ? '（今天）' : ''} · ${statusText}`;
+        item.setAttribute('aria-label', label);
+        item.title = label;
+        const date = document.createElement('span');
+        date.className = 'calendar-date';
+        date.textContent = `${cell.month}/${cell.day}`;
+        const value = document.createElement('span');
+        value.className = 'calendar-value';
+        value.textContent = valueText;
+        item.append(date, value);
+        return item;
+      }),
+    );
   }
 
   private resumeRun(): void {

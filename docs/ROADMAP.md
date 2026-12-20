@@ -75,8 +75,9 @@
   - `FloorState` 新增 `integrityLost`、`RunState` 新增 `floorLog: FloorRecord[]`，清层时记录每层步数、受损、数据核与校验位；缓冲吸收不计受损。
   - 结算页新增评级徽章（S 黄绿 / A 青 / B 琥珀 / C 灰蓝）、得分拆解与每层评价芯片；分享文本加入 `评级 X` 与 `每层评价 …` 行；自由模式与未通关不显示评级。
   - 顺带：`copyText` 为异步剪贴板写入加 800ms 超时回退 `execCommand`，修复并行 E2E 下按钮可能卡住的问题；文案「击破故障体」统一为「击破敌人」。
-- [ ] **B2 每日记录日历**
-  - 标题页每日卡片展开最近 14 天的小方格日历（完成 / 未完成 / 分数），读取 `progress.dailyBest`；补纯函数与 UI。
+- [x] **B2 每日记录日历**（2026-12-20 完成）
+  - 标题页每日卡片展开最近 14 天的小方格日历（7×2，完成显示当日最佳分数 / 未完成 `—` / 今天描边并显示「待挑战」），读取 `progress.dailyBest`；摘要行显示「完成 N 天」。
+  - 已实现：`core/daily.ts` 的 `dailyCalendar(dailyBest, today, days = 14)`、`dayKeyFromNumber`、`shiftDayKey`（跨月 / 跨年、窗口 1–60 天钳制、非法分数忽略）；原生 `<details id="daily-calendar">` + 语义化 `<ol>`，每格带 `data-day` / `data-completed` / `aria-current="date"` 与完整 `aria-label`；`tests/daily.test.ts` 4 项、桌面 E2E 1 项，移动端展开后无横向溢出。
 - [x] **B3 进行中的一局可续玩**（2026-12-19 完成）
   - `src/save/storage.ts` 新增 `loadRun` / `persistRun` / `clearRun`（键 `parity01.run.v1`）；`App.persistActiveRun()` 在开始、每次有效行动与 `advanceFloor` 后同步保存 `playing | floorClear` 快照，`gameOver / won`、进入结算、确认退出时清除；不破坏每日最佳与连胜写入流程。
   - 新增 `src/core/resume.ts`：`normalizeRunState` 对 JSON 快照做逐字段校验（版本 / 模式 / 日期 / 计数 / 模块 / `floorLog` / 棋盘与图块 / 玩家 / 敌人 / 物品 / 出口 / 阶段），损坏数据安全返回 `null`；`isResumable` 规定自由模式始终可续、每日仅当天可续、已结束不可续。
@@ -126,11 +127,11 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **B2** 每日记录日历 —— 标题页最近 14 天小方格日历，强化每日仪式感
-2. **A3** 分裂体 —— 击破后分裂出两只形态相反的故障体，丰富深层战斗
-3. **C1** 设置面板 —— 音效、减少动态效果、高对比配色集中管理
-4. **B4** 操作记录与回放 —— `actions` 日志 + 结算页只读重放，复用确定性核心
-5. **D3** 楼层可视化脚本 —— `npm run floor -- --seed 123 --floor 4` 打印 ASCII 地图与可解性结果
+1. **A3** 分裂体 —— 击破后分裂出两只形态相反的故障体，丰富深层战斗
+2. **C1** 设置面板 —— 音效、减少动态效果、高对比配色集中管理
+3. **B4** 操作记录与回放 —— `actions` 日志 + 结算页只读重放，复用确定性核心
+4. **D3** 楼层可视化脚本 —— `npm run floor -- --seed 123 --floor 4` 打印 ASCII 地图与可解性结果
+5. **C2** 色弱友好图案编码 —— 在 0/1 数字之外为闸门 / 干扰区 / 电容格 / 敌人增加形状差异
 
 ## 明确不做
 
