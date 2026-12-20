@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **每日记录日历（路线图 B2）**：标题页每日回路卡片新增「每日记录 · 最近 14 天」可折叠小方格日历，读取 `progress.dailyBest` 以 7×2 网格显示最近 14 天（含今天）的完成情况——已通关显示当日最佳分数（黄绿高亮），未通关显示 `—`，今天以青色描边标示（尚未挑战显示「待挑战」），摘要行显示「完成 N 天」。新增纯函数 `dailyCalendar(dailyBest, today, days)`、`dayKeyFromNumber` 与 `shiftDayKey`（`src/core/daily.ts`），支持跨月 / 跨年与 1–60 天窗口钳制；每个格子带 `data-day`、`data-completed`、`aria-current="date"` 与「日期 · 分数 / 未完成」的 `aria-label`。
+- **测试**：`tests/daily.test.ts` 新增 4 项（日期换算、14 天窗口、跨年与钳制、非法分数），单元测试共 **123 项**；Playwright 桌面 E2E 新增「标题页 14 天日历」用例（共 13 项），并在每日通关返回标题与移动端展开日历无横向溢出中一并校验。
+
 ## [0.3.1] - 2026-12-20
 
 ### Added

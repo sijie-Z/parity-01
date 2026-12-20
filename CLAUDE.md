@@ -40,10 +40,10 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（119 项）
+npm test               # 仅单元测试（123 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（12 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（13 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
 npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 ```
@@ -92,3 +92,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-19：B3 续玩存档 —— 新增 `core/resume.ts`（`normalizeRunState` / `isResumable`）与 `save/storage.ts` 的 `loadRun` / `persistRun` / `clearRun`（键 `parity01.run.v1`）；标题页「继续上局」卡片、`App.persistActiveRun` / `resumeRun`；清层刷新可回到清层面板并选择模块；每日仅当天可续；单元测试 115 项、E2E 11 项。
 - 2026-12-19：D2 平衡模拟报告 —— 新增 `core/simulate.ts`（`runBalanceSimulation` / `renderBalanceReport`）与 `scripts/balance-report.ts`（`npm run report`、`tsx` 开发依赖）；30 种子 × 6 层基线可解率 100%、兜底 0、失血样本 3.3%；单元测试 119 项。
 - 2026-12-20：v0.3.1 单文件离线修复 —— `scripts/make-standalone.mjs` 内联构建 `play.html`（同时写入 `dist/index.html`、`dist/play.html` 与根目录 `play.html`）；根目录 `index.html` 在 `file://` 下跳转到 `play.html`；E2E 新增 `file://` 离线用例（共 12 项）。
+- 2026-12-20：B2 每日记录日历 —— `core/daily.ts` 新增 `dailyCalendar` / `dayKeyFromNumber` / `shiftDayKey`；标题页每日卡片可展开最近 14 天（7×2）记录日历（完成分数 / 未完成 / 今日待挑战）；单元测试 123 项、E2E 13 项。

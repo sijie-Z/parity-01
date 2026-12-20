@@ -146,6 +146,58 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#daily-best')).toHaveText(expectedScore);
     await expect(page.locator('#daily-state')).toBeVisible();
     await expect(page.locator('#btn-daily-label')).toHaveText('再次挑战今日回路');
+    await expect(page.locator('#daily-calendar-meta')).toHaveText('完成 1 天');
+    await page.locator('#daily-calendar summary').click();
+    const todayCell = page.locator(`.calendar-cell[data-day="${FIXED_DAY_KEY}"]`);
+    await expect(todayCell).toHaveAttribute('data-completed', 'true');
+    await expect(todayCell).toHaveAttribute('aria-current', 'date');
+    await expect(todayCell).toContainText(expectedScore);
+  });
+
+  test('shows the last 14 days of daily results in the title calendar', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'parity01.save.v1',
+        JSON.stringify({
+          version: 1,
+          settings: { sound: true },
+          progress: {
+            bestFree: 0,
+            dailyStreak: 1,
+            lastDailyDay: '2026-12-18',
+            dailyBest: { '2026-12-18': 1200, '2026-12-15': 860, '2026-12-05': 400 },
+            totalRuns: 3,
+            totalWins: 2,
+          },
+        }),
+      );
+    });
+    await page.goto('/');
+
+    const calendar = page.locator('#daily-calendar');
+    await expect(page.locator('#daily-calendar-meta')).toHaveText('完成 2 天');
+    const cells = page.locator('#daily-calendar-grid .calendar-cell');
+    await expect(page.locator('#daily-calendar-grid')).toBeHidden();
+    await calendar.locator('summary').click();
+    await expect(calendar).toHaveAttribute('open', '');
+    await expect(cells).toHaveCount(14);
+    await expect(cells.first()).toHaveAttribute('data-day', '2026-12-06');
+    await expect(cells.first()).toContainText('—');
+    await expect(cells.last()).toHaveAttribute('data-day', FIXED_DAY_KEY);
+    await expect(cells.last()).toHaveAttribute('aria-current', 'date');
+    await expect(cells.last()).toContainText('待挑战');
+
+    const yesterday = page.locator('.calendar-cell[data-day="2026-12-18"]');
+    await expect(yesterday).toHaveAttribute('data-completed', 'true');
+    await expect(yesterday).toContainText('1,200');
+    await expect(yesterday).toHaveAttribute('aria-label', /12月 18 日 · 1,200 分/);
+    const dec15 = page.locator('.calendar-cell[data-day="2026-12-15"]');
+    await expect(dec15).toHaveAttribute('data-completed', 'true');
+    await expect(dec15).toContainText('860');
+    const dec17 = page.locator('.calendar-cell[data-day="2026-12-17"]');
+    expect(await dec17.getAttribute('data-completed')).toBeNull();
+    await expect(dec17).toContainText('—');
+    await expect(page.locator('.calendar-cell[data-day="2026-12-05"]')).toHaveCount(0);
   });
 
   test('persists an in-progress run across reload and resumes it from the title', async ({ page }) => {

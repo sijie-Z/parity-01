@@ -2,6 +2,32 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-20 · B2 每日记录日历
+
+### 做了什么
+
+- **纯函数**（`src/core/daily.ts`）：新增 `dayKeyFromNumber` / `shiftDayKey` 做日期键算术（沿用 UTC 天数），`dailyCalendar(dailyBest, today, days = 14)` 以 `today` 为最后一天返回 `DailyCalendarCell[]`（`dayKey / month / day / completed / score / isToday`）；窗口钳制 1–60 天（非法天数回退 14），仅接受有限非负分数视为已完成。
+- **标题页 UI**：每日回路卡片在状态提示与主按钮之间新增原生 `<details id="daily-calendar">`，`summary` 左侧「每日记录 · 最近 14 天」、右侧 `#daily-calendar-meta` 显示「完成 N 天」或「尚无记录」；展开后 `<ol id="daily-calendar-grid">` 渲染 7 列 × 2 行共 14 格：日期 `M/D` + 最佳分数（已完成为黄绿，今天为青色描边；未完成显示 `—`，今天未完成显示「待挑战」）。每格写入 `data-day`、`data-completed`、`aria-current="date"` 与 `title` / `aria-label`（如「12月 18 日 · 1,200 分」「12月 19 日（今天） · 今日待挑战」）。`App.renderTitle()` 每次回到标题都会重建，通关后立即反映。
+- **样式**（`src/styles.css`）：`.daily-calendar` 折叠条 + 7 列网格；桌面与 390px 窄屏自适应，格子文字超长省略。展开箭头旋转遵循 `prefers-reduced-motion` 全局降级。
+- **测试**：`tests/daily.test.ts` 新增 4 项（共 123 项）；`e2e/game.desktop.spec.ts` 新增 1 项（预置 `dailyBest` 校验摘要「完成 2 天」、默认折叠、14 格、首格 / 今天 / 已完成 / 未完成 / 窗口外日期与 aria-label），并在完整每日通关后返回标题校验「完成 1 天」与今日格子显示分数；`e2e/game.mobile.spec.ts` 展开日历后仍无横向溢出。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 B2：每日回路是核心仪式感，但此前标题页只能看到连胜与今日最佳，看不出最近是否断签、哪几天拿过多少分。14 天日历直接复用 `progress.dailyBest`（已保留最近 30 天），不新增存档字段，也不破坏旧存档。
+- 用原生 `<details>` 而不是自绘弹层：默认收起不增加首屏负担，键盘与读屏原生可用；`<summary>` + `<ol>` 保持语义化。
+- 日期只从 `today` 反推（不读 `Date.now()`），纯函数可单测，跨月 / 跨年由 `dayNumber` 的 UTC 天数运算保证。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；12 个测试文件 / **123 项**单元测试全绿；覆盖率语句 91.58%、分支 87.14%、函数 94.59%、行 95.37%。
+- `npm run build`：成功，`Standalone single-file build ready: dist/index.html, dist/play.html, play.html (136.4 KB)`。
+- `npm run test:e2e`：**13 项**全绿（新增 1 项桌面日历用例；首轮仅因多元素 `toBeHidden` 断言写法失败，改为断言网格容器后重跑通过）；完整每日通关与移动端标题溢出用例通过。
+- 浏览器实测（`.scratch/calendar-shot.mjs` 对 `dist/play.html` 截图，Chromium）：1280×800 与 390×844 展开后均为 14 格、横向溢出 0（桌面格宽 56.8px / 移动 38.3px），已完成、未完成、今日描边与分数显示正常。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**A3** 分裂体 → **C1** 设置面板 → **B4** 操作记录与回放 → **D3** 楼层可视化脚本 → **C2** 色弱友好图案编码。
+
 ## 2026-12-20 · v0.3.1 修复：直接打开 index.html 只有裸 HTML → 单文件离线可玩
 
 ### 背景

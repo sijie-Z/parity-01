@@ -10,6 +10,8 @@ test.describe('PARITY//01 mobile flows', () => {
     await page.goto('/');
     await expect(page.locator('#btn-daily')).toBeVisible();
     await expect(page.locator('#seed-form')).toBeVisible();
+    await page.locator('#daily-calendar summary').tap();
+    await expect(page.locator('#daily-calendar-grid .calendar-cell')).toHaveCount(14);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });
