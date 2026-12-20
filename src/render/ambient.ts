@@ -15,12 +15,15 @@ interface DriftBit {
 export class AmbientBackground {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
-  private readonly reducedMotion: boolean;
+  private systemReducedMotion = false;
+  private forcedReducedMotion = false;
+  private reducedMotion = false;
   private bits: DriftBit[] = [];
   private width = 0;
   private height = 0;
   private dpr = 1;
   private running = false;
+  private raf = 0;
   private lastTime = 0;
   private clock = 0;
 
@@ -29,18 +32,53 @@ export class AmbientBackground {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('AmbientBackground: 2D context unavailable');
     this.ctx = ctx;
-    this.reducedMotion =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof window.matchMedia === 'function') {
+      const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+      this.systemReducedMotion = query.matches;
+      query.addEventListener?.('change', (event) => {
+        this.systemReducedMotion = event.matches;
+        this.syncMotion();
+      });
+    }
+    this.reducedMotion = this.systemReducedMotion;
     this.resize();
     window.addEventListener('resize', () => this.resize());
     if (this.reducedMotion) {
       this.draw();
     } else {
-      this.running = true;
-      this.lastTime = performance.now();
-      requestAnimationFrame(this.frame);
+      this.start();
     }
+  }
+
+  setForcedReducedMotion(forced: boolean): void {
+    if (this.forcedReducedMotion === forced) return;
+    this.forcedReducedMotion = forced;
+    this.syncMotion();
+  }
+
+  private syncMotion(): void {
+    const reduced = this.systemReducedMotion || this.forcedReducedMotion;
+    if (reduced === this.reducedMotion) return;
+    this.reducedMotion = reduced;
+    if (reduced) {
+      this.stop();
+      this.draw();
+    } else {
+      this.start();
+    }
+  }
+
+  private start(): void {
+    if (this.running) return;
+    this.running = true;
+    this.lastTime = performance.now();
+    this.raf = requestAnimationFrame(this.frame);
+  }
+
+  private stop(): void {
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
   }
 
   private resize(): void {
@@ -82,7 +120,7 @@ export class AmbientBackground {
       }
     }
     this.draw();
-    requestAnimationFrame(this.frame);
+    this.raf = requestAnimationFrame(this.frame);
   };
 
   private draw(): void {

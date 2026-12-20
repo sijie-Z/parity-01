@@ -2,7 +2,7 @@ import { Sfx } from '../audio/sfx';
 import { BALANCE } from '../core/balance';
 import { activeStreak, dailyCalendar, formatDayLabel, formatMonthDay, localDayKey } from '../core/daily';
 import { formatModuleList, MODULES, rollModuleChoices } from '../core/modules';
-import { applyRunResult, type SaveData } from '../core/progress';
+import { applyRunResult, type SaveData, type Settings } from '../core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../core/rating';
 import { isResumable } from '../core/resume';
 import { parseSeedCode, randomSeed, seedToCode } from '../core/rng';
@@ -28,6 +28,7 @@ export class App {
   private resultNewBest = false;
 
   private readonly sfx = new Sfx();
+  private readonly ambient: AmbientBackground;
   private readonly renderer: Renderer;
 
   private readonly screens: Record<Screen, HTMLElement> = {
@@ -39,7 +40,14 @@ export class App {
 
   private readonly brandBtn = byId<HTMLButtonElement>('brand-btn');
   private readonly soundBtn = byId<HTMLButtonElement>('sound-btn');
+  private readonly settingsBtn = byId<HTMLButtonElement>('settings-btn');
   private readonly helpBtn = byId<HTMLButtonElement>('help-btn');
+  private readonly settingsDialog = byId<HTMLDialogElement>('settings-dialog');
+  private readonly settingInputs: Record<keyof Settings, HTMLInputElement> = {
+    sound: byId<HTMLInputElement>('setting-sound'),
+    reducedMotion: byId<HTMLInputElement>('setting-reduced-motion'),
+    highContrast: byId<HTMLInputElement>('setting-high-contrast'),
+  };
   private readonly resumeCard = byId('resume-card');
   private readonly resumeSummary = byId('resume-summary');
   private readonly dailyCalendarMeta = byId('daily-calendar-meta');
@@ -92,11 +100,10 @@ export class App {
 
   constructor() {
     this.save = loadSave();
-    this.sfx.setEnabled(this.save.settings.sound);
-    new AmbientBackground(byId<HTMLCanvasElement>('ambient'));
+    this.ambient = new AmbientBackground(byId<HTMLCanvasElement>('ambient'));
     this.renderer = new Renderer(byId<HTMLCanvasElement>('board'));
+    this.applySettings();
     this.bindEvents();
-    this.updateSoundButton();
     this.renderTitle();
     this.showScreen('title');
   }
@@ -106,7 +113,14 @@ export class App {
   private bindEvents(): void {
     this.brandBtn.addEventListener('click', () => this.handleBrand());
     this.soundBtn.addEventListener('click', () => this.toggleSound());
+    this.settingsBtn.addEventListener('click', () => this.openSettings());
     this.helpBtn.addEventListener('click', () => this.handleHelpButton());
+    this.settingsDialog.addEventListener('close', () => this.blurActive());
+    for (const key of Object.keys(this.settingInputs) as (keyof Settings)[]) {
+      this.settingInputs[key].addEventListener('change', () => {
+        this.updateSetting(key, this.settingInputs[key].checked);
+      });
+    }
 
     byId<HTMLButtonElement>('btn-daily').addEventListener('click', () => {
       this.sfx.unlock();
@@ -222,15 +236,37 @@ export class App {
 
   private toggleSound(): void {
     const next = !this.save.settings.sound;
-    this.save = { ...this.save, settings: { ...this.save.settings, sound: next } };
-    persistSave(this.save);
-    this.sfx.setEnabled(next);
+    this.updateSetting('sound', next);
+    this.showToast(next ? '音效已开启' : '音效已关闭');
+  }
+
+  private applySettings(): void {
+    const { sound, reducedMotion, highContrast } = this.save.settings;
+    this.sfx.setEnabled(sound);
+    document.body.classList.toggle('reduce-motion', reducedMotion);
+    document.body.classList.toggle('high-contrast', highContrast);
+    this.ambient.setForcedReducedMotion(reducedMotion);
+    this.renderer.setForcedReducedMotion(reducedMotion);
     this.updateSoundButton();
-    if (next) {
+  }
+
+  private openSettings(): void {
+    for (const key of Object.keys(this.settingInputs) as (keyof Settings)[]) {
+      this.settingInputs[key].checked = this.save.settings[key];
+    }
+    this.blurActive();
+    this.settingsDialog.showModal();
+  }
+
+  private updateSetting(key: keyof Settings, value: boolean): void {
+    if (this.save.settings[key] === value) return;
+    this.save = { ...this.save, settings: { ...this.save.settings, [key]: value } };
+    persistSave(this.save);
+    this.applySettings();
+    if (key === 'sound' && value) {
       this.sfx.unlock();
       this.sfx.play('click');
     }
-    this.showToast(next ? '音效已开启' : '音效已关闭');
   }
 
   private updateSoundButton(): void {

@@ -61,7 +61,9 @@ export class Renderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly particles = new ParticleSystem();
   private readonly resizeObserver: ResizeObserver;
-  private reducedMotion: boolean;
+  private systemReducedMotion = false;
+  private forcedReducedMotion = false;
+  private reducedMotion = false;
 
   private state: RunState | null = null;
   private key = '';
@@ -88,15 +90,22 @@ export class Renderer {
     this.ctx = ctx;
     const motionQuery =
       typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    this.reducedMotion = motionQuery?.matches ?? false;
+    this.systemReducedMotion = motionQuery?.matches ?? false;
+    this.reducedMotion = this.systemReducedMotion;
     motionQuery?.addEventListener?.('change', (event) => {
-      this.reducedMotion = event.matches;
+      this.systemReducedMotion = event.matches;
+      this.reducedMotion = this.systemReducedMotion || this.forcedReducedMotion;
     });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.wrap);
     window.addEventListener('resize', () => this.resize());
     this.resize();
+  }
+
+  setForcedReducedMotion(forced: boolean): void {
+    this.forcedReducedMotion = forced;
+    this.reducedMotion = this.systemReducedMotion || this.forcedReducedMotion;
   }
 
   attach(state: RunState): void {
