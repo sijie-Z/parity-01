@@ -26,6 +26,7 @@
         </button>
         <div class="top-actions">
           <button id="sound-btn" class="chip-btn" type="button" aria-pressed="true">音效 开</button>
+          <button id="settings-btn" class="chip-btn" type="button" aria-haspopup="dialog">设置</button>
           <button id="help-btn" class="chip-btn" type="button">玩法</button>
         </div>
       </header>
@@ -96,6 +97,13 @@
                   </div>
                 </div>
                 <p id="daily-state" class="daily-state" hidden>今日回路已稳定 · 可再次挑战刷新分数</p>
+                <details id="daily-calendar" class="daily-calendar">
+                  <summary>
+                    <span class="calendar-title">每日记录 · 最近 14 天</span>
+                    <span id="daily-calendar-meta" class="calendar-meta">尚无记录</span>
+                  </summary>
+                  <ol id="daily-calendar-grid" class="calendar-grid" aria-label="最近 14 天每日回路记录"></ol>
+                </details>
                 <button id="btn-daily" class="btn btn-primary btn-block" type="button">
                   <span id="btn-daily-label">开始今日回路</span>
                   <span class="btn-arrow" aria-hidden="true">→</span>
@@ -142,7 +150,7 @@
             </section>
 
             <footer class="title-foot">
-              <span>v0.3.1 · MIT License</span>
+              <span>v0.4.0 · MIT License</span>
               <span class="sep">/</span>
               <span>方向键或 WASD 移动 · 空格原地翻转 · 支持触屏滑动</span>
             </footer>
@@ -262,7 +270,7 @@
                 </div>
                 <p class="next-rule">
                   <span class="next-rule-text"
-                    >闸门、干扰区、电容格、故障体、哨兵都按<b>下一次落点</b>的形态结算。</span
+                    >闸门、干扰区、电容格、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算。</span
                   >
                   <span id="next-flips" class="next-flips">本扇区剩余翻转：3 次</span>
                 </p>
@@ -324,6 +332,10 @@
                   <li>
                     <span class="glyph glyph-sentinel o" aria-hidden="true">1</span>
                     <span><b>哨兵 0 / 1</b>：不动；同行/列无遮挡且同号时射击 −1；同号走入击破 +50</span>
+                  </li>
+                  <li>
+                    <span class="glyph glyph-splitter o" aria-hidden="true">1</span>
+                    <span><b>分裂体 0 / 1</b>：不动；同号击破 +60，并在相邻空格分裂出 0 与 1 故障体</span>
                   </li>
                   <li>
                     <span class="glyph glyph-mote" aria-hidden="true">✦</span>
@@ -499,6 +511,18 @@
                   </div>
                 </li>
                 <li>
+                  <span class="glyph glyph-splitter o" aria-hidden="true">1</span>
+                  <div>
+                    <b>分裂体 0 / 1</b
+                    ><span
+                      >固定不动的双叶核心。以相同形态走入即可击破 +60
+                      分，但它会立刻按「上、右、下、左」顺序在相邻空格分裂出两只故障体（先 0 后
+                      1，当回合不行动）；四周没有可落脚的格子时直接湮灭。第 7
+                      扇区起出现（自由模式深层）。</span
+                    >
+                  </div>
+                </li>
+                <li>
                   <span class="glyph glyph-mote" aria-hidden="true">✦</span>
                   <div><b>数据核</b><span>可选收集品，每颗 +25 分。</span></div>
                 </li>
@@ -557,7 +581,7 @@
                   <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>。
                 </p>
                 <p>
-                  触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地。
+                  触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地；顶栏「设置」可开关音效、减少动态效果与高对比配色。
                 </p>
               </section>
             </div>
@@ -575,6 +599,57 @@
     </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <dialog id="settings-dialog" class="dialog settings-dialog" aria-labelledby="settings-title">
+      <form method="dialog">
+        <p class="mode-kicker">SETTINGS</p>
+        <h2 id="settings-title">设置</h2>
+        <p class="dialog-text">调整会立即生效，并保存在本机浏览器中。</p>
+        <div class="settings-list">
+          <label class="setting-row" for="setting-sound">
+            <span class="setting-text">
+              <b id="setting-sound-label">音效</b>
+              <small>移动、收集、击破与受击的合成提示音。</small>
+            </span>
+            <span class="switch">
+              <input id="setting-sound" type="checkbox" aria-labelledby="setting-sound-label" />
+              <i aria-hidden="true"></i>
+            </span>
+          </label>
+          <label class="setting-row" for="setting-reduced-motion">
+            <span class="setting-text">
+              <b id="setting-reduced-motion-label">减少动态效果</b>
+              <small>关闭震屏、环境背景漂移与界面过渡；系统偏好始终生效。</small>
+            </span>
+            <span class="switch">
+              <input
+                id="setting-reduced-motion"
+                type="checkbox"
+                aria-labelledby="setting-reduced-motion-label"
+              />
+              <i aria-hidden="true"></i>
+            </span>
+          </label>
+          <label class="setting-row" for="setting-high-contrast">
+            <span class="setting-text">
+              <b id="setting-high-contrast-label">高对比配色</b>
+              <small>加深背景、提亮形态色与边框，弱光或强光下更易辨认。</small>
+            </span>
+            <span class="switch">
+              <input
+                id="setting-high-contrast"
+                type="checkbox"
+                aria-labelledby="setting-high-contrast-label"
+              />
+              <i aria-hidden="true"></i>
+            </span>
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button id="settings-close" class="btn btn-primary" type="submit" value="close">完成</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
       <form method="dialog">

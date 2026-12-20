@@ -2,6 +2,88 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-21 · C1 设置面板 — 音效、减少动态效果与高对比配色
+
+### 做了什么
+
+- **设置模型**：`core/progress.ts` 的 `Settings` 扩展为 `{ sound, reducedMotion, highContrast }`，默认 `true / false / false`；`normalizeSave` 为旧存档缺失字段补默认值，非布尔值回退默认。
+- **设置面板**：顶栏新增「设置」按钮（`#settings-btn`），打开原生 `<dialog id="settings-dialog">`：三行开关（音效、减少动态效果、高对比配色），每行有标题与说明文字；支持点击整行切换、键盘 `Space` 切换与 `Esc` / 「完成」关闭；对话框打开时 `input.ts` 暂停游戏键盘输入。顶栏「音效 开 / 关」按钮与面板中的音效开关共享 `settings.sound`，即时同步；音效开启时播放点击反馈。
+- **即时应用**：`App.applySettings()` 统一把设置同步到 `Sfx`、`body.reduce-motion` / `body.high-contrast` 类、`AmbientBackground.setForcedReducedMotion` 与 `Renderer.setForcedReducedMotion`。环境背景与渲染器都以「系统 `prefers-reduced-motion` || 用户强制」计算有效值，并监听系统偏好变化；环境背景的 rAF 循环现在可停止 / 恢复（`start` / `stop` / `syncMotion`），开启减少动态后立即停在当前帧并继续响应窗口尺寸变化。
+- **样式**：`body.reduce-motion` 镜像系统减少动态的 CSS 规则（动画 / 过渡缩短、滚动改为瞬时）；`body.high-contrast` 覆盖主题变量（更黑背景、纯白文字、更亮且对比更高的 0 / 1 / 危险 / 出口色、更强边框），叠加棋盘 `filter: contrast(1.12) brightness(1.12) saturate(1.1)`、压暗环境背景 50% 与不透明顶栏按钮 / 对话框；设置面板开关用自绘 `.switch`（隐藏原生 checkbox、可见焦点环）。
+- **文档**：README 新增「设置」小节；帮助页操作卡补充设置说明；`ARCHITECTURE.md` 更新 `Settings` 结构、UI 状态机（设置）、渲染 / 环境背景可访问性与测试说明；ROADMAP 勾选 C1 并更新推荐顺序；CHANGELOG `[Unreleased]` 追加条目；CLAUDE.md 更新测试计数。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 C1：把音效、减少动态效果与高对比配色集中管理，且对旧存档零破坏。
+- 用 `settings` 布尔值而不是三态 `system / on / off`：默认行为保持跟随系统，开关只表达「强制减少动态」，语义简单、UI 只需一个开关；与系统偏好取或保证系统级无障碍设置始终优先。
+- 高对比以 CSS 变量 + 棋盘滤镜为主，不改动画布绘制代码，就能同时覆盖标题页、游戏 HUD、结算、帮助与对话框；减少动态通过可停止的 rAF 循环实现真正停帧，而非仅隐藏。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；12 个测试文件 / **132 项**单元测试全绿；覆盖率语句 91.43%、分支 87.07%、函数 94.30%、行 95.60%。
+- `npm run build`：成功，`Standalone single-file build ready: dist/index.html, dist/play.html, play.html (146.9 KB)`。
+- `npm run test:e2e`：**14 项**全部通过（42.2s）；新增「applies and persists display settings from the settings dialog」用例（三项开关即时生效、`body` 类名、棋盘滤镜、存档、刷新保持、关闭与恢复默认）。
+- 浏览器实测（开发服务器）：桌面打开设置面板截图确认三行开关与说明排版；切换后 `body.className = "reduce-motion high-contrast"`、存档写入 `{ highContrast: true, reducedMotion: true, sound: true }`、棋盘滤镜生效；高对比标题页截图正常；375×812 移动端标题三按钮不换行、设置面板宽 339px 居中且无横向溢出；清空存档重载后恢复默认。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**B4** 操作记录与回放 → **D3** 楼层可视化脚本 → **C2** 色弱友好图案编码 → **A4** 相位传送门 → **D5** 性能与体积预算。
+- `Unreleased` 已累积 B2 每日记录日历、A3 分裂体、C1 设置面板，可择机切 `release/v0.4.0` 发布。
+
+## 2026-12-21 · A3 分裂体（Splitter）— 击破后一分为二的深层敌人
+
+### 做了什么
+
+- **核心规则**：`EnemyKind` 增加 `splitter`；新增 `SpawnedEnemy` 与事件 `{ type: 'enemiesSpawned'; from; spawned }`；`BALANCE.score.splitterKill = 60`、`splitterKillValueFor(modules)`（猎手协议同样 +20）。击破分裂体（同号走入）后，按固定 `CARDINALS` 顺序（上、右、下、左）检查其相邻格，取前两个可落脚格（非 `wall / void / gate / exit`、无其他敌人、非当前玩家位置；玩家刚离开的旧格此时已空出，可以使用），依次生成形态 0、形态 1 的故障体，`id` 从 `max(3000, 现有最大 id) + 1` 递增；可落脚格不足时按顺序尽量生成，0 个则直接湮灭。`applyAction` 在行动开始时记录 `actingIds`，敌人阶段只处理这些「本回合开始前已存在」的敌人，因此新分裂出的故障体当回合不行动、下一回合才正常追击 / 攻击。分裂体本身在敌人阶段不移动也不攻击，并会像其他敌人一样挡住错号攻击与移动。
+- **生成器**：`floorParams.splitters` 为第 7–9 层各 1 个、第 10 层起 2 个（`id` 从 3000 起，确定性出现）；放置条件与哨兵一致（距起点 ≥ 4，备用 3；与所有敌人间隔 ≥ 2；不占物品 / 特殊格）。第 1–6 层（每日回路）参数不变，已有每日种子与 E2E 计划不受影响；求解器继续把初始敌人视为静态障碍并验证可解性。
+- **渲染与音效**：`drawSplitterBody` 绘制双叶圆形身体（两个随呼吸胀缩的圆形细胞核 + 形态数字 + 可击破发光 / 相邻准星框）；`handleEvents` 处理 `enemiesSpawned`：击破点扩散环与粒子、每个新故障体处对应形态色环与爆发、下方飘出「分裂 / 湮灭」字样并触发震屏；`sfx.ts` 新增 `split` 音效（两段上行三角波）并映射事件。
+- **界面与数据兼容**：侧栏图例与帮助页新增分裂体条目（含 `.glyph-splitter.z/.o` 双圆点样式）；NEXT FORM 说明加入分裂体；`normalizeRunState` 接受 `splitter` 敌人；平衡模拟报告新增「分裂体」列与 `avgSplitters` 统计，兜底识别把 `params.splitters > 0` 计入。
+- **测试**：`tests/helpers.ts` 新增地图字符 `p/q`（形态 0/1 分裂体）；`tests/rules.test.ts` 新增 6 项分裂体测试（不动/不攻击/错号阻挡、按上→右固定顺序分裂为先 0 后 1 且新故障体当回合不行动、下一回合正常命中/抵消、跳过墙并使用玩家旧格、四周封死时湮灭、仅一格可用时生成单只 + 猎手加成、不覆盖闸门 / 出口 / 墙）；`tests/generator.test.ts` 校验 7–10 层故障体 / 哨兵 / 分裂体数量与可解性；`tests/resume.test.ts` 与 `tests/simulate.test.ts` 同步。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 A3：给 7 层以上的自由模式深层增加「击杀的代价」——分裂体本身没有直接威胁，但处理它会产生两只形态相反的故障体，玩家需要考虑击杀时机、站位（避免新故障体立刻贴身）或干脆绕开；每日 6 层不受影响，难度曲线保持平滑。
+- 固定方向顺序 + 先 0 后 1 + 递增 id：分裂结果完全确定，便于单元测试与后续回放；新故障体当回合不行动（`actingIds` 快照）避免「刚击破就立刻被两只新敌人夹击」的不可读体验。
+- 首版把分裂体定为固定不动，与哨兵（视线）、故障体（追击）形成三种清晰的行为类型；求解器无需扩展（它从不击破敌人），生成器只在深层加入即可保持 30 种子 × 6 层质量红线不变。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；12 个测试文件 / **131 项**单元测试全绿；覆盖率语句 91.43%、分支 86.88%、函数 94.30%、行 95.60%。
+- `npm run build`：成功，`Standalone single-file build ready: dist/index.html, dist/play.html, play.html (140.5 KB)`。
+- `npm run test:e2e`：**13 项**全部通过（26.0 秒）；每日 6 层、续玩、离线单文件、移动端等用例不受影响。
+- 浏览器实测（开发服务器 + 调试句柄，自由模式 `seed=1` 第 7 层）：截图确认双叶分裂体渲染与可击破发光；玩家从 (3,6) 向下击破 (3,7) 的分裂体后，`kills=1`、`score=60`、完整度保持 4（新故障体未当回合行动），列表新增 `id 3001` 形态 0 于 (3,6) 与 `id 3002` 形态 1 于 (3,8)，与固定方向顺序一致。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**C1** 设置面板 → **B4** 操作记录与回放 → **D3** 楼层可视化脚本 → **C2** 色弱友好图案编码 → **A4** 相位传送门。
+- 当前 `Unreleased` 已包含 B2 日历与 A3 分裂体；后续累积到合适体量再切 `release/v0.4.0` 发布。
+
+## 2026-12-20 · B2 每日记录日历
+
+### 做了什么
+
+- **纯函数**（`src/core/daily.ts`）：新增 `dayKeyFromNumber` / `shiftDayKey` 做日期键算术（沿用 UTC 天数），`dailyCalendar(dailyBest, today, days = 14)` 以 `today` 为最后一天返回 `DailyCalendarCell[]`（`dayKey / month / day / completed / score / isToday`）；窗口钳制 1–60 天（非法天数回退 14），仅接受有限非负分数视为已完成。
+- **标题页 UI**：每日回路卡片在状态提示与主按钮之间新增原生 `<details id="daily-calendar">`，`summary` 左侧「每日记录 · 最近 14 天」、右侧 `#daily-calendar-meta` 显示「完成 N 天」或「尚无记录」；展开后 `<ol id="daily-calendar-grid">` 渲染 7 列 × 2 行共 14 格：日期 `M/D` + 最佳分数（已完成为黄绿，今天为青色描边；未完成显示 `—`，今天未完成显示「待挑战」）。每格写入 `data-day`、`data-completed`、`aria-current="date"` 与 `title` / `aria-label`（如「12月 18 日 · 1,200 分」「12月 19 日（今天） · 今日待挑战」）。`App.renderTitle()` 每次回到标题都会重建，通关后立即反映。
+- **样式**（`src/styles.css`）：`.daily-calendar` 折叠条 + 7 列网格；桌面与 390px 窄屏自适应，格子文字超长省略。展开箭头旋转遵循 `prefers-reduced-motion` 全局降级。
+- **测试**：`tests/daily.test.ts` 新增 4 项（共 123 项）；`e2e/game.desktop.spec.ts` 新增 1 项（预置 `dailyBest` 校验摘要「完成 2 天」、默认折叠、14 格、首格 / 今天 / 已完成 / 未完成 / 窗口外日期与 aria-label），并在完整每日通关后返回标题校验「完成 1 天」与今日格子显示分数；`e2e/game.mobile.spec.ts` 展开日历后仍无横向溢出。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 B2：每日回路是核心仪式感，但此前标题页只能看到连胜与今日最佳，看不出最近是否断签、哪几天拿过多少分。14 天日历直接复用 `progress.dailyBest`（已保留最近 30 天），不新增存档字段，也不破坏旧存档。
+- 用原生 `<details>` 而不是自绘弹层：默认收起不增加首屏负担，键盘与读屏原生可用；`<summary>` + `<ol>` 保持语义化。
+- 日期只从 `today` 反推（不读 `Date.now()`），纯函数可单测，跨月 / 跨年由 `dayNumber` 的 UTC 天数运算保证。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；12 个测试文件 / **123 项**单元测试全绿；覆盖率语句 91.58%、分支 87.14%、函数 94.59%、行 95.37%。
+- `npm run build`：成功，`Standalone single-file build ready: dist/index.html, dist/play.html, play.html (136.4 KB)`。
+- `npm run test:e2e`：**13 项**全绿（新增 1 项桌面日历用例；首轮仅因多元素 `toBeHidden` 断言写法失败，改为断言网格容器后重跑通过）；完整每日通关与移动端标题溢出用例通过。
+- 浏览器实测（`.scratch/calendar-shot.mjs` 对 `dist/play.html` 截图，Chromium）：1280×800 与 390×844 展开后均为 14 格、横向溢出 0（桌面格宽 56.8px / 移动 38.3px），已完成、未完成、今日描边与分数显示正常。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**A3** 分裂体 → **C1** 设置面板 → **B4** 操作记录与回放 → **D3** 楼层可视化脚本 → **C2** 色弱友好图案编码。
+
 ## 2026-12-20 · v0.3.1 修复：直接打开 index.html 只有裸 HTML → 单文件离线可玩
 
 ### 背景

@@ -1,8 +1,8 @@
 import { Sfx } from '../audio/sfx';
 import { BALANCE } from '../core/balance';
-import { activeStreak, formatMonthDay, localDayKey } from '../core/daily';
+import { activeStreak, dailyCalendar, formatDayLabel, formatMonthDay, localDayKey } from '../core/daily';
 import { formatModuleList, MODULES, rollModuleChoices } from '../core/modules';
-import { applyRunResult, type SaveData } from '../core/progress';
+import { applyRunResult, type SaveData, type Settings } from '../core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../core/rating';
 import { isResumable } from '../core/resume';
 import { parseSeedCode, randomSeed, seedToCode } from '../core/rng';
@@ -28,6 +28,7 @@ export class App {
   private resultNewBest = false;
 
   private readonly sfx = new Sfx();
+  private readonly ambient: AmbientBackground;
   private readonly renderer: Renderer;
 
   private readonly screens: Record<Screen, HTMLElement> = {
@@ -39,9 +40,18 @@ export class App {
 
   private readonly brandBtn = byId<HTMLButtonElement>('brand-btn');
   private readonly soundBtn = byId<HTMLButtonElement>('sound-btn');
+  private readonly settingsBtn = byId<HTMLButtonElement>('settings-btn');
   private readonly helpBtn = byId<HTMLButtonElement>('help-btn');
+  private readonly settingsDialog = byId<HTMLDialogElement>('settings-dialog');
+  private readonly settingInputs: Record<keyof Settings, HTMLInputElement> = {
+    sound: byId<HTMLInputElement>('setting-sound'),
+    reducedMotion: byId<HTMLInputElement>('setting-reduced-motion'),
+    highContrast: byId<HTMLInputElement>('setting-high-contrast'),
+  };
   private readonly resumeCard = byId('resume-card');
   private readonly resumeSummary = byId('resume-summary');
+  private readonly dailyCalendarMeta = byId('daily-calendar-meta');
+  private readonly dailyCalendarGrid = byId('daily-calendar-grid');
 
   private readonly gameMode = byId('game-mode');
   private readonly gameSector = byId('game-sector');
@@ -90,11 +100,10 @@ export class App {
 
   constructor() {
     this.save = loadSave();
-    this.sfx.setEnabled(this.save.settings.sound);
-    new AmbientBackground(byId<HTMLCanvasElement>('ambient'));
+    this.ambient = new AmbientBackground(byId<HTMLCanvasElement>('ambient'));
     this.renderer = new Renderer(byId<HTMLCanvasElement>('board'));
+    this.applySettings();
     this.bindEvents();
-    this.updateSoundButton();
     this.renderTitle();
     this.showScreen('title');
   }
@@ -104,7 +113,14 @@ export class App {
   private bindEvents(): void {
     this.brandBtn.addEventListener('click', () => this.handleBrand());
     this.soundBtn.addEventListener('click', () => this.toggleSound());
+    this.settingsBtn.addEventListener('click', () => this.openSettings());
     this.helpBtn.addEventListener('click', () => this.handleHelpButton());
+    this.settingsDialog.addEventListener('close', () => this.blurActive());
+    for (const key of Object.keys(this.settingInputs) as (keyof Settings)[]) {
+      this.settingInputs[key].addEventListener('change', () => {
+        this.updateSetting(key, this.settingInputs[key].checked);
+      });
+    }
 
     byId<HTMLButtonElement>('btn-daily').addEventListener('click', () => {
       this.sfx.unlock();
@@ -220,15 +236,37 @@ export class App {
 
   private toggleSound(): void {
     const next = !this.save.settings.sound;
-    this.save = { ...this.save, settings: { ...this.save.settings, sound: next } };
-    persistSave(this.save);
-    this.sfx.setEnabled(next);
+    this.updateSetting('sound', next);
+    this.showToast(next ? '音效已开启' : '音效已关闭');
+  }
+
+  private applySettings(): void {
+    const { sound, reducedMotion, highContrast } = this.save.settings;
+    this.sfx.setEnabled(sound);
+    document.body.classList.toggle('reduce-motion', reducedMotion);
+    document.body.classList.toggle('high-contrast', highContrast);
+    this.ambient.setForcedReducedMotion(reducedMotion);
+    this.renderer.setForcedReducedMotion(reducedMotion);
     this.updateSoundButton();
-    if (next) {
+  }
+
+  private openSettings(): void {
+    for (const key of Object.keys(this.settingInputs) as (keyof Settings)[]) {
+      this.settingInputs[key].checked = this.save.settings[key];
+    }
+    this.blurActive();
+    this.settingsDialog.showModal();
+  }
+
+  private updateSetting(key: keyof Settings, value: boolean): void {
+    if (this.save.settings[key] === value) return;
+    this.save = { ...this.save, settings: { ...this.save.settings, [key]: value } };
+    persistSave(this.save);
+    this.applySettings();
+    if (key === 'sound' && value) {
       this.sfx.unlock();
       this.sfx.play('click');
     }
-    this.showToast(next ? '音效已开启' : '音效已关闭');
   }
 
   private updateSoundButton(): void {
@@ -277,6 +315,8 @@ export class App {
     byId('total-runs').textContent = String(progress.totalRuns);
     byId<HTMLInputElement>('seed-input').value = '';
 
+    this.renderDailyCalendar(today, progress.dailyBest);
+
     const saved = loadRun();
     const resumable = saved !== null && isResumable(saved, today);
     if (saved !== null && !resumable) clearRun();
@@ -290,6 +330,36 @@ export class App {
       const suffix = saved.phase === 'floorClear' ? ' · 扇区已清除' : '';
       this.resumeSummary.textContent = `${modeLabel} · ${sectorLabel}${suffix} · 得分 ${formatScore(saved.score)}`;
     }
+  }
+
+  private renderDailyCalendar(today: string, dailyBest: Record<string, number>): void {
+    const cells = dailyCalendar(dailyBest, today);
+    const completedCount = cells.filter((cell) => cell.completed).length;
+    this.dailyCalendarMeta.textContent = completedCount > 0 ? `完成 ${completedCount} 天` : '尚无记录';
+    this.dailyCalendarGrid.replaceChildren(
+      ...cells.map((cell) => {
+        const item = document.createElement('li');
+        item.className = 'calendar-cell';
+        item.classList.toggle('is-completed', cell.completed);
+        item.classList.toggle('is-today', cell.isToday);
+        item.dataset.day = cell.dayKey;
+        if (cell.completed) item.dataset.completed = 'true';
+        if (cell.isToday) item.setAttribute('aria-current', 'date');
+        const valueText = cell.score !== null ? formatScore(cell.score) : cell.isToday ? '待挑战' : '—';
+        const statusText = cell.score !== null ? `${valueText} 分` : cell.isToday ? '今日待挑战' : '未完成';
+        const label = `${formatDayLabel(cell.dayKey)}${cell.isToday ? '（今天）' : ''} · ${statusText}`;
+        item.setAttribute('aria-label', label);
+        item.title = label;
+        const date = document.createElement('span');
+        date.className = 'calendar-date';
+        date.textContent = `${cell.month}/${cell.day}`;
+        const value = document.createElement('span');
+        value.className = 'calendar-value';
+        value.textContent = valueText;
+        item.append(date, value);
+        return item;
+      }),
+    );
   }
 
   private resumeRun(): void {

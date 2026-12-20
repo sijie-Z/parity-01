@@ -1,6 +1,6 @@
 # 架构设计
 
-> 适用版本：v0.3.1（2026-12-20，含单文件离线版 `play.html`；功能基线 v0.3.0）
+> 适用版本：v0.4.0（2026-12-21）
 
 ## 1. 目标与约束
 
@@ -54,13 +54,13 @@ flowchart LR
 核心类型在 `src/core/types.ts`：
 
 - `Parity = 0 | 1`。
-- `FloorState`：单个扇区的完整快照——扁平的 `tiles` 数组、玩家、敌人（故障体 / 哨兵）、物品、出口位置、出口开关、回合数、本层完整度损失 `integrityLost`、总数统计。
+- `FloorState`：单个扇区的完整快照——扁平的 `tiles` 数组、玩家、敌人（故障体 / 哨兵 / 分裂体）、物品、出口位置、出口开关、回合数、本层完整度损失 `integrityLost`、总数统计。
 - `RunState`：整局快照——模式、种子、每日日期键、当前层、目标层数（自由模式为 `null`）、已选模块 `modules: ModuleId[]`、本层缓冲是否已触发 `bufferUsed`、已清除扇区记录 `floorLog: FloorRecord[]`（`floor`、`steps`、`integrityLost`、`motesCollected/motesTotal`、`shardsCollected/shardsTotal`）、累计分数/步数/收集数、阶段 `playing | floorClear | gameOver | won`。
 - `ModuleId = 'stabilizer' | 'pulse' | 'greedy' | 'hunter' | 'buffer'`；模块元数据、确定性三选一与效果计算集中在 `core/modules.ts`。
 - `Grade = 'S' | 'A' | 'B' | 'C'`；每日评级、每层评价与步数预算集中在 `core/rating.ts`（纯函数，不依赖 UI）。
 - `core/resume.ts`：`normalizeRunState(raw)` 对 JSON 解析后的整局快照做逐字段校验（版本、模式与日期、计数、模块、楼层记录、棋盘尺寸与图块、玩家、敌人、物品、出口、阶段必须是 `playing | floorClear`），返回 `RunState` 或 `null`；`isResumable(state, today)` 判定可续条件（自由模式始终可续，每日模式仅当天，且未结束）。
 - `Action = 'up' | 'down' | 'left' | 'right' | 'wait'`。
-- `GameEvent`：`move`、`wait`、`blocked`、`shard`、`mote`、`charge`、`exitOpen`、`hurt`、`absorbed`、`enemyKilled`、`enemyFizzle`、`enemyMove`、`exitLocked`、`floorClear`、`win`、`gameOver`。
+- `GameEvent`：`move`、`wait`、`blocked`、`shard`、`mote`、`charge`、`exitOpen`、`hurt`、`absorbed`、`enemyKilled`、`enemiesSpawned`、`enemyFizzle`、`enemyMove`、`exitLocked`、`floorClear`、`win`、`gameOver`。
 - `Transition = { state, events }`。
 
 所有状态都是可 `structuredClone` 的普通对象/数组，方便测试、未来做存档续玩与回放。
@@ -73,20 +73,22 @@ flowchart LR
 - 模块选择只在层间发生：`advanceFloor(state, moduleChoice?)` 只接受 `rollModuleChoices(state.seed, state.floorNumber)` 给出的三个模块之一；未提供的选项被忽略，每日终层不产生选择。`bufferUsed` 在每次进入新层时重置为 `false`。
 - 棋盘是棋盘染色网格且每次移动必翻转形态，因此只有「原地翻转」能改变玩家相对于格色的相位——这正是翻转次数成为资源的原因。
 - 出口只有在 `remainingShards === 0` 时打开；`floorClear` 只在「出口已开且玩家踏入」时进入。
-- 敌人按 `id` 顺序依次行动。故障体（`glitch`）每回合 BFS 向玩家走一步，不能穿过墙与闸门，但玩家站在闸门上时仍可被相邻故障体攻击；哨兵（`sentinel`）固定不动，只沿无遮挡的同行 / 同列射击。
+- 敌人按 `id` 顺序依次行动。故障体（`glitch`）每回合 BFS 向玩家走一步，不能穿过墙与闸门，但玩家站在闸门上时仍可被相邻故障体攻击；哨兵（`sentinel`）固定不动，只沿无遮挡的同行 / 同列射击；分裂体（`splitter`）固定不动，被击破时分裂出两只形态相反的故障体。每个敌人阶段只处理本回合行动开始前已存在的敌人（`actingIds`），分裂出的新故障体下一回合才行动。
 
 ## 4. 回合结算管线（`applyAction`）
 
 一次有效行动的固定顺序：
 
 1. **校验阶段**：`wait` 检查 `flips > 0`；方向行动用 `previewMove` 检查墙、闸门（按新形态）、目标格故障体（新形态不同则被弹开）。失败时只返回 `blocked` 事件，原状态不变。
-2. **玩家阶段**：新形态 `nextParity = 1 - parity`。方向行动先处理击破（同形态走入敌人 → 移除、`kills+1`、故障体 `+killValueFor(modules)`、哨兵 `+sentinelKillValueFor(modules)`；基础分 40 / 50，每个猎手协议 +20），再移动；`wait` 扣 1 次翻转。`steps` 与 `turn` 递增，产生 `move` / `wait` 事件。
+2. **玩家阶段**：新形态 `nextParity = 1 - parity`。方向行动先处理击破（同形态走入敌人 → 移除、`kills+1`、故障体 `+killValueFor(modules)`、哨兵 `+sentinelKillValueFor(modules)`、分裂体 `+splitterKillValueFor(modules)`；基础分 40 / 50 / 60，每个猎手协议 +20），再移动；`wait` 扣 1 次翻转。`steps` 与 `turn` 递增，产生 `move` / `wait` 事件。
+   - **分裂体分裂**：击破分裂体并完成移动后，按固定方向顺序 `CARDINALS`（上、右、下、左）检查其相邻格，取前两个可落脚格（非 `wall / void / gate / exit`、无其他敌人、非玩家当前位置；玩家刚离开的旧格此时已空出，可使用），依次生成形态 0、形态 1 的故障体，`id` 从 `max(3000, 现有最大 id) + 1` 递增；可用格不足 2 个时按顺序尽量生成，0 个则直接湮灭。随后产生 `enemiesSpawned` 事件（含 `from` 与实际 `spawned` 列表）。
 3. **落点图块**：按新形态结算。
    - 干扰区同号：经统一伤害函数 `applyDamage` 结算。若拥有缓冲核心且本层尚未触发，第一次伤害被完全吸收（消耗 `bufferUsed`，产生 `absorbed`）并将完整度损失压低到 0；否则完整度 −1，产生 `hurt`；归零则立即 `gameOver` 并返回（不再有敌人阶段）。
    - 电容格同号且未充能：充能、`+20`，产生 `charge`。
 4. **拾取**：校验位 `+50`、剩余数减一；归零时打开出口并产生 `exitOpen`。数据核 `+moteValueFor(modules)`（基础 25，每个数据贪婪 +10）。
 5. **出口**：站在出口且已开 → `floorClear`，加 `100 × floorNumber` 分，并向 `next.floorLog` 追加本层记录（`steps = floor.turn`、`integrityLost = floor.integrityLost`、本层已收集的数据核 / 校验位数与总数），随后返回。出口未开时，方向行动踏入会产生 `exitLocked`。
-6. **敌人阶段**（按 `id` 顺序）：
+6. **敌人阶段**（仅处理 `actingIds` 中的敌人，即本回合行动前已存在的敌人）：
+   - **分裂体**：不移动也不攻击，直接跳过。
    - **哨兵**：不移动。若哨兵形态 === 玩家当前形态，且 `hasLineOfSight(floor, 哨兵, 玩家)`（同行或同列，中间无墙 / void / 闸门；目标格不阻挡）→ 走 `applyDamage(next, 'sentinel')`；否则无事发生。
    - **故障体**：对每个存活故障体做 BFS（墙、`gate` 阻挡；玩家所在格始终视为可达目标，其他敌人视为占位）。
    - 路径长度为 1（相邻）：若故障体形态 === 玩家当前形态 → 走 `applyDamage(next, 'glitch')`（缓冲核心同样吸收本层第一次伤害，否则玩家 −1 完整度，归零则 `gameOver`）；否则 `enemyFizzle`。
@@ -122,7 +124,7 @@ flowchart LR
 5. **干扰区**：2–3 格连通小片，同片同形态，避开起点 2 格内与出口邻格。
 6. **电容格**：彼此尽量分散，形态随机，`spent=false`。
 7. **校验位**：以「起点、出口、已放置校验位」为锚点，按 `2 × 最近锚点距离 + 距起点距离` 排序，在前 25% 中随机选取，保证分散。
-8. **数据核**与**敌人**：故障体距起点 ≥ 4、彼此间隔 ≥ 2，形态交替分布；哨兵在第 4–6 层各 1 个、第 7 层起 2 个，同样距起点 ≥ 4 且与所有敌人间隔 ≥ 2（`id` 从 2000 起，故障体从 1000 起）。两者都不占用任何物品 / 特殊格。
+8. **数据核**与**敌人**：故障体距起点 ≥ 4、彼此间隔 ≥ 2，形态交替分布；哨兵在第 4–6 层各 1 个、第 7 层起 2 个（`id` 从 2000 起）；分裂体在第 7–9 层各 1 个、第 10 层起 2 个（`id` 从 3000 起）。三类敌人均距起点 ≥ 4（退而求其次 ≥ 3）且彼此间隔 ≥ 2，不占用任何物品 / 特殊格。
 9. **可解性校验**：交给 `solveFloor`。
 
 ### 求解器（`core/solver.ts`）
@@ -137,7 +139,7 @@ flowchart LR
 
 ### 平衡模拟（`core/simulate.ts` + `scripts/balance-report.ts`）
 
-- `runBalanceSimulation({ seeds, floors, baseSeed })`（参数钳制为 seeds 1–200、floors 1–12）对每个 `seed = deriveSeed(baseSeed, "sim:<i>")` 生成第 1–floors 层并调用 `solveFloor`，按层聚合：内墙 / 闸门 / 干扰格 / 电容 / 故障体 / 哨兵 / 校验位 / 数据核的平均数量、可解数、静态失血样本占比、平均失血、平均步数与平均翻转次数（平均步数 / 翻转按已解样本计）。
+- `runBalanceSimulation({ seeds, floors, baseSeed })`（参数钳制为 seeds 1–200、floors 1–12）对每个 `seed = deriveSeed(baseSeed, "sim:<i>")` 生成第 1–floors 层并调用 `solveFloor`，按层聚合：内墙 / 闸门 / 干扰格 / 电容 / 故障体 / 哨兵 / 分裂体 / 校验位 / 数据核的平均数量、可解数、静态失血样本占比、平均失血、平均步数与平均翻转次数（平均步数 / 翻转按已解样本计）。
 - 通过「空房间缺配」特征识别兜底楼层（`gates = capacitors = enemies = 0` 且物品 ≤ 2，而该层参数本应有结构 / 更多物品），报告兜底数量。
 - `renderBalanceReport(report)` 输出纯 Markdown（标题、参数摘要、汇总与每层表格），不写文件；`scripts/balance-report.ts` 只做 CLI 参数解析（`--seeds`、`--floors`、`--base-seed`、`--out`），默认输出到 stdout。基线：30 种子 × 6 层 → 可解率 100%、兜底 0、失血样本 3.3%，平均步数 14.9 → 31.4、平均翻转 0.2 → 0.9。
 
@@ -148,12 +150,12 @@ flowchart LR
 - **尺寸**：容器为正方形，`ResizeObserver` 触发重设 canvas 像素尺寸（DPR 上限 2）与棋盘几何；格子尺寸由可用空间自动计算，支持 9/11/13 尺寸。
 - **平滑**：玩家与故障体保存平滑坐标，每帧以 `1 - e^(-24·dt)` 插值到逻辑位置；新层淡入 0.36 秒。
 - **棋盘图块**：地面使用极低透明度的棋盘染色（帮助判断格色/相位），墙、闸门、干扰区、电容格、出口与物品均为程序化矢量绘制。
-- **「下一次落点」高亮**：绘制层直接读取 `previewMove`、`flip(player.parity)` 与 `hasLineOfSight`。同号的闸门/电容/敌人发亮；同号干扰区变为危险红框并显示 `-1`；可走的相邻格描边；相邻且可击破的敌人显示准星框。哨兵绘制为带十字刻度与镜环的方形炮台，当它能在你的下一次行动后命中时（形态相同且有视线），会向玩家画出一条红色虚线预射线并闪烁警告环。
+- **「下一次落点」高亮**：绘制层直接读取 `previewMove`、`flip(player.parity)` 与 `hasLineOfSight`。同号的闸门/电容/敌人发亮；同号干扰区变为危险红框并显示 `-1`；可走的相邻格描边；相邻且可击破的敌人显示准星框。哨兵绘制为带十字刻度与镜环的方形炮台，当它能在你的下一次行动后命中时（形态相同且有视线），会向玩家画出一条红色虚线预射线并闪烁警告环；分裂体绘制为双叶核心（两个随呼吸胀缩的圆形细胞核，暗示被击破后会一分为二），`enemiesSpawned` 事件触发「分裂 / 湮灭」飘字、扩散环与粒子，并播放分裂音效。
 - **粒子**：`ParticleSystem` 用格子坐标保存 `dot / ring / text` 三类粒子，绘制时换算为像素；`handleEvents` 按事件类型触发爆发、文字与震屏。
-- **可访问性**：`prefers-reduced-motion` 会关闭震屏、缩小发光并减少/取消 CSS 动画；棋盘带随状态更新的 `aria-label`，HUD 数值同步到 DOM。
+- **可访问性**：`prefers-reduced-motion` 或设置面板的「减少动态效果」会关闭震屏、缩小发光并减少/取消 CSS 动画（`Renderer.setForcedReducedMotion` 与系统偏好取或，可运行时切换）；高对比配色通过 `body.high-contrast` 覆盖主题变量并增强棋盘对比度；棋盘带随状态更新的 `aria-label`，HUD 数值同步到 DOM。
 - 所有主题色、字体栈集中在 `render/theme.ts`，与 `styles.css` 中的 CSS 变量保持一致（0 青色、1 琥珀色、危险粉红、出口黄绿）。
 
-环境背景 `render/ambient.ts` 是独立的固定全屏 canvas：柔和的双色光晕、缓慢移动的暗网格与漂浮的 0/1 比特；同样尊重减少动态偏好。
+环境背景 `render/ambient.ts` 是独立的固定全屏 canvas：柔和的双色光晕、缓慢移动的暗网格与漂浮的 0/1 比特；同样尊重减少动态偏好，`setForcedReducedMotion` 可在运行时停止 / 恢复漂移动画。
 
 ### 构建与单文件离线版
 
@@ -174,6 +176,7 @@ flowchart LR
 - **失败**：`gameOver` 后延迟 760ms 展示结算，让受击粒子与震屏播完；若此时确认弹窗打开则顺延。
 - **结算**：`recordResultIfNeeded` 只执行一次，合并进度并写入 `localStorage`，随后停止渲染循环。每日通关时调用 `dailyRating(state)` 渲染评级徽章、得分拆解 `formatGradeDetail` 与 `floorRatings(state)` 的每层评价芯片；自由模式或未通关时不显示评级区。复制战绩文本同步包含 `评级 X` 与 `每层评价 …` 行。`copyText` 对 `navigator.clipboard.writeText` 设置 800ms 超时，超时或失败时退回 `execCommand('copy')`，避免按钮卡在未响应状态。
 - **帮助**：记录来源屏幕，关闭后原路返回（游戏进度保持不变）。
+- **设置**：顶栏「设置」打开原生 `<dialog>` 面板，三项开关（音效 `sound`、减少动态效果 `reducedMotion`、高对比配色 `highContrast`）改动后立即写入存档并调用 `App.applySettings()`：同步 `Sfx`、`body.reduce-motion` / `body.high-contrast` 类、`AmbientBackground` 与 `Renderer` 的强制减少动态状态；顶栏「音效 开 / 关」按钮与其共享同一份 `settings.sound`。对话框打开时全局键盘输入暂停，`Esc` 原生关闭。
 - **退出**：游戏中点击品牌、退出按钮或按 `Esc` 打开原生 `<dialog>` 确认；确认后清除续玩快照并返回标题（取消则继续游戏）。
 
 输入层 `ui/input.ts`：
@@ -192,7 +195,7 @@ flowchart LR
 ```ts
 {
   version: 1,
-  settings: { sound: boolean },
+  settings: { sound: boolean, reducedMotion: boolean, highContrast: boolean },
   progress: {
     bestFree: number,
     dailyStreak: number,
@@ -206,7 +209,8 @@ flowchart LR
 
 - `applyRunResult` 是纯函数：自由模式取最高分；每日模式仅通关时更新连胜与当日最佳；失败只增加 `totalRuns`。
 - 连胜规则（`core/daily.ts`）：同日重复通关不重复计数；上次完成日是昨天则 +1；否则重置为 1。标题页显示「有效连胜」——上次完成日早于昨天则显示 0。
-- `normalizeSave` 对未知/损坏数据做逐字段校验与回退；`save/storage.ts` 捕获 `localStorage` 不可用与 JSON 解析错误，始终返回可用存档。
+- 每日记录日历（`core/daily.ts`）：`dailyCalendar(dailyBest, today, days = 14)` 以 `today` 为最后一天生成 `DailyCalendarCell[]`（`dayKey / month / day / completed / score / isToday`）；`dayKeyFromNumber` / `shiftDayKey` 用 UTC 天数做日期键换算，窗口钳制 1–60 天（非法天数回退 14），只有有限非负分数视为已完成。标题页 `#daily-calendar` 是原生 `<details>`，摘要行 `#daily-calendar-meta` 显示「完成 N 天」或「尚无记录」；展开后 `<ol id="daily-calendar-grid">` 渲染 7×2 小方格，每个 `li.calendar-cell` 带 `data-day`、`data-completed`、`is-today`（`aria-current="date"`）与完整 `aria-label`，`App.renderTitle()` 每次返回标题时重建。
+- `normalizeSave` 对未知/损坏数据做逐字段校验与回退；`settings` 的 `sound` / `reducedMotion` / `highContrast` 缺省分别为 `true / false / false`（旧存档缺失字段自动补齐，非布尔值回退默认）；`save/storage.ts` 捕获 `localStorage` 不可用与 JSON 解析错误，始终返回可用存档。
 
 ### 续玩快照（`parity01.run.v1`）
 
@@ -218,27 +222,27 @@ flowchart LR
 ## 10. 测试策略
 
 - `tests/rng.test.ts`：确定性、范围、洗牌不修改入参、种子码往返。
-- `tests/daily.test.ts`：日期键、跨月/跨年相邻判断、连胜与有效连胜。
+- `tests/daily.test.ts`：日期键、跨月/跨年相邻判断、连胜与有效连胜、14 天记录日历（窗口、跨月 / 跨年、窗口钳制、零分保留、非法分数忽略）。
 - `tests/solver.test.ts`：寻路、故障体阻挡、伤害预算、翻转次数上限。
 - `tests/generator.test.ts`：参数随深度增长、确定性、结构约束、5 个种子 × 8 层可解性、30 个种子 × 6 层「零兜底」质量测试、每日同图。
 - `tests/modules.test.ts`：三选一确定性、选项不重复且随种子/层变化、模块元数据、效果叠加、展示格式。
-- `tests/rules.test.ts`：移动/翻转/阻挡、闸门、干扰区与死亡、电容一次性、校验位与出口锁、故障体击破/反击/抵消/移动/被闸门阻挡、哨兵（视线判定、同行/同列射击、墙与闸门遮挡、斜向不命中、同号击破 +50、猎手加成、缓冲核心吸收）、预览、层间推进与每日胜利，以及层间模块（记录合法选项、忽略未提供选项与终层选择、五类效果与叠加、缓冲吸收与防致命一击、跨层重置）。`tests/helpers.ts` 提供 ASCII 地图 DSL（`# . S E 0 1 x y c d a m g h s t`，其中 `s/t` 为形态 0/1 的哨兵）。
-- `tests/progress.test.ts`：自由/每日成绩合并、连胜与断签、最佳分保护、30 天裁剪、损坏存档归一化。
+- `tests/rules.test.ts`：移动/翻转/阻挡、闸门、干扰区与死亡、电容一次性、校验位与出口锁、故障体击破/反击/抵消/移动/被闸门阻挡、哨兵（视线判定、同行/同列射击、墙与闸门遮挡、斜向不命中、同号击破 +50、猎手加成、缓冲核心吸收）、分裂体（固定不动与错号阻挡、按上/右/下/左顺序分裂为先 0 后 1 两只故障体、新分裂故障体当回合不行动、旧格可作分裂位、无空格湮灭、单空格只生成一只、跳过墙 / 闸门 / 出口、猎手加成）、预览、层间推进与每日胜利，以及层间模块（记录合法选项、忽略未提供选项与终层选择、五类效果与叠加、缓冲吸收与防致命一击、跨层重置）。`tests/helpers.ts` 提供 ASCII 地图 DSL（`# . S E 0 1 x y c d a m g h s t p q`，`s/t` 为形态 0/1 哨兵，`p/q` 为形态 0/1 分裂体）。
+- `tests/progress.test.ts`：自由/每日成绩合并、连胜与断签、最佳分保护、30 天裁剪、损坏存档归一化、设置项默认值与非法值回退。
 - `tests/storage.test.ts`：存档与续玩快照的读写往返、清除、损坏 JSON 回退、局部字段归一化、存储抛错时不崩溃。
 - `tests/rating.test.ts`：步数预算、仅对通关每日返回评级、S/A/B/C 各档边界（完整度、数据核比例、步数）、稳压器扩展完整度上限、得分拆解文本、每层评价与无数据核楼层。
 - `tests/resume.test.ts`：真实自由 / 每日快照的 JSON 往返与行为一致性、`floorClear` 快照（含模块与楼层记录）、拒绝非对象 / 版本 / 模式 / 日期 / 阶段 / 计数 / 模块 / 图块 / 玩家 / 敌人 / 物品 / 出口等非法字段，以及 `isResumable` 的同日、隔日与已结束规则。
 - `tests/share.test.ts`：各阶段清除层数、每日 / 自由模式战绩分享文本与种子码、评级与每层评价行（未通关 / 自由模式不出现）、已装配模块行。
-- `tests/simulate.test.ts`：确定性、早期楼层 100% 可解且 0 兜底、按层平均配置（闸门 / 故障体 / 哨兵 / 校验位）、参数钳制、Markdown 报告结构与行数（describe 级超时 30s）。
+- `tests/simulate.test.ts`：确定性、早期楼层 100% 可解且 0 兜底、按层平均配置（闸门 / 故障体 / 哨兵 / 分裂体 / 校验位）与深层分裂体均值、参数钳制、Markdown 报告结构与行数（describe 级超时 30s）。
 
-当前共 **119 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（D2 后实测语句 91.48%、分支 87.00%、函数 94.48%、行 95.31%）。
+当前共 **132 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（C1 后实测语句 91.43%、分支 87.07%、函数 94.30%、行 95.60%）。
 
 ### E2E（Playwright）
 
-`e2e/` 对**生产构建**（`vite preview`）运行 12 项测试，分 `desktop`（1280×800）与 `mobile`（390×844，触摸）两个项目：
+`e2e/` 对**生产构建**（`vite preview`）运行 14 项测试，分 `desktop`（1280×800）与 `mobile`（390×844，触摸）两个项目：
 
 - `e2e/helpers.ts`：在 Node 侧直接导入纯函数核心，以固定日期的每日种子运行加权 A* 规划器得到整局 6 层的动作序列（以及用于失败流程的 BFS「速死」序列）；`buildDailyPlan(dayKey, pickIndices?)` 同时记录每层三选一候选、按指定位置选择模块并调用 `advanceFloor(state, pick)`。规划器在行动前用 `previewMove` 剪枝、使用精简状态键与加权启发式（权重 4），将带模块的整局规划控制在约 10–15 秒；不依赖浏览器内的 DEV 调试钩子，也不在运行时搜索。`stateKey` 包含 `bufferUsed`，确保缓冲消耗与否不会被错误合并。
-- `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层，核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、结算分数/步数/完整度/模块/评级徽章与每层芯片、`localStorage` 连胜与最佳分、复制战绩、返回标题；另外覆盖自定义种子校验、自由模式开局与退出确认、完整度归零结算、帮助页状态保持、音效开关持久化，以及续玩流程（行动中刷新 → 标题「继续上局」→ 恢复 HUD 与形态 → 确认退出后清除快照；清层后刷新 → 恢复清层面板 → 选择模块进入下一层）；并通过 `file://` 直接打开 `dist/play.html` 验证单文件离线版（样式已加载、可开局移动 / 翻转、控制台零报错），再打开根目录 `index.html` 验证自动跳转到 `play.html`。
-- `e2e/game.mobile.spec.ts`：验证无横向溢出、NEXT 卡片位于棋盘上方，方向键、点按棋盘、翻转按钮与滑动输入的组合，以及翻转次数耗尽后的禁用状态与退出弹窗。
+- `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层，核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、结算分数/步数/完整度/模块/评级徽章与每层芯片、`localStorage` 连胜与最佳分、复制战绩、返回标题与日历「完成 1 天」/ 今日格子；另外覆盖标题页 14 天日历（预置 `dailyBest` → 默认折叠、摘要、14 格、完成 / 未完成 / 今天 / 窗口外日期与 aria-label）、自定义种子校验、自由模式开局与退出确认、完整度归零结算、帮助页状态保持、音效开关持久化、设置面板（三项开关即时生效、`body` 类名与棋盘对比度、存档写入、刷新后保持、关闭与恢复默认），以及续玩流程（行动中刷新 → 标题「继续上局」→ 恢复 HUD 与形态 → 确认退出后清除快照；清层后刷新 → 恢复清层面板 → 选择模块进入下一层）；并通过 `file://` 直接打开 `dist/play.html` 验证单文件离线版（样式已加载、可开局移动 / 翻转、控制台零报错），再打开根目录 `index.html` 验证自动跳转到 `play.html`。
+- `e2e/game.mobile.spec.ts`：验证无横向溢出（含展开 14 天日历后 14 格可见）、NEXT 卡片位于棋盘上方，方向键、点按棋盘、翻转按钮与滑动输入的组合，以及翻转次数耗尽后的禁用状态与退出弹窗。
 
 CI（`.github/workflows/ci.yml`）把 `lint`（格式 + ESLint + 类型）、`unit`（覆盖率）、`build`、`e2e` 拆成 4 个必需检查；`e2e` 复用 `build` 上传的 `dist` 工件，失败时上传 Playwright 报告。本地对应命令：`npm run check`、`npm run build`、`npm run test:e2e`。
 

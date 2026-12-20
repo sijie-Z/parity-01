@@ -3,6 +3,8 @@ import type { RunState } from './types';
 
 export interface Settings {
   sound: boolean;
+  reducedMotion: boolean;
+  highContrast: boolean;
 }
 
 export interface Progress {
@@ -23,7 +25,7 @@ export interface SaveData {
 export function defaultSave(): SaveData {
   return {
     version: 1,
-    settings: { sound: true },
+    settings: { sound: true, reducedMotion: false, highContrast: false },
     progress: {
       bestFree: 0,
       dailyStreak: 0,
@@ -99,6 +101,8 @@ export function normalizeSave(raw: unknown): SaveData {
     version: 1,
     settings: {
       sound: typeof settings.sound === 'boolean' ? settings.sound : true,
+      reducedMotion: typeof settings.reducedMotion === 'boolean' ? settings.reducedMotion : false,
+      highContrast: typeof settings.highContrast === 'boolean' ? settings.highContrast : false,
     },
     progress: {
       bestFree: nonNegativeNumber(progress.bestFree, 0),

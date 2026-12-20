@@ -13,6 +13,7 @@ describe('floor generator', () => {
     expect(floorParams(1).size).toBe(9);
     expect(floorParams(1).enemies).toBe(0);
     expect(floorParams(1).sentinels).toBe(0);
+    expect(floorParams(1).splitters).toBe(0);
     expect(floorParams(1).shards).toBe(1);
     expect(floorParams(3).sentinels).toBe(0);
     expect(floorParams(4).sentinels).toBe(1);
@@ -20,8 +21,11 @@ describe('floor generator', () => {
     expect(floorParams(6).shards).toBe(3);
     expect(floorParams(6).enemies).toBe(3);
     expect(floorParams(6).sentinels).toBe(1);
+    expect(floorParams(6).splitters).toBe(0);
     expect(floorParams(7).size).toBe(13);
     expect(floorParams(7).sentinels).toBe(2);
+    expect(floorParams(7).splitters).toBe(1);
+    expect(floorParams(10).splitters).toBe(2);
   });
 
   it('is deterministic for the same seed and floor', () => {
@@ -81,14 +85,17 @@ describe('floor generator', () => {
           expect(tiles[enemy.pos.y * width + enemy.pos.x]!.type).toBe('floor');
           expect(manhattan(enemy.pos, player.pos)).toBeGreaterThanOrEqual(3);
           expect([0, 1]).toContain(enemy.parity);
-          expect(['glitch', 'sentinel']).toContain(enemy.kind);
+          expect(['glitch', 'sentinel', 'splitter']).toContain(enemy.kind);
         }
         const glitches = floor.enemies.filter((enemy) => enemy.kind === 'glitch');
         const sentinels = floor.enemies.filter((enemy) => enemy.kind === 'sentinel');
+        const splitters = floor.enemies.filter((enemy) => enemy.kind === 'splitter');
         expect(glitches.length).toBeLessThanOrEqual(params.enemies);
         if (floorNumber >= 2) expect(glitches.length).toBeGreaterThan(0);
         expect(sentinels.length).toBeLessThanOrEqual(params.sentinels);
         if (floorNumber >= 4) expect(sentinels.length).toBeGreaterThan(0);
+        expect(splitters.length).toBeLessThanOrEqual(params.splitters);
+        if (floorNumber >= 7) expect(splitters.length).toBeGreaterThan(0);
         expect(new Set(floor.enemies.map((enemy) => enemy.id)).size).toBe(floor.enemies.length);
 
         expect(floor.exitOpen).toBe(false);
@@ -114,8 +121,24 @@ describe('floor generator', () => {
         expect(floor.motesTotal, `seed ${seed} floor ${floorNumber} motes`).toBe(params.motes);
         const glitchCount = floor.enemies.filter((enemy) => enemy.kind === 'glitch').length;
         const sentinelCount = floor.enemies.filter((enemy) => enemy.kind === 'sentinel').length;
+        const splitterCount = floor.enemies.filter((enemy) => enemy.kind === 'splitter').length;
         expect(glitchCount, `seed ${seed} floor ${floorNumber} glitches`).toBe(params.enemies);
         expect(sentinelCount, `seed ${seed} floor ${floorNumber} sentinels`).toBe(params.sentinels);
+        expect(splitterCount, `seed ${seed} floor ${floorNumber} splitters`).toBe(params.splitters);
+        expect(solveFloor(floor, BALANCE.generator.maxSolveHpLoss).solved).toBe(true);
+      }
+    }
+  });
+
+  it('places splitters on deep floors while keeping every floor solvable', () => {
+    for (let seed = 1; seed <= 10; seed += 1) {
+      for (let floorNumber = 7; floorNumber <= 10; floorNumber += 1) {
+        const floor = generateFloor(seed * 7919, floorNumber);
+        const params = floorParams(floorNumber);
+        const count = (kind: string): number => floor.enemies.filter((enemy) => enemy.kind === kind).length;
+        expect(count('glitch'), `seed ${seed} floor ${floorNumber} glitches`).toBe(params.enemies);
+        expect(count('sentinel'), `seed ${seed} floor ${floorNumber} sentinels`).toBe(params.sentinels);
+        expect(count('splitter'), `seed ${seed} floor ${floorNumber} splitters`).toBe(params.splitters);
         expect(solveFloor(floor, BALANCE.generator.maxSolveHpLoss).solved).toBe(true);
       }
     }

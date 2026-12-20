@@ -146,6 +146,58 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#daily-best')).toHaveText(expectedScore);
     await expect(page.locator('#daily-state')).toBeVisible();
     await expect(page.locator('#btn-daily-label')).toHaveText('再次挑战今日回路');
+    await expect(page.locator('#daily-calendar-meta')).toHaveText('完成 1 天');
+    await page.locator('#daily-calendar summary').click();
+    const todayCell = page.locator(`.calendar-cell[data-day="${FIXED_DAY_KEY}"]`);
+    await expect(todayCell).toHaveAttribute('data-completed', 'true');
+    await expect(todayCell).toHaveAttribute('aria-current', 'date');
+    await expect(todayCell).toContainText(expectedScore);
+  });
+
+  test('shows the last 14 days of daily results in the title calendar', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'parity01.save.v1',
+        JSON.stringify({
+          version: 1,
+          settings: { sound: true },
+          progress: {
+            bestFree: 0,
+            dailyStreak: 1,
+            lastDailyDay: '2026-12-18',
+            dailyBest: { '2026-12-18': 1200, '2026-12-15': 860, '2026-12-05': 400 },
+            totalRuns: 3,
+            totalWins: 2,
+          },
+        }),
+      );
+    });
+    await page.goto('/');
+
+    const calendar = page.locator('#daily-calendar');
+    await expect(page.locator('#daily-calendar-meta')).toHaveText('完成 2 天');
+    const cells = page.locator('#daily-calendar-grid .calendar-cell');
+    await expect(page.locator('#daily-calendar-grid')).toBeHidden();
+    await calendar.locator('summary').click();
+    await expect(calendar).toHaveAttribute('open', '');
+    await expect(cells).toHaveCount(14);
+    await expect(cells.first()).toHaveAttribute('data-day', '2026-12-06');
+    await expect(cells.first()).toContainText('—');
+    await expect(cells.last()).toHaveAttribute('data-day', FIXED_DAY_KEY);
+    await expect(cells.last()).toHaveAttribute('aria-current', 'date');
+    await expect(cells.last()).toContainText('待挑战');
+
+    const yesterday = page.locator('.calendar-cell[data-day="2026-12-18"]');
+    await expect(yesterday).toHaveAttribute('data-completed', 'true');
+    await expect(yesterday).toContainText('1,200');
+    await expect(yesterday).toHaveAttribute('aria-label', /12月 18 日 · 1,200 分/);
+    const dec15 = page.locator('.calendar-cell[data-day="2026-12-15"]');
+    await expect(dec15).toHaveAttribute('data-completed', 'true');
+    await expect(dec15).toContainText('860');
+    const dec17 = page.locator('.calendar-cell[data-day="2026-12-17"]');
+    expect(await dec17.getAttribute('data-completed')).toBeNull();
+    await expect(dec17).toContainText('—');
+    await expect(page.locator('.calendar-cell[data-day="2026-12-05"]')).toHaveCount(0);
   });
 
   test('persists an in-progress run across reload and resumes it from the title', async ({ page }) => {
@@ -351,5 +403,58 @@ test.describe('PARITY//01 desktop flows', () => {
     await page.click('#sound-btn');
     await expect(page.locator('#sound-btn')).toHaveText('音效 开');
     expect((await readSave(page))?.settings.sound).toBe(true);
+  });
+
+  test('applies and persists display settings from the settings dialog', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#settings-dialog')).not.toBeVisible();
+    await page.click('#settings-btn');
+    await expect(page.locator('#settings-dialog')).toBeVisible();
+    await expect(page.locator('#setting-sound')).toBeChecked();
+    await expect(page.locator('#setting-reduced-motion')).not.toBeChecked();
+    await expect(page.locator('#setting-high-contrast')).not.toBeChecked();
+
+    await page.locator('#setting-reduced-motion-label').click();
+    await page.locator('#setting-high-contrast-label').click();
+    await page.locator('#setting-sound-label').click();
+    await expect(page.locator('#setting-reduced-motion')).toBeChecked();
+    await expect(page.locator('#setting-high-contrast')).toBeChecked();
+    await expect(page.locator('#setting-sound')).not.toBeChecked();
+    await expect(page.locator('body')).toHaveClass(/reduce-motion/);
+    await expect(page.locator('body')).toHaveClass(/high-contrast/);
+    await expect(page.locator('#sound-btn')).toHaveText('音效 关');
+    expect((await readSave(page))?.settings).toEqual({
+      sound: false,
+      reducedMotion: true,
+      highContrast: true,
+    });
+    const filter = await page.locator('#board').evaluate((el) => getComputedStyle(el).filter);
+    expect(filter).not.toBe('none');
+
+    await page.click('#settings-close');
+    await expect(page.locator('#settings-dialog')).not.toBeVisible();
+
+    await page.reload();
+    await expect(page.locator('body')).toHaveClass(/reduce-motion/);
+    await expect(page.locator('body')).toHaveClass(/high-contrast/);
+    await expect(page.locator('#sound-btn')).toHaveText('音效 关');
+    await page.click('#settings-btn');
+    await expect(page.locator('#setting-reduced-motion')).toBeChecked();
+    await expect(page.locator('#setting-high-contrast')).toBeChecked();
+    await expect(page.locator('#setting-sound')).not.toBeChecked();
+
+    await page.locator('#setting-reduced-motion-label').click();
+    await page.locator('#setting-high-contrast-label').click();
+    await page.locator('#setting-sound-label').click();
+    await expect(page.locator('body')).not.toHaveClass(/reduce-motion/);
+    await expect(page.locator('body')).not.toHaveClass(/high-contrast/);
+    await expect(page.locator('#sound-btn')).toHaveText('音效 开');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#settings-dialog')).not.toBeVisible();
+    expect((await readSave(page))?.settings).toEqual({
+      sound: true,
+      reducedMotion: false,
+      highContrast: false,
+    });
   });
 });

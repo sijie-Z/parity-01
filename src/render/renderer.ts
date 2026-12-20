@@ -61,7 +61,9 @@ export class Renderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly particles = new ParticleSystem();
   private readonly resizeObserver: ResizeObserver;
-  private reducedMotion: boolean;
+  private systemReducedMotion = false;
+  private forcedReducedMotion = false;
+  private reducedMotion = false;
 
   private state: RunState | null = null;
   private key = '';
@@ -88,15 +90,22 @@ export class Renderer {
     this.ctx = ctx;
     const motionQuery =
       typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    this.reducedMotion = motionQuery?.matches ?? false;
+    this.systemReducedMotion = motionQuery?.matches ?? false;
+    this.reducedMotion = this.systemReducedMotion;
     motionQuery?.addEventListener?.('change', (event) => {
-      this.reducedMotion = event.matches;
+      this.systemReducedMotion = event.matches;
+      this.reducedMotion = this.systemReducedMotion || this.forcedReducedMotion;
     });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.wrap);
     window.addEventListener('resize', () => this.resize());
     this.resize();
+  }
+
+  setForcedReducedMotion(forced: boolean): void {
+    this.forcedReducedMotion = forced;
+    this.reducedMotion = this.systemReducedMotion || this.forcedReducedMotion;
   }
 
   attach(state: RunState): void {
@@ -328,6 +337,33 @@ export class Renderer {
           this.particles.ring(event.pos.x, event.pos.y, color, { size: 1.2, life: 0.5 });
           this.particles.text(event.pos.x, event.pos.y - 0.25, '击破', color, { size: 0.26 });
           this.shake = Math.max(this.shake, 5);
+          break;
+        }
+        case 'enemiesSpawned': {
+          this.particles.ring(event.from.x, event.from.y, COLORS.danger, { size: 1.35, life: 0.5 });
+          this.particles.burst(event.from.x, event.from.y, COLORS.danger, 12, {
+            speed: 3.4,
+            size: 0.07,
+            life: 0.55,
+            colors: [COLORS.danger, COLORS.one, COLORS.zero],
+          });
+          for (const child of event.spawned) {
+            const color = parityColor(child.parity);
+            this.particles.ring(child.pos.x, child.pos.y, color, { size: 0.8, life: 0.45 });
+            this.particles.burst(child.pos.x, child.pos.y, color, 8, {
+              speed: 2.6,
+              size: 0.06,
+              life: 0.45,
+            });
+          }
+          this.particles.text(
+            event.from.x,
+            event.from.y + 0.18,
+            event.spawned.length > 0 ? '分裂' : '湮灭',
+            event.spawned.length > 0 ? '#ffd3dd' : COLORS.muted,
+            { size: 0.25, life: 0.9, rise: 0.55 },
+          );
+          this.shake = Math.max(this.shake, event.spawned.length > 0 ? 6 : 3);
           break;
         }
         case 'enemyFizzle': {
@@ -880,6 +916,8 @@ export class Renderer {
 
     if (enemy.kind === 'sentinel') {
       this.drawSentinelBody(ctx, floor, enemy, parity, armed, cx, cy, t);
+    } else if (enemy.kind === 'splitter') {
+      this.drawSplitterBody(ctx, enemy, parity, armed, cx, cy, t);
     } else {
       const radius = cell * 0.32;
       const rot = t * 0.5 + enemy.id * 0.7;
@@ -1015,6 +1053,55 @@ export class Renderer {
       cy + cell * 0.01,
       `800 ${Math.round(cell * 0.34)}px ${FONT_DISPLAY}`,
       parityAlpha(parity, armed ? 1 : 0.8),
+    );
+  }
+
+  private drawSplitterBody(
+    ctx: CanvasRenderingContext2D,
+    enemy: Enemy,
+    parity: Parity,
+    armed: boolean,
+    cx: number,
+    cy: number,
+    t: number,
+  ): void {
+    const { cell } = this.geom;
+    const radius = cell * 0.34;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#0a0f1e';
+    if (armed) {
+      ctx.shadowColor = parityAlpha(parity, 0.8);
+      ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 4 + enemy.id));
+    }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = Math.max(1.8, cell * 0.045);
+    ctx.strokeStyle = parityAlpha(parity, armed ? 1 : 0.65);
+    ctx.stroke();
+
+    // Two lobes drifting apart: a visual hint that this enemy divides when defeated.
+    const swell = cell * (0.105 + 0.03 * Math.sin(t * 3 + enemy.id));
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(cx + side * swell, cy, cell * 0.13, 0, Math.PI * 2);
+      ctx.fillStyle = parityAlpha(parity, 0.26);
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, cell * 0.028);
+      ctx.strokeStyle = parityAlpha(parity, 0.72);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    drawText(
+      ctx,
+      String(parity),
+      cx,
+      cy + cell * 0.01,
+      `800 ${Math.round(cell * 0.34)}px ${FONT_DISPLAY}`,
+      parityAlpha(parity, armed ? 1 : 0.85),
     );
   }
 

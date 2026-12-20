@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   activeStreak,
+  dailyCalendar,
+  dayKeyFromNumber,
   dayNumber,
   formatDayLabel,
   formatMonthDay,
@@ -8,6 +10,7 @@ import {
   localDayKey,
   nextStreak,
   seedForDay,
+  shiftDayKey,
 } from '../src/core/daily';
 
 describe('daily helpers', () => {
@@ -46,5 +49,65 @@ describe('daily helpers', () => {
   it('formats labels', () => {
     expect(formatMonthDay('2026-12-01')).toEqual({ month: '12月', day: '01' });
     expect(formatDayLabel('2026-01-09')).toBe('1月 9 日');
+  });
+
+  it('shifts day keys across month and year boundaries', () => {
+    expect(shiftDayKey('2026-12-31', 1)).toBe('2027-01-01');
+    expect(shiftDayKey('2027-01-01', -1)).toBe('2026-12-31');
+    expect(shiftDayKey('2026-03-01', -1)).toBe('2026-02-28');
+    expect(dayKeyFromNumber(dayNumber('2026-12-19'))).toBe('2026-12-19');
+  });
+
+  it('builds a 14-day calendar ending today from dailyBest', () => {
+    const cells = dailyCalendar({ '2026-12-19': 1234, '2026-12-15': 860, '2026-12-05': 400 }, '2026-12-19');
+    expect(cells).toHaveLength(14);
+    expect(cells[0]).toEqual({
+      dayKey: '2026-12-06',
+      month: 12,
+      day: 6,
+      completed: false,
+      score: null,
+      isToday: false,
+    });
+    expect(cells[13]).toEqual({
+      dayKey: '2026-12-19',
+      month: 12,
+      day: 19,
+      completed: true,
+      score: 1234,
+      isToday: true,
+    });
+    expect(cells.find((cell) => cell.dayKey === '2026-12-15')).toMatchObject({
+      completed: true,
+      score: 860,
+    });
+    expect(cells.some((cell) => cell.dayKey === '2026-12-05')).toBe(false);
+    expect(cells.filter((cell) => cell.isToday)).toHaveLength(1);
+  });
+
+  it('spans month boundaries, keeps zero scores, and clamps the window size', () => {
+    const cells = dailyCalendar({ '2026-12-31': 800, '2027-01-01': 0 }, '2027-01-03');
+    expect(cells[0]).toMatchObject({ dayKey: '2026-12-21', month: 12, day: 21 });
+    expect(cells.at(-1)).toMatchObject({ dayKey: '2027-01-03', month: 1, day: 3, isToday: true });
+    expect(cells.find((cell) => cell.dayKey === '2026-12-31')).toMatchObject({
+      completed: true,
+      score: 800,
+    });
+    expect(cells.find((cell) => cell.dayKey === '2027-01-01')).toMatchObject({
+      completed: true,
+      score: 0,
+    });
+    expect(dailyCalendar({}, '2026-12-19', 0)).toHaveLength(1);
+    expect(dailyCalendar({}, '2026-12-19', 999)).toHaveLength(60);
+    expect(dailyCalendar({}, '2026-12-19', 3.9)).toHaveLength(3);
+    expect(dailyCalendar({}, '2026-12-19', Number.NaN)).toHaveLength(14);
+  });
+
+  it('treats invalid stored scores as uncompleted days', () => {
+    const cells = dailyCalendar(
+      { '2026-12-19': Number.NaN, '2026-12-18': -5, '2026-12-17': Number.POSITIVE_INFINITY },
+      '2026-12-19',
+    );
+    expect(cells.every((cell) => !cell.completed && cell.score === null)).toBe(true);
   });
 });
