@@ -404,4 +404,57 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#sound-btn')).toHaveText('音效 开');
     expect((await readSave(page))?.settings.sound).toBe(true);
   });
+
+  test('applies and persists display settings from the settings dialog', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#settings-dialog')).not.toBeVisible();
+    await page.click('#settings-btn');
+    await expect(page.locator('#settings-dialog')).toBeVisible();
+    await expect(page.locator('#setting-sound')).toBeChecked();
+    await expect(page.locator('#setting-reduced-motion')).not.toBeChecked();
+    await expect(page.locator('#setting-high-contrast')).not.toBeChecked();
+
+    await page.locator('#setting-reduced-motion-label').click();
+    await page.locator('#setting-high-contrast-label').click();
+    await page.locator('#setting-sound-label').click();
+    await expect(page.locator('#setting-reduced-motion')).toBeChecked();
+    await expect(page.locator('#setting-high-contrast')).toBeChecked();
+    await expect(page.locator('#setting-sound')).not.toBeChecked();
+    await expect(page.locator('body')).toHaveClass(/reduce-motion/);
+    await expect(page.locator('body')).toHaveClass(/high-contrast/);
+    await expect(page.locator('#sound-btn')).toHaveText('音效 关');
+    expect((await readSave(page))?.settings).toEqual({
+      sound: false,
+      reducedMotion: true,
+      highContrast: true,
+    });
+    const filter = await page.locator('#board').evaluate((el) => getComputedStyle(el).filter);
+    expect(filter).not.toBe('none');
+
+    await page.click('#settings-close');
+    await expect(page.locator('#settings-dialog')).not.toBeVisible();
+
+    await page.reload();
+    await expect(page.locator('body')).toHaveClass(/reduce-motion/);
+    await expect(page.locator('body')).toHaveClass(/high-contrast/);
+    await expect(page.locator('#sound-btn')).toHaveText('音效 关');
+    await page.click('#settings-btn');
+    await expect(page.locator('#setting-reduced-motion')).toBeChecked();
+    await expect(page.locator('#setting-high-contrast')).toBeChecked();
+    await expect(page.locator('#setting-sound')).not.toBeChecked();
+
+    await page.locator('#setting-reduced-motion-label').click();
+    await page.locator('#setting-high-contrast-label').click();
+    await page.locator('#setting-sound-label').click();
+    await expect(page.locator('body')).not.toHaveClass(/reduce-motion/);
+    await expect(page.locator('body')).not.toHaveClass(/high-contrast/);
+    await expect(page.locator('#sound-btn')).toHaveText('音效 开');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#settings-dialog')).not.toBeVisible();
+    expect((await readSave(page))?.settings).toEqual({
+      sound: true,
+      reducedMotion: false,
+      highContrast: false,
+    });
+  });
 });

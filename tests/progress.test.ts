@@ -20,7 +20,7 @@ describe('progress model', () => {
   it('starts from a clean default save', () => {
     expect(defaultSave()).toEqual({
       version: 1,
-      settings: { sound: true },
+      settings: { sound: true, reducedMotion: false, highContrast: false },
       progress: {
         bestFree: 0,
         dailyStreak: 0,
@@ -119,7 +119,7 @@ describe('progress model', () => {
     });
     expect(normalized).toEqual({
       version: 1,
-      settings: { sound: false },
+      settings: { sound: false, reducedMotion: false, highContrast: false },
       progress: {
         bestFree: 750,
         dailyStreak: 3,
@@ -132,5 +132,20 @@ describe('progress model', () => {
 
     const badDay = normalizeSave({ progress: { lastDailyDay: 'yesterday' } });
     expect(badDay.progress.lastDailyDay).toBeNull();
+  });
+
+  it('defaults new settings for legacy saves and rejects non-boolean values', () => {
+    const legacy = normalizeSave({ version: 1, settings: { sound: false } });
+    expect(legacy.settings).toEqual({ sound: false, reducedMotion: false, highContrast: false });
+
+    const enabled = normalizeSave({
+      settings: { sound: true, reducedMotion: true, highContrast: true },
+    });
+    expect(enabled.settings).toEqual({ sound: true, reducedMotion: true, highContrast: true });
+
+    const invalid = normalizeSave({
+      settings: { sound: 'no', reducedMotion: 'yes', highContrast: 1 },
+    });
+    expect(invalid.settings).toEqual({ sound: true, reducedMotion: false, highContrast: false });
   });
 });

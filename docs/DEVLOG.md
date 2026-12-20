@@ -2,6 +2,34 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-21 · C1 设置面板 — 音效、减少动态效果与高对比配色
+
+### 做了什么
+
+- **设置模型**：`core/progress.ts` 的 `Settings` 扩展为 `{ sound, reducedMotion, highContrast }`，默认 `true / false / false`；`normalizeSave` 为旧存档缺失字段补默认值，非布尔值回退默认。
+- **设置面板**：顶栏新增「设置」按钮（`#settings-btn`），打开原生 `<dialog id="settings-dialog">`：三行开关（音效、减少动态效果、高对比配色），每行有标题与说明文字；支持点击整行切换、键盘 `Space` 切换与 `Esc` / 「完成」关闭；对话框打开时 `input.ts` 暂停游戏键盘输入。顶栏「音效 开 / 关」按钮与面板中的音效开关共享 `settings.sound`，即时同步；音效开启时播放点击反馈。
+- **即时应用**：`App.applySettings()` 统一把设置同步到 `Sfx`、`body.reduce-motion` / `body.high-contrast` 类、`AmbientBackground.setForcedReducedMotion` 与 `Renderer.setForcedReducedMotion`。环境背景与渲染器都以「系统 `prefers-reduced-motion` || 用户强制」计算有效值，并监听系统偏好变化；环境背景的 rAF 循环现在可停止 / 恢复（`start` / `stop` / `syncMotion`），开启减少动态后立即停在当前帧并继续响应窗口尺寸变化。
+- **样式**：`body.reduce-motion` 镜像系统减少动态的 CSS 规则（动画 / 过渡缩短、滚动改为瞬时）；`body.high-contrast` 覆盖主题变量（更黑背景、纯白文字、更亮且对比更高的 0 / 1 / 危险 / 出口色、更强边框），叠加棋盘 `filter: contrast(1.12) brightness(1.12) saturate(1.1)`、压暗环境背景 50% 与不透明顶栏按钮 / 对话框；设置面板开关用自绘 `.switch`（隐藏原生 checkbox、可见焦点环）。
+- **文档**：README 新增「设置」小节；帮助页操作卡补充设置说明；`ARCHITECTURE.md` 更新 `Settings` 结构、UI 状态机（设置）、渲染 / 环境背景可访问性与测试说明；ROADMAP 勾选 C1 并更新推荐顺序；CHANGELOG `[Unreleased]` 追加条目；CLAUDE.md 更新测试计数。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 C1：把音效、减少动态效果与高对比配色集中管理，且对旧存档零破坏。
+- 用 `settings` 布尔值而不是三态 `system / on / off`：默认行为保持跟随系统，开关只表达「强制减少动态」，语义简单、UI 只需一个开关；与系统偏好取或保证系统级无障碍设置始终优先。
+- 高对比以 CSS 变量 + 棋盘滤镜为主，不改动画布绘制代码，就能同时覆盖标题页、游戏 HUD、结算、帮助与对话框；减少动态通过可停止的 rAF 循环实现真正停帧，而非仅隐藏。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；12 个测试文件 / **132 项**单元测试全绿；覆盖率语句 91.43%、分支 87.07%、函数 94.30%、行 95.60%。
+- `npm run build`：成功，`Standalone single-file build ready: dist/index.html, dist/play.html, play.html (146.9 KB)`。
+- `npm run test:e2e`：**14 项**全部通过（42.2s）；新增「applies and persists display settings from the settings dialog」用例（三项开关即时生效、`body` 类名、棋盘滤镜、存档、刷新保持、关闭与恢复默认）。
+- 浏览器实测（开发服务器）：桌面打开设置面板截图确认三行开关与说明排版；切换后 `body.className = "reduce-motion high-contrast"`、存档写入 `{ highContrast: true, reducedMotion: true, sound: true }`、棋盘滤镜生效；高对比标题页截图正常；375×812 移动端标题三按钮不换行、设置面板宽 339px 居中且无横向溢出；清空存档重载后恢复默认。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**B4** 操作记录与回放 → **D3** 楼层可视化脚本 → **C2** 色弱友好图案编码 → **A4** 相位传送门 → **D5** 性能与体积预算。
+- `Unreleased` 已累积 B2 每日记录日历、A3 分裂体、C1 设置面板，可择机切 `release/v0.4.0` 发布。
+
 ## 2026-12-21 · A3 分裂体（Splitter）— 击破后一分为二的深层敌人
 
 ### 做了什么

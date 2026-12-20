@@ -44,6 +44,8 @@ describe('save storage', () => {
     const storage = new MemoryStorage();
     const save = defaultSave();
     save.settings.sound = false;
+    save.settings.reducedMotion = true;
+    save.settings.highContrast = true;
     save.progress.bestFree = 1234;
     save.progress.dailyStreak = 5;
     save.progress.lastDailyDay = '2026-12-19';
@@ -67,7 +69,7 @@ describe('save storage', () => {
       JSON.stringify({ settings: { sound: 'yes' }, progress: { bestFree: 800, dailyStreak: -2 } }),
     );
     const loaded = loadSave(storage);
-    expect(loaded.settings.sound).toBe(true);
+    expect(loaded.settings).toEqual({ sound: true, reducedMotion: false, highContrast: false });
     expect(loaded.progress.bestFree).toBe(800);
     expect(loaded.progress.dailyStreak).toBe(0);
   });

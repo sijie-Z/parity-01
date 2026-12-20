@@ -26,6 +26,7 @@
         </button>
         <div class="top-actions">
           <button id="sound-btn" class="chip-btn" type="button" aria-pressed="true">音效 开</button>
+          <button id="settings-btn" class="chip-btn" type="button" aria-haspopup="dialog">设置</button>
           <button id="help-btn" class="chip-btn" type="button">玩法</button>
         </div>
       </header>
@@ -580,7 +581,7 @@
                   <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>。
                 </p>
                 <p>
-                  触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地。
+                  触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地；顶栏「设置」可开关音效、减少动态效果与高对比配色。
                 </p>
               </section>
             </div>
@@ -598,6 +599,57 @@
     </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <dialog id="settings-dialog" class="dialog settings-dialog" aria-labelledby="settings-title">
+      <form method="dialog">
+        <p class="mode-kicker">SETTINGS</p>
+        <h2 id="settings-title">设置</h2>
+        <p class="dialog-text">调整会立即生效，并保存在本机浏览器中。</p>
+        <div class="settings-list">
+          <label class="setting-row" for="setting-sound">
+            <span class="setting-text">
+              <b id="setting-sound-label">音效</b>
+              <small>移动、收集、击破与受击的合成提示音。</small>
+            </span>
+            <span class="switch">
+              <input id="setting-sound" type="checkbox" aria-labelledby="setting-sound-label" />
+              <i aria-hidden="true"></i>
+            </span>
+          </label>
+          <label class="setting-row" for="setting-reduced-motion">
+            <span class="setting-text">
+              <b id="setting-reduced-motion-label">减少动态效果</b>
+              <small>关闭震屏、环境背景漂移与界面过渡；系统偏好始终生效。</small>
+            </span>
+            <span class="switch">
+              <input
+                id="setting-reduced-motion"
+                type="checkbox"
+                aria-labelledby="setting-reduced-motion-label"
+              />
+              <i aria-hidden="true"></i>
+            </span>
+          </label>
+          <label class="setting-row" for="setting-high-contrast">
+            <span class="setting-text">
+              <b id="setting-high-contrast-label">高对比配色</b>
+              <small>加深背景、提亮形态色与边框，弱光或强光下更易辨认。</small>
+            </span>
+            <span class="switch">
+              <input
+                id="setting-high-contrast"
+                type="checkbox"
+                aria-labelledby="setting-high-contrast-label"
+              />
+              <i aria-hidden="true"></i>
+            </span>
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button id="settings-close" class="btn btn-primary" type="submit" value="close">完成</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
       <form method="dialog">
