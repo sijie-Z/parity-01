@@ -12,6 +12,7 @@ export const BALANCE = {
     capacitor: 20,
     kill: 40,
     sentinelKill: 50,
+    splitterKill: 60,
     floorClearPerFloor: 100,
     winIntegrityBonus: 100,
   },

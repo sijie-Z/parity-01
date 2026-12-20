@@ -12,6 +12,7 @@ export type SfxName =
   | 'hurt'
   | 'buffer'
   | 'kill'
+  | 'split'
   | 'fizzle'
   | 'exitLocked'
   | 'exitOpen'
@@ -139,6 +140,10 @@ export class Sfx {
         this.tone({ freq: 540, to: 110, duration: 0.16, type: 'square', gain: 0.055 });
         this.tone({ freq: 270, to: 80, duration: 0.18, type: 'triangle', gain: 0.05, delay: 0.02 });
         break;
+      case 'split':
+        this.tone({ freq: 220, to: 440, duration: 0.09, type: 'triangle', gain: 0.055 });
+        this.tone({ freq: 300, to: 620, duration: 0.11, type: 'triangle', gain: 0.05, delay: 0.06 });
+        break;
       case 'fizzle':
         this.tone({ freq: 210, to: 150, duration: 0.08, type: 'sine', gain: 0.035 });
         break;
@@ -211,6 +216,9 @@ export class Sfx {
           break;
         case 'enemyKilled':
           trigger('kill');
+          break;
+        case 'enemiesSpawned':
+          trigger('split');
           break;
         case 'enemyFizzle':
           trigger('fizzle');

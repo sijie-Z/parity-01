@@ -26,10 +26,12 @@ describe('balance simulation', { timeout: 30_000 }, () => {
     expect(floor1.avgGates).toBe(2);
     expect(floor1.avgGlitches).toBe(0);
     expect(floor1.avgSentinels).toBe(0);
+    expect(floor1.avgSplitters).toBe(0);
     expect(floor1.avgShards).toBe(1);
     expect(floor6.avgGates).toBe(5);
     expect(floor6.avgGlitches).toBe(3);
     expect(floor6.avgSentinels).toBe(1);
+    expect(floor6.avgSplitters).toBe(0);
     expect(floor6.avgShards).toBe(3);
     expect(floor6.avgSteps).toBeGreaterThan(0);
     expect(floor6.avgWaits).toBeGreaterThanOrEqual(0);
@@ -50,6 +52,8 @@ describe('balance simulation', { timeout: 30_000 }, () => {
     expect(clampedFloors.seeds).toBe(1);
     expect(clampedFloors.floors).toBe(12);
     expect(clampedFloors.rows).toHaveLength(12);
+    expect(clampedFloors.rows[6]!.avgSplitters).toBe(1);
+    expect(clampedFloors.rows[9]!.avgSplitters).toBe(2);
   });
 
   it('renders a markdown report with header, summary, and per-floor rows', () => {

@@ -6,6 +6,7 @@ import {
   killValueFor,
   maxIntegrityFor,
   sentinelKillValueFor,
+  splitterKillValueFor,
   MODULE_IDS,
   MODULES,
   moteValueFor,
@@ -68,6 +69,7 @@ describe('module metadata and effects', () => {
     expect(moteValueFor([])).toBe(BALANCE.score.mote);
     expect(killValueFor([])).toBe(BALANCE.score.kill);
     expect(sentinelKillValueFor([])).toBe(BALANCE.score.sentinelKill);
+    expect(splitterKillValueFor([])).toBe(BALANCE.score.splitterKill);
   });
 
   it('stacks module effects', () => {
@@ -80,6 +82,7 @@ describe('module metadata and effects', () => {
     expect(moteValueFor(modules)).toBe(BALANCE.score.mote + 20);
     expect(killValueFor(modules)).toBe(BALANCE.score.kill + 40);
     expect(sentinelKillValueFor(modules)).toBe(BALANCE.score.sentinelKill + 40);
+    expect(splitterKillValueFor(modules)).toBe(BALANCE.score.splitterKill + 40);
   });
 
   it('formats owned modules for the UI and share text', () => {

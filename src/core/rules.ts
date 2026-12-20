@@ -9,6 +9,7 @@ import {
   moteValueFor,
   rollModuleChoices,
   sentinelKillValueFor,
+  splitterKillValueFor,
   startFlipsFor,
 } from './modules';
 import { randomSeed } from './rng';
@@ -25,6 +26,7 @@ import type {
   Parity,
   Pos,
   RunState,
+  SpawnedEnemy,
   Tile,
   Transition,
 } from './types';
@@ -64,6 +66,47 @@ export function hasLineOfSight(floor: FloorState, from: Pos, to: Pos): boolean {
     y += dy;
   }
   return true;
+}
+
+const SPLITTER_CHILD_PARITIES: readonly Parity[] = [0, 1];
+
+function canHostSplitChild(floor: FloorState, pos: Pos): boolean {
+  if (!inBounds(pos.x, pos.y, floor.width, floor.height)) return false;
+  const tile = tileAt(floor, pos.x, pos.y);
+  if (!tile) return false;
+  if (tile.type === 'wall' || tile.type === 'void' || tile.type === 'gate' || tile.type === 'exit') {
+    return false;
+  }
+  if (floor.player.pos.x === pos.x && floor.player.pos.y === pos.y) return false;
+  return !floor.enemies.some((enemy) => enemy.pos.x === pos.x && enemy.pos.y === pos.y);
+}
+
+/**
+ * Splitter death: scan adjacent cells in fixed CARDINALS order (up, right, down, left) and
+ * spawn up to two glitches of opposite parity (0 first, then 1). With no room, nothing spawns.
+ */
+function spawnSplitterChildren(floor: FloorState, origin: Pos): SpawnedEnemy[] {
+  const cells: Pos[] = [];
+  for (const dir of CARDINALS) {
+    const candidate: Pos = { x: origin.x + dir.dx, y: origin.y + dir.dy };
+    if (canHostSplitChild(floor, candidate)) cells.push(candidate);
+    if (cells.length === SPLITTER_CHILD_PARITIES.length) break;
+  }
+  if (cells.length === 0) return [];
+
+  let highestId = 3000;
+  for (const enemy of floor.enemies) highestId = Math.max(highestId, enemy.id);
+  const spawned: SpawnedEnemy[] = [];
+  cells.forEach((pos, index) => {
+    const child: SpawnedEnemy = {
+      id: highestId + index + 1,
+      pos,
+      parity: SPLITTER_CHILD_PARITIES[index]!,
+    };
+    floor.enemies.push({ id: child.id, kind: 'glitch', pos: { ...pos }, parity: child.parity });
+    spawned.push(child);
+  });
+  return spawned;
 }
 
 export interface CreateRunOptions {
@@ -207,13 +250,15 @@ function applyDamage(next: RunState, source: DamageSource, events: GameEvent[]):
   return false;
 }
 
-function resolveEnemyPhase(next: RunState, events: GameEvent[]): void {
+function resolveEnemyPhase(next: RunState, events: GameEvent[], actingIds: ReadonlySet<number>): void {
   const floor = next.floor;
   const player = floor.player;
   const { width } = floor;
   const occupied = new Set<number>(floor.enemies.map((e) => idx(width, e.pos.x, e.pos.y)));
 
   for (const enemy of floor.enemies) {
+    if (!actingIds.has(enemy.id)) continue;
+    if (enemy.kind === 'splitter') continue;
     if (enemy.kind === 'sentinel') {
       // Sentinels never move; they shoot along an unobstructed row or column.
       if (enemy.parity === player.parity && hasLineOfSight(floor, enemy.pos, player.pos)) {
@@ -298,6 +343,8 @@ export function applyAction(state: RunState, action: Action): Transition {
   const floor = next.floor;
   const player = floor.player;
   const nextParity = flip(player.parity);
+  // Enemies present before this action act in the enemy phase; splitter children wait until next turn.
+  const actingIds = new Set<number>(floor.enemies.map((enemy) => enemy.id));
 
   if (action === 'wait') {
     if (player.flips <= 0) {
@@ -317,6 +364,7 @@ export function applyAction(state: RunState, action: Action): Transition {
     }
     const from: Pos = { ...player.pos };
     const to: Pos = { ...preview.to };
+    let splitterOrigin: Pos | null = null;
 
     if (preview.kills) {
       const victim = floor.enemies.find((e) => e.pos.x === to.x && e.pos.y === to.y);
@@ -324,8 +372,13 @@ export function applyAction(state: RunState, action: Action): Transition {
         floor.enemies = floor.enemies.filter((e) => e.id !== victim.id);
         next.kills += 1;
         next.score +=
-          victim.kind === 'sentinel' ? sentinelKillValueFor(next.modules) : killValueFor(next.modules);
+          victim.kind === 'sentinel'
+            ? sentinelKillValueFor(next.modules)
+            : victim.kind === 'splitter'
+              ? splitterKillValueFor(next.modules)
+              : killValueFor(next.modules);
         events.push({ type: 'enemyKilled', enemyId: victim.id, pos: { ...to }, parity: victim.parity });
+        if (victim.kind === 'splitter') splitterOrigin = { ...to };
       }
     }
 
@@ -334,6 +387,11 @@ export function applyAction(state: RunState, action: Action): Transition {
     floor.turn += 1;
     next.steps += 1;
     events.push({ type: 'move', from, to, parity: nextParity });
+
+    if (splitterOrigin) {
+      const spawned = spawnSplitterChildren(floor, splitterOrigin);
+      events.push({ type: 'enemiesSpawned', from: { ...splitterOrigin }, spawned });
+    }
   }
 
   // Tile effect at the landing cell, resolved against the new parity.
@@ -399,7 +457,7 @@ export function applyAction(state: RunState, action: Action): Transition {
     }
   }
 
-  resolveEnemyPhase(next, events);
+  resolveEnemyPhase(next, events, actingIds);
   return { state: next, events };
 }
 

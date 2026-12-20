@@ -44,6 +44,26 @@ describe('resume save validation', () => {
     expect(fromRestored.events).toEqual(fromOriginal.events);
   });
 
+  it('accepts a splitter enemy in a restored snapshot', () => {
+    const raw = roundTrip(midRun('free')) as RunState;
+    const { width, tiles, player } = raw.floor;
+    const cell = tiles.findIndex(
+      (tile, index) =>
+        (tile.type === 'floor' || tile.type === 'exit') &&
+        !(index % width === player.pos.x && Math.floor(index / width) === player.pos.y),
+    );
+    expect(cell).toBeGreaterThanOrEqual(0);
+    raw.floor.enemies.push({
+      id: 3001,
+      kind: 'splitter',
+      pos: { x: cell % width, y: Math.floor(cell / width) },
+      parity: 1,
+    });
+    const restored = normalizeRunState(raw);
+    expect(restored).not.toBeNull();
+    expect(restored!.floor.enemies.some((enemy) => enemy.kind === 'splitter')).toBe(true);
+  });
+
   it('accepts a floorClear snapshot with modules and floor history', () => {
     const cleared = clearedRun();
     cleared.modules = ['pulse', 'hunter'];

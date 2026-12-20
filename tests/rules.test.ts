@@ -676,6 +676,113 @@ describe('floor log and per-floor stats', () => {
   });
 });
 
+describe('splitters', () => {
+  it('stays put, never attacks, and blocks a mismatched attack', () => {
+    const floor = makeFloor(['#####', '#Sq.#', '#####']);
+    const waited = applyAction(makeRun(floor), 'wait');
+    expect(waited.state.floor.player.parity).toBe(1);
+    expect(waited.state.floor.player.integrity).toBe(4);
+    expect(waited.state.floor.enemies[0]!.pos).toEqual({ x: 2, y: 1 });
+    expect(waited.events.some((event) => event.type === 'hurt')).toBe(false);
+    expect(waited.events.some((event) => event.type === 'enemyFizzle')).toBe(false);
+    expect(waited.events.some((event) => event.type === 'enemyMove')).toBe(false);
+
+    const mismatched = makeFloor(['#####', '#Sp.#', '#####']);
+    const blocked = applyAction(makeRun(mismatched), 'right');
+    expect(blocked.events).toEqual([{ type: 'blocked', reason: 'enemy', dir: 'right' }]);
+  });
+
+  it('splits into two opposite-parity glitches in fixed up/right order; children wait a turn', () => {
+    const floor = makeFloor(['#####', '#...#', '#.q.#', '#.S.#', '#####']);
+    const result = applyAction(makeRun(floor), 'up');
+
+    expect(result.state.floor.player.pos).toEqual({ x: 2, y: 2 });
+    expect(result.state.floor.player.parity).toBe(1);
+    expect(result.state.kills).toBe(1);
+    expect(result.state.score).toBe(BALANCE.score.splitterKill);
+    expect(result.state.floor.enemies).toEqual([
+      { id: 3001, kind: 'glitch', pos: { x: 2, y: 1 }, parity: 0 },
+      { id: 3002, kind: 'glitch', pos: { x: 3, y: 2 }, parity: 1 },
+    ]);
+    expect(result.events).toContainEqual({
+      type: 'enemiesSpawned',
+      from: { x: 2, y: 2 },
+      spawned: [
+        { id: 3001, pos: { x: 2, y: 1 }, parity: 0 },
+        { id: 3002, pos: { x: 3, y: 2 }, parity: 1 },
+      ],
+    });
+    // The parity-1 child is adjacent to the parity-1 player, yet does not act on its spawn turn.
+    expect(result.state.floor.player.integrity).toBe(4);
+
+    // On the following turn both children act: the matching parity-0 glitch hits, the other fizzles.
+    const next = applyAction(result.state, 'wait');
+    expect(next.state.floor.player.parity).toBe(0);
+    expect(next.state.floor.player.integrity).toBe(3);
+    expect(next.events).toContainEqual({
+      type: 'hurt',
+      pos: { x: 2, y: 2 },
+      amount: 1,
+      source: 'glitch',
+      remaining: 3,
+    });
+    expect(next.events.some((event) => event.type === 'enemyFizzle')).toBe(true);
+  });
+
+  it('skips walls and uses the player-vacated cell as the second slot', () => {
+    const floor = makeFloor(['#####', '#.#.#', '#.q.#', '#.S.#', '#####']);
+    const result = applyAction(makeRun(floor), 'up');
+    expect(result.state.floor.enemies).toEqual([
+      { id: 3001, kind: 'glitch', pos: { x: 3, y: 2 }, parity: 0 },
+      { id: 3002, kind: 'glitch', pos: { x: 2, y: 3 }, parity: 1 },
+    ]);
+  });
+
+  it('annihilates when no adjacent tile can host a child', () => {
+    const floor = makeFloor(['#####', '#.#.#', '#1q1#', '#.1.#', '#.S.#', '#####']);
+    const result = play(makeRun(floor), ['up', 'wait', 'up']);
+    expect(result.state.floor.player.pos).toEqual({ x: 2, y: 2 });
+    expect(result.state.floor.player.integrity).toBe(4);
+    expect(result.state.kills).toBe(1);
+    expect(result.state.score).toBe(BALANCE.score.splitterKill);
+    expect(result.state.floor.enemies).toHaveLength(0);
+    expect(result.events).toContainEqual({
+      type: 'enemiesSpawned',
+      from: { x: 2, y: 2 },
+      spawned: [],
+    });
+  });
+
+  it('spawns a single parity-0 child when only one slot is free, and applies the hunter bonus', () => {
+    const floor = makeFloor(['#####', '#.#.#', '#1q1#', '#.S.#', '#####']);
+    const result = applyAction(makeRun(floor, { modules: ['hunter'] }), 'up');
+    expect(result.state.score).toBe(BALANCE.score.splitterKill + BALANCE.modules.hunterKillBonus);
+    expect(result.state.floor.enemies).toEqual([
+      { id: 3001, kind: 'glitch', pos: { x: 2, y: 3 }, parity: 0 },
+    ]);
+    expect(result.events).toContainEqual({
+      type: 'enemiesSpawned',
+      from: { x: 2, y: 2 },
+      spawned: [{ id: 3001, pos: { x: 2, y: 3 }, parity: 0 }],
+    });
+  });
+
+  it('never spawns onto gates, exits, other enemies, or walls', () => {
+    // Splitter in a pocket: up/left walls, right gate, player below. Only the vacated cell is legal.
+    const pocket = makeFloor(['#####', '#.#.#', '##q1#', '#.S.#', '#####']);
+    const first = applyAction(makeRun(pocket), 'up');
+    expect(first.state.floor.player.pos).toEqual({ x: 2, y: 2 });
+    expect(first.state.floor.enemies).toEqual([{ id: 3001, kind: 'glitch', pos: { x: 2, y: 3 }, parity: 0 }]);
+
+    // Exit directly above the splitter is skipped: only the vacated cell receives a child.
+    const exitUp = makeFloor(['#####', '##E.#', '##q1#', '#.S.#', '#####']);
+    const second = applyAction(makeRun(exitUp), 'up');
+    expect(second.state.floor.enemies).toEqual([
+      { id: 3001, kind: 'glitch', pos: { x: 2, y: 3 }, parity: 0 },
+    ]);
+  });
+});
+
 describe('daily run creation', () => {
   it('creates a playable daily run with shared counters', () => {
     const run: RunState = createRun({ mode: 'daily', dayKey: '2026-12-19' });
