@@ -33,6 +33,27 @@ function roundRectPath(
   ctx.closePath();
 }
 
+function chamferRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  cut: number,
+): void {
+  const c = Math.max(0, Math.min(cut, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + c, y);
+  ctx.lineTo(x + w - c, y);
+  ctx.lineTo(x + w, y + c);
+  ctx.lineTo(x + w, y + h - c);
+  ctx.lineTo(x + w - c, y + h);
+  ctx.lineTo(x + c, y + h);
+  ctx.lineTo(x, y + h - c);
+  ctx.lineTo(x, y + c);
+  ctx.closePath();
+}
+
 function drawText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -567,36 +588,51 @@ export class Renderer {
     const parity = tile.parity ?? 0;
     const armed = parity === nextParity;
     const inset = cell * 0.105;
+    const cx = px + cell / 2;
+    const cy = py + cell / 2;
 
-    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
-    ctx.fillStyle = parityAlpha(parity, armed ? 0.13 : 0.045);
-    ctx.fill();
+    // Shape code: parity 0 is a round hatch, parity 1 is a chamfered door.
     ctx.save();
     if (armed) {
       ctx.shadowColor = parityAlpha(parity, 0.65);
       ctx.shadowBlur = cell * 0.28 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 3));
     }
+    ctx.fillStyle = parityAlpha(parity, armed ? 0.13 : 0.045);
     ctx.lineWidth = Math.max(1.6, cell * 0.045);
     ctx.strokeStyle = parityAlpha(parity, armed ? 0.95 : 0.5);
+    if (parity === 0) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, cell * 0.42, 0, Math.PI * 2);
+    } else {
+      chamferRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.24);
+    }
+    ctx.fill();
     ctx.stroke();
     ctx.restore();
 
-    // Door seam marks.
+    // Seam marks: horizontal hatch bars for parity 0, vertical door ticks for parity 1.
     ctx.strokeStyle = parityAlpha(parity, armed ? 0.7 : 0.32);
     ctx.lineWidth = Math.max(1, cell * 0.028);
     ctx.beginPath();
-    ctx.moveTo(px + cell / 2, py + inset * 1.35);
-    ctx.lineTo(px + cell / 2, py + inset * 2.05);
-    ctx.moveTo(px + cell / 2, py + cell - inset * 1.35);
-    ctx.lineTo(px + cell / 2, py + cell - inset * 2.05);
+    if (parity === 0) {
+      ctx.moveTo(px + inset * 1.35, cy);
+      ctx.lineTo(px + inset * 2.05, cy);
+      ctx.moveTo(px + cell - inset * 1.35, cy);
+      ctx.lineTo(px + cell - inset * 2.05, cy);
+    } else {
+      ctx.moveTo(cx, py + inset * 1.35);
+      ctx.lineTo(cx, py + inset * 2.05);
+      ctx.moveTo(cx, py + cell - inset * 1.35);
+      ctx.lineTo(cx, py + cell - inset * 2.05);
+    }
     ctx.stroke();
 
     drawText(
       ctx,
       String(parity),
-      px + cell / 2,
-      py + cell / 2 + cell * 0.02,
-      `700 ${Math.round(cell * 0.42)}px ${FONT_DISPLAY}`,
+      cx,
+      cy + cell * 0.02,
+      `700 ${Math.round(cell * 0.4)}px ${FONT_DISPLAY}`,
       parityAlpha(parity, armed ? 1 : 0.62),
     );
   }
@@ -614,20 +650,34 @@ export class Renderer {
     const armed = parity === nextParity;
     const inset = cell * 0.105;
 
-    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+    // Shape code: parity 0 keeps rounded corners with "/" stripes; parity 1 is chamfered with "\" stripes.
+    const traceFrame = (): void => {
+      if (parity === 0) {
+        roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+      } else {
+        chamferRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.24);
+      }
+    };
+
+    traceFrame();
     ctx.fillStyle = '#0b1222';
     ctx.fill();
 
     ctx.save();
-    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+    traceFrame();
     ctx.clip();
-    ctx.strokeStyle = parityAlpha(parity, armed ? 0.24 : 0.11);
-    ctx.lineWidth = Math.max(2, cell * 0.055);
+    ctx.strokeStyle = parityAlpha(parity, armed ? 0.4 : 0.22);
+    ctx.lineWidth = Math.max(2.4, cell * 0.075);
     ctx.beginPath();
-    for (let k = -2; k <= 4; k += 1) {
-      const offset = k * cell * 0.3;
-      ctx.moveTo(px + offset, py + cell);
-      ctx.lineTo(px + offset + cell, py);
+    for (let k = -2; k <= 5; k += 1) {
+      const offset = k * cell * 0.26;
+      if (parity === 0) {
+        ctx.moveTo(px + offset, py + cell);
+        ctx.lineTo(px + offset + cell, py);
+      } else {
+        ctx.moveTo(px + offset, py);
+        ctx.lineTo(px + offset + cell, py + cell);
+      }
     }
     ctx.stroke();
     ctx.restore();
@@ -637,7 +687,7 @@ export class Renderer {
       ctx.shadowColor = `rgba(${COLORS.dangerRgb}, 0.7)`;
       ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 5));
     }
-    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+    traceFrame();
     ctx.lineWidth = Math.max(1.6, cell * 0.045);
     ctx.strokeStyle = armed ? `rgba(${COLORS.dangerRgb}, 0.95)` : parityAlpha(parity, 0.42);
     ctx.stroke();
@@ -678,33 +728,52 @@ export class Renderer {
     const parity = tile.parity ?? 0;
     const cx = px + cell / 2;
     const cy = py + cell / 2;
-    const r = cell * 0.21;
+    const r = parity === 0 ? cell * 0.24 : cell * 0.2;
 
     if (tile.spent) {
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(Math.PI / 4);
       ctx.strokeStyle = 'rgba(133, 149, 180, 0.28)';
       ctx.lineWidth = Math.max(1.2, cell * 0.028);
       const s = r * 0.55;
-      ctx.strokeRect(-s, -s, s * 2, s * 2);
+      if (parity === 0) {
+        ctx.beginPath();
+        ctx.arc(0, 0, s, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeRect(-s, -s, s * 2, s * 2);
+        ctx.rotate(-Math.PI / 4);
+      }
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.9, s * 0.9);
+      ctx.lineTo(s * 0.9, -s * 0.9);
+      ctx.stroke();
       ctx.restore();
       return;
     }
 
+    // Shape code: parity 0 is a round cell, parity 1 is a diamond.
     const armed = parity === nextParity;
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(Math.PI / 4);
     if (armed) {
       ctx.shadowColor = parityAlpha(parity, 0.75);
       ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 4));
     }
     ctx.fillStyle = parityAlpha(parity, armed ? 0.26 : 0.09);
-    ctx.fillRect(-r, -r, r * 2, r * 2);
     ctx.lineWidth = Math.max(1.4, cell * 0.04);
     ctx.strokeStyle = parityAlpha(parity, armed ? 1 : 0.62);
-    ctx.strokeRect(-r, -r, r * 2, r * 2);
+    if (parity === 0) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      ctx.strokeRect(-r, -r, r * 2, r * 2);
+    }
     ctx.restore();
 
     drawText(
@@ -919,31 +988,43 @@ export class Renderer {
     } else if (enemy.kind === 'splitter') {
       this.drawSplitterBody(ctx, enemy, parity, armed, cx, cy, t);
     } else {
+      // Shape code: parity 0 is a smooth round ring, parity 1 is a rotating spiky star.
       const radius = cell * 0.32;
-      const rot = t * 0.5 + enemy.id * 0.7;
 
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.beginPath();
-      for (let i = 0; i < 8; i += 1) {
-        const angle = rot + (i / 8) * Math.PI * 2;
-        const rr = radius * (i % 2 === 0 ? 1 : 0.82);
-        const x = Math.cos(angle) * rr;
-        const y = Math.sin(angle) * rr;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.closePath();
       ctx.fillStyle = '#0a0f1e';
       if (armed) {
         ctx.shadowColor = parityAlpha(parity, 0.8);
         ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 4 + enemy.id));
+      }
+      ctx.beginPath();
+      if (parity === 0) {
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      } else {
+        const rot = t * 0.5 + enemy.id * 0.7;
+        for (let i = 0; i < 8; i += 1) {
+          const angle = rot + (i / 8) * Math.PI * 2;
+          const rr = radius * (i % 2 === 0 ? 1 : 0.8);
+          const x = Math.cos(angle) * rr;
+          const y = Math.sin(angle) * rr;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
       }
       ctx.fill();
       ctx.shadowBlur = 0;
       ctx.lineWidth = Math.max(1.8, cell * 0.045);
       ctx.strokeStyle = parityAlpha(parity, armed ? 1 : 0.65);
       ctx.stroke();
+      if (parity === 0) {
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.72, 0, Math.PI * 2);
+        ctx.strokeStyle = parityAlpha(parity, armed ? 0.45 : 0.26);
+        ctx.lineWidth = Math.max(1, cell * 0.026);
+        ctx.stroke();
+      }
 
       const flicker = Math.abs(Math.sin(t * 9 + enemy.id * 3.1));
       const barW = cell * 0.16;

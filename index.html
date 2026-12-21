@@ -341,20 +341,32 @@
                     <span><b>出口</b>：解锁后踏入即清除扇区</span>
                   </li>
                   <li>
-                    <span class="glyph glyph-gate z" aria-hidden="true">0</span>
-                    <span><b>闸门 0 / 1</b>：下一形态同号才可通过</span>
+                    <span class="glyph-pair" aria-hidden="true">
+                      <span class="glyph glyph-gate z">0</span>
+                      <span class="glyph glyph-gate o">1</span>
+                    </span>
+                    <span><b>闸门 0 / 1</b>：下一形态同号才可通过（圆环 0 · 方棱 1）</span>
                   </li>
                   <li>
-                    <span class="glyph glyph-static o" aria-hidden="true">1</span>
-                    <span><b>干扰区 0 / 1</b>：同号落入 −1 完整度</span>
+                    <span class="glyph-pair" aria-hidden="true">
+                      <span class="glyph glyph-static z">0</span>
+                      <span class="glyph glyph-static o">1</span>
+                    </span>
+                    <span><b>干扰区 0 / 1</b>：同号落入 −1 完整度（/ 斜纹 0 · \ 斜纹 1）</span>
                   </li>
                   <li>
-                    <span class="glyph glyph-cap z" aria-hidden="true">◇</span>
-                    <span><b>电容格 0 / 1</b>：首次同号落入 +20 分</span>
+                    <span class="glyph-pair" aria-hidden="true">
+                      <span class="glyph glyph-cap z">0</span>
+                      <span class="glyph glyph-cap o">1</span>
+                    </span>
+                    <span><b>电容格 0 / 1</b>：首次同号落入 +20 分（圆 0 · 菱 1）</span>
                   </li>
                   <li>
-                    <span class="glyph glyph-glitch o" aria-hidden="true">1</span>
-                    <span><b>故障体 0 / 1</b>：同号走入击破；相邻且形态相同时会反击</span>
+                    <span class="glyph-pair" aria-hidden="true">
+                      <span class="glyph glyph-glitch z">0</span>
+                      <span class="glyph glyph-glitch o">1</span>
+                    </span>
+                    <span><b>故障体 0 / 1</b>：同号走入击破；相邻且形态相同时会反击（圆环 0 · 星形 1）</span>
                   </li>
                   <li>
                     <span class="glyph glyph-sentinel o" aria-hidden="true">1</span>
@@ -369,6 +381,10 @@
                     <span><b>数据核</b>：+25 分，可选收集</span>
                   </li>
                 </ul>
+                <p class="legend-note">
+                  <b>形状编码</b>：不看颜色也能分辨——形态 0 偏圆（圆环 / 圆形 / <code>/</code> 斜纹），形态 1
+                  偏棱（方棱 / 菱形 / 星形 / <code>\</code> 斜纹）。
+                </p>
               </section>
 
               <section class="key-hints" aria-label="键盘操作">
@@ -495,36 +511,55 @@
                   </div>
                 </li>
                 <li>
-                  <span class="glyph glyph-gate z" aria-hidden="true">0</span>
+                  <span class="glyph-pair" aria-hidden="true">
+                    <span class="glyph glyph-gate z">0</span>
+                    <span class="glyph glyph-gate o">1</span>
+                  </span>
                   <div>
                     <b>闸门 0 / 1</b
                     ><span
-                      >下一形态与门号相同才可通过；门号不同会被挡下（不消耗回合）。闸门也会挡住故障体。</span
+                      >下一形态与门号相同才可通过；门号不同会被挡下（不消耗回合）。闸门也会挡住故障体。形状上形态
+                      0 是圆环门，形态 1 是方棱门。</span
                     >
                   </div>
                 </li>
                 <li>
-                  <span class="glyph glyph-static o" aria-hidden="true">1</span>
+                  <span class="glyph-pair" aria-hidden="true">
+                    <span class="glyph glyph-static z">0</span>
+                    <span class="glyph glyph-static o">1</span>
+                  </span>
                   <div>
                     <b>干扰区 0 / 1</b
-                    ><span>以相同形态落入 −1 完整度；形态不同则安全。站在干扰区上原地翻转也可能被电。</span>
+                    ><span
+                      >以相同形态落入 −1 完整度；形态不同则安全。站在干扰区上原地翻转也可能被电。形态 0 是
+                      <code>/</code> 斜纹，形态 1 是 <code>\</code> 斜纹。</span
+                    >
                   </div>
                 </li>
                 <li>
-                  <span class="glyph glyph-cap z" aria-hidden="true">◇</span>
+                  <span class="glyph-pair" aria-hidden="true">
+                    <span class="glyph glyph-cap z">0</span>
+                    <span class="glyph glyph-cap o">1</span>
+                  </span>
                   <div>
                     <b>电容格 0 / 1</b
-                    ><span>首次以相同形态落入 +20 分，之后变成空壳。侧栏会标出当前可充能的电容。</span>
+                    ><span
+                      >首次以相同形态落入 +20 分，之后变成空壳。侧栏会标出当前可充能的电容。形态 0
+                      是圆形电池，形态 1 是菱形电池。</span
+                    >
                   </div>
                 </li>
                 <li>
-                  <span class="glyph glyph-glitch o" aria-hidden="true">1</span>
+                  <span class="glyph-pair" aria-hidden="true">
+                    <span class="glyph glyph-glitch z">0</span>
+                    <span class="glyph glyph-glitch o">1</span>
+                  </span>
                   <div>
                     <b>故障体 0 / 1</b
                     ><span
                       >以相同形态走入即击破 +40
                       分；形态不同则会被弹开。它每回合朝你走一步，相邻时若你的当前形态与它相同就会被攻击 −1
-                      完整度，不同则攻击抵消。</span
+                      完整度，不同则攻击抵消。形态 0 是圆环体，形态 1 是带尖刺的星形。</span
                     >
                   </div>
                 </li>
@@ -555,6 +590,10 @@
                   <div><b>数据核</b><span>可选收集品，每颗 +25 分。</span></div>
                 </li>
               </ul>
+              <p class="legend-note">
+                <b>形状编码</b>：不看颜色也能分辨形态——0 偏圆（圆环 / 圆形 / <code>/</code> 斜纹），1
+                偏棱（方棱 / 菱形 / 星形 / <code>\</code> 斜纹）。
+              </p>
             </section>
 
             <div class="help-side">
