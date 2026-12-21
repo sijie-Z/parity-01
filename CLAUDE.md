@@ -40,11 +40,12 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（142 项）
+npm test               # 仅单元测试（148 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
 npm run test:e2e       # Playwright E2E（14 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
+npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor 或 --help）
 npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 ```
 
@@ -96,3 +97,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-21：A3 分裂体 —— 新增 `splitter` 敌人（固定不动，同号击破 +60，按上/右/下/左顺序分裂出先 0 后 1 的故障体，新故障体当回合不行动，无空格湮灭；第 7–9 层 1 个、10 层起 2 个）；新增 `enemiesSpawned` 事件与 `split` 音效、双叶渲染；单元测试 131 项。
 - 2026-12-21：C1 设置面板 —— 顶栏「设置」原生 `<dialog>`（音效 / 减少动态效果 / 高对比配色）；`Settings` 新增 `reducedMotion` 与 `highContrast`（`normalizeSave` 兼容旧存档）；`AmbientBackground` / `Renderer` 支持运行时强制减少动态；`body.reduce-motion` / `body.high-contrast` 样式；单元测试 132 项、E2E 14 项。
 - 2026-12-21：B4 操作记录与回放 —— `RunState` 新增 `actions: Action[]` 与 `modulePicks: (ModuleId | null)[]`（`applyAction` / `advanceFloor` 自动记录，`normalizeRunState` 兼容旧快照）；新增纯函数 `core/replay.ts`（`replayRun` / `formatReplayFrame`）；结算页「重放本局」进入只读回放视图（棋盘下方 `#replay-bar`：步数计数、步骤说明、进度滑块、上一步 / 播放-暂停 / 下一步 / 退出回放，键盘 `← →`、`Space`、`Enter`、`Esc`）；单元测试 142 项、E2E 14 项（每日通关与失败结算含回放断言）。
+- 2026-12-21：D3 楼层可视化脚本 —— 新增 `core/floor-view.ts`（`renderFloorAscii` / `formatPath` / `renderFloorView`）与 `scripts/floor-view.ts`，`npm run floor -- --seed 123 --floor 4` 输出 ASCII 地图、图例、统计与静态可解性（最小失血 / 步数 / 方向序列）；`--seed` 支持数字或种子码，`--floor` 1–999；单元测试 148 项。

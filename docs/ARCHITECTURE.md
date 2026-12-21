@@ -1,6 +1,6 @@
 # 架构设计
 
-> 适用版本：v0.4.0（2026-12-21）
+> 适用版本：v0.4.0（2026-12-21） + Unreleased（B4 操作回放、D3 楼层预览）
 
 ## 1. 目标与约束
 
@@ -144,6 +144,12 @@ flowchart LR
 - 通过「空房间缺配」特征识别兜底楼层（`gates = capacitors = enemies = 0` 且物品 ≤ 2，而该层参数本应有结构 / 更多物品），报告兜底数量。
 - `renderBalanceReport(report)` 输出纯 Markdown（标题、参数摘要、汇总与每层表格），不写文件；`scripts/balance-report.ts` 只做 CLI 参数解析（`--seeds`、`--floors`、`--base-seed`、`--out`），默认输出到 stdout。基线：30 种子 × 6 层 → 可解率 100%、兜底 0、失血样本 3.3%，平均步数 14.9 → 31.4、平均翻转 0.2 → 0.9。
 
+### 楼层可视化（`core/floor-view.ts` + `scripts/floor-view.ts`）
+
+- `renderFloorAscii(floor)` 把 `FloorState` 渲染为逐行 ASCII，字符与 `tests/helpers.ts` 地图 DSL 一致：`S` 起点、`E` 出口、`#` 墙、`.` 地面、`0/1` 闸门、`x/y` 干扰区、`c/d` 电容格、`a` 校验位、`m` 数据核、`g/h` 故障体、`s/t` 哨兵、`p/q` 分裂体（成对字符前者形态 0、后者形态 1）；`void` 输出空格，已收集物品不显示。
+- `renderFloorView({ seed, floorNumber, budget? })` 调用 `generateFloor` 与 `solveFloor`（默认预算 `BALANCE.generator.maxSolveHpLoss`），输出标题、种子与种子码、尺寸 / 预算、起点状态、ASCII 地图、图例、图块与敌人统计，以及「可解 / 不可解」、最小失血、路径步数（移动 / 原地翻转）与方向序列（`↑ → ↓ ←`，原地翻转为 `·`）。
+- `scripts/floor-view.ts`（`npm run floor -- --seed 123 --floor 4`）只负责参数解析：`--seed` 接受非负 32 位整数或 1–7 位 36 进制种子码，`--floor` 为 1–999 的整数（默认均为 1）；`--help` 打印用法，非法参数输出用法并以退出码 1 结束。
+
 ## 6. 渲染层
 
 `render/renderer.ts` 是单个 Canvas 2D 类：
@@ -236,8 +242,9 @@ flowchart LR
 - `tests/replay.test.ts`：操作日志按顺序记录被接受的动作并跳过被阻挡的尝试、记录清层与致命一击的那一手、`advanceFloor` 记录有效 / 无效 / 未提供的模块选择且终层不追加、完整每日通关逐帧重放与终态深度一致且不修改源状态、失败局重放至 `gameOver` 帧、自由模式进行中重放、跳过已失效动作并忽略结束后多余动作、`formatReplayFrame` 的全部文案分支。
 - `tests/share.test.ts`：各阶段清除层数、每日 / 自由模式战绩分享文本与种子码、评级与每层评价行（未通关 / 自由模式不出现）、已装配模块行。
 - `tests/simulate.test.ts`：确定性、早期楼层 100% 可解且 0 兜底、按层平均配置（闸门 / 故障体 / 哨兵 / 分裂体 / 校验位）与深层分裂体均值、参数钳制、Markdown 报告结构与行数（describe 级超时 30s）。
+- `tests/floor-view.test.ts`：全部地图字符渲染、`void` 与已收集物品、路径箭头格式、4 层预览的确定性与统计、10 层 13×13 与分裂体数量、预算不足时的不可解输出。
 
-当前共 **142 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（B4 后实测语句 92.05%、分支 88.09%、函数 94.51%、行 95.82%）。
+当前共 **148 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（D3 后实测语句 92.36%、分支 88.50%、函数 95.00%、行 95.98%）。
 
 ### E2E（Playwright）
 

@@ -162,13 +162,14 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（142 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（148 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
 npm run build          # 类型检查 + 生产构建
 npm run test:e2e       # 14 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持 --seeds / --floors / --base-seed / --out）
+npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor）
 ```
 
 生产构建体积：常规资源 JS 83.4 KB（gzip 26.3 KB）+ CSS 41.5 KB（gzip 9.0 KB）；同一次构建内联出的单文件 `play.html` 约 155 KB（gzip 43 KB）。无运行时依赖、无外部字体或图片请求。
@@ -176,6 +177,10 @@ npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持
 ### 平衡模拟报告
 
 `npm run report` 调用纯函数模拟器 `core/simulate.ts`：用确定性种子批量生成楼层，并交给 `solveFloor` 统计可解率、兜底楼层、每层平均步数 / 翻转次数 / 静态失血率以及各类图块与敌人（故障体 / 哨兵 / 分裂体）数量。默认 30 种子 × 6 层的基线结果：可解率 100%，兜底 0，至少需损失 1 点完整度的样本 3.3%；第 1→6 层平均步数 14.9→31.4、平均使用翻转 0.2→0.9。该指标不含故障体 / 哨兵 / 分裂体的动态行为与模块加成，适合用来观察数值随深度的趋势。
+
+### 楼层预览脚本
+
+`npm run floor -- --seed 123 --floor 4` 调用 `core/floor-view.ts` 与 CLI `scripts/floor-view.ts`，在终端打印指定种子的 ASCII 楼层地图（字符与测试地图 DSL 一致）、图例、图块与敌人统计，以及 `solveFloor` 的可解性结果（最小失血、路径步数与方向序列）。`--seed` 支持非负 32 位整数或 1–7 位 36 进制种子码（`000003F` 等价于 `123`），`--floor` 为 1–999 的整数；两者默认均为 1。输出完全确定，方便设计评审、数值调试，或把地图直接复制进测试。
 
 ## 项目结构
 
@@ -194,6 +199,7 @@ src/
     resume.ts      续玩快照校验与可续条件
     replay.ts      操作日志的只读逐帧重放与步骤文案
     simulate.ts    平衡模拟与报告渲染（确定性种子 × 楼层）
+    floor-view.ts  ASCII 楼层预览与可解性输出（npm run floor）
     progress.ts    存档数据模型与结算合并
   render/          Canvas 2D 渲染
     renderer.ts    棋盘、实体、提示、粒子与震屏
@@ -208,10 +214,10 @@ src/
   audio/sfx.ts     WebAudio 实时合成的音效（无音频资源）
   save/storage.ts  localStorage 读写与容错（存档 + 续玩快照）
   styles.css       视觉系统与响应式布局
-tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩、评级、续玩、回放、模拟）
+tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩、评级、续玩、回放、模拟、楼层预览）
 e2e/               Playwright E2E（桌面全流程与回放 + 移动端触控）
   helpers.ts       基于核心规则的确定性动作规划器（通关 / 失败路径）
-scripts/           balance-report.ts（npm run report）、make-standalone.mjs（内联单文件构建）
+scripts/           balance-report.ts（npm run report）、floor-view.ts（npm run floor）、make-standalone.mjs（内联单文件构建）
 play.html          由 npm run build 生成的单文件离线版（直接双击即可游玩；已标记 generated）
 .github/           CI / CodeQL / Release / Pages / Labeler 工作流、Dependabot、Issue 与 PR 模板
 docs/              架构、Git Flow、路线图、开发日志、截图

@@ -120,8 +120,9 @@
 - [x] **D2 平衡模拟报告**（2026-12-19 完成）
   - 新增纯函数 `src/core/simulate.ts`（`runBalanceSimulation` / `renderBalanceReport`）与 CLI `scripts/balance-report.ts`，`npm run report` 默认 30 种子 × 6 层，支持 `--seeds`、`--floors`、`--base-seed`、`--out`；按层统计内墙 / 闸门 / 干扰格 / 电容 / 故障体 / 哨兵 / 校验位 / 数据核均值、可解率、静态失血样本、平均失血 / 步数 / 翻转，并识别兜底楼层。
   - 基线结果（baseSeed 20261219，30 × 6 = 180 样本）：可解率 100%，兜底 0，失血样本 3.3%；第 1→6 层平均步数 14.9 → 31.4，平均翻转 0.2 → 0.9，平均内墙 6.1 → 14.4。`tests/simulate.test.ts` 4 项覆盖确定性与报告结构。
-- [ ] **D3 楼层可视化脚本**
-  - `npm run floor -- --seed 123 --floor 4` 在终端打印 ASCII 地图与可解性结果，方便设计评审与调试。
+- [x] **D3 楼层可视化脚本**（2026-12-21 完成）
+  - `npm run floor -- --seed 123 --floor 4` 在终端打印 ASCII 地图、图例、图块与敌人统计；`--seed` 支持数字或 1–7 位 36 进制种子码，`--floor` 取 1–999（默认种子 1 / 扇区 1），`--help` 打印用法，非法参数退出码 1。
+  - 纯函数 `core/floor-view.ts`（`renderFloorAscii` / `formatPath` / `renderFloorView`）调用 `generateFloor` 与 `solveFloor`，输出可解性、最小失血、路径步数（移动 / 原地翻转）与方向序列；字符沿用测试地图 DSL。`tests/floor-view.test.ts` 6 项，单元测试共 148 项。
 - [x] **D4 发布在线试玩**（2026-12-19 完成）
   - 仓库 <https://github.com/sijie-Z/parity-01>；GitHub Actions 方式部署 Pages：<https://sijie-z.github.io/parity-01/>；CI 与 Deploy 工作流通过，线上桌面 / 移动端冒烟通过。
 - [ ] **D5 性能与体积预算**
@@ -140,11 +141,11 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **D3** 楼层可视化脚本 —— `npm run floor -- --seed 123 --floor 4` 打印 ASCII 地图与可解性结果
-2. **C2** 色弱友好图案编码 —— 在 0/1 数字之外为闸门 / 干扰区 / 电容格 / 敌人增加形状差异
-3. **A4** 相位传送门 —— 成对传送门与求解器 / 生成器支持
-4. **D5** 性能与体积预算 —— `npm run size` 检查构建产物是否超出预算
-5. **B5** 成就系统 —— 本地成就列表、解锁提示与存档字段归一化
+1. **C2** 色弱友好图案编码 —— 在 0/1 数字之外为闸门 / 干扰区 / 电容格 / 敌人增加形状差异
+2. **A4** 相位传送门 —— 成对传送门与求解器 / 生成器支持
+3. **D5** 性能与体积预算 —— `npm run size` 检查构建产物是否超出预算
+4. **B5** 成就系统 —— 本地成就列表、解锁提示与存档字段归一化
+5. **A5** 压力板 / 联动闸门 —— 踩下压力板后切换同编号闸门，扩展求解器状态
 
 ## 明确不做
 
