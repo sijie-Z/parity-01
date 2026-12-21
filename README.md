@@ -20,7 +20,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 ## 直接游玩（免安装）
 
-- **本地离线**：直接双击仓库根目录的 **`play.html`**；或下载 [最新 Release](https://github.com/sijie-Z/parity-01/releases/latest) 的 zip 解压后双击 `index.html`（或 `play.html`）。它是自包含的单文件构建（JS、CSS、图标全部内联，约 133 KB），不联网也能完整游玩，进度保存在浏览器 `localStorage`。
+- **本地离线**：直接双击仓库根目录的 **`play.html`**；或下载 [最新 Release](https://github.com/sijie-Z/parity-01/releases/latest) 的 zip 解压后双击 `index.html`（或 `play.html`）。它是自包含的单文件构建（JS、CSS、图标全部内联，约 155 KB），不联网也能完整游玩，进度保存在浏览器 `localStorage`。
 - **在线**：打开 <https://sijie-z.github.io/parity-01/>。
 - **注意**：根目录的 `index.html` 是 Vite 开发入口（源码入口），直接双击时会自动跳转到 `play.html`；不要在未构建的情况下只复制 `index.html` 到别处。离线分发请用 `play.html`、`dist/` 或 Release 附件。
 
@@ -115,7 +115,15 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 - 自由回路始终可续；每日回路只在**当天**可续（隔天的每日存档会被丢弃）。
 - 完成本局、在结算后返回标题，或在确认框中「退出本局」，都会清除续玩存档。
-- 读取时会经过 `normalizeRunState` 的逐字段校验，损坏或结构不合法的数据安全回退为「没有可继续的回路」。
+- 读取时会经过 `normalizeRunState` 的逐字段校验，损坏或结构不合法的数据安全回退为「没有可继续的回路」；旧版本快照缺少的回放日志字段会自动补为空数组。
+
+### 回放
+
+结算页的 **重放本局** 会用同一颗种子、记录下来的操作（`RunState.actions`）与每层模块选择（`RunState.modulePicks`）重新跑一遍确定性核心，在棋盘上逐步重现整局（只读，不写续玩快照，也不改动存档）：
+
+- 棋盘下方出现回放控制条：步数计数（第 X / N 步）、当前动作说明（如「进入扇区 02 · 装配脉冲电容」「回路稳定 · 结算」）、进度滑块，以及上一步 / 播放-暂停（末帧变为重播）/ 下一步 / 退出回放。
+- 键盘 `←` `→` 切换步骤、`Space` 播放 / 暂停、`Enter` 或点按棋盘下一步、`Esc` 退出回放；自动播放每步 420ms，并照常播放粒子与事件音效。
+- 回放期间模式胶囊显示「回放 · 每日回路 / 自由回路」，隐藏触屏方向键与退出本局按钮；胜利与失败的对局都可以回放，失败局会停在致命的那一手。
 
 ### 设置
 
@@ -133,7 +141,8 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 键盘   | `↑` `↓` `←` `→` 或 `W` `A` `S` `D` 移动；`Space` / `.` / `E` 原地翻转；`Esc` 退出本局；`Enter` / `Space` 在清层面板继续；选择强化模块时用 `←` `→` + `Enter` 或数字键 `1` `2` `3` |
 | 触屏   | 在棋盘上滑动移动；点按棋盘或按「翻转」键原地翻转；也可使用屏幕方向键；清层后点按「选择强化模块」与模块卡片                                                                       |
-| 结算页 | 「复制战绩」会把本局摘要（含评级与每层评价、已装配模块）复制到剪贴板                                                                                                             |
+| 回放   | 结算页点「重放本局」；`←` `→` 上一步 / 下一步，`Space` 播放 / 暂停，`Enter` 或点按棋盘下一步，`Esc` 退出回放                                                                     |
+| 结算页 | 「重放本局」逐步回看整局；「复制战绩」会把本局摘要（含评级与每层评价、已装配模块）复制到剪贴板                                                                                   |
 
 设置、最高分、每日连胜与最佳成绩保存在浏览器 `localStorage`（键名 `parity01.save.v1`），进行中的一局保存在 `parity01.run.v1`，不经过任何服务器。
 
@@ -153,16 +162,16 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（131 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（142 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
 npm run build          # 类型检查 + 生产构建
-npm run test:e2e       # 13 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
+npm run test:e2e       # 14 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持 --seeds / --floors / --base-seed / --out）
 ```
 
-生产构建体积：常规资源 JS 73 KB（gzip 24 KB）+ CSS 37 KB（gzip 8 KB）；同一次构建内联出的单文件 `play.html` 约 136 KB（gzip 38 KB）。无运行时依赖、无外部字体或图片请求。
+生产构建体积：常规资源 JS 83.4 KB（gzip 26.3 KB）+ CSS 41.5 KB（gzip 9.0 KB）；同一次构建内联出的单文件 `play.html` 约 155 KB（gzip 43 KB）。无运行时依赖、无外部字体或图片请求。
 
 ### 平衡模拟报告
 
@@ -183,6 +192,7 @@ src/
     modules.ts     强化模块池、确定性三选一与效果计算
     rating.ts      每日评级、每层评价与步数预算
     resume.ts      续玩快照校验与可续条件
+    replay.ts      操作日志的只读逐帧重放与步骤文案
     simulate.ts    平衡模拟与报告渲染（确定性种子 × 楼层）
     progress.ts    存档数据模型与结算合并
   render/          Canvas 2D 渲染
@@ -198,8 +208,8 @@ src/
   audio/sfx.ts     WebAudio 实时合成的音效（无音频资源）
   save/storage.ts  localStorage 读写与容错（存档 + 续玩快照）
   styles.css       视觉系统与响应式布局
-tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩、评级、续玩、模拟）
-e2e/               Playwright E2E（桌面全流程 + 移动端触控）
+tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩、评级、续玩、回放、模拟）
+e2e/               Playwright E2E（桌面全流程与回放 + 移动端触控）
   helpers.ts       基于核心规则的确定性动作规划器（通关 / 失败路径）
 scripts/           balance-report.ts（npm run report）、make-standalone.mjs（内联单文件构建）
 play.html          由 npm run build 生成的单文件离线版（直接双击即可游玩；已标记 generated）
@@ -209,7 +219,7 @@ docs/              架构、Git Flow、路线图、开发日志、截图
 
 ## 设计原则
 
-- **核心是纯的**：`core/` 不知道浏览器、Canvas 或时间的存在；同样的 `(state, action)` 永远得到同样的 `(nextState, events)`。这使每日同图、单元测试和未来回放都成立。
+- **核心是纯的**：`core/` 不知道浏览器、Canvas 或时间的存在；同样的 `(state, action)` 永远得到同样的 `(nextState, events)`。这使每日同图、单元测试与结算页回放都成立。
 - **生成器自带证明**：每张生成的楼层都要通过求解器校验——在 3 次翻转、最多损失 3 点完整度的预算内，存在一条避开所有初始敌人（故障体、哨兵、分裂体）、集齐校验位并抵达出口的路线。
 - **事件驱动表现层**：规则只产出状态和事件流；Canvas、粒子、震屏、音效都消费同一份事件，不反向影响规则。
 - **零运行时依赖**：没有框架、没有素材包、没有网络请求；音效由振荡器实时合成，界面使用系统字体。

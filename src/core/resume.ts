@@ -1,8 +1,9 @@
 import { MODULE_IDS } from './modules';
-import type { RunState } from './types';
+import type { Action, ModuleId, RunState } from './types';
 
 const TILE_TYPES = new Set(['void', 'wall', 'floor', 'gate', 'static', 'capacitor', 'exit']);
 const MODULE_SET = new Set<string>(MODULE_IDS);
+const ACTION_SET = new Set<string>(['up', 'down', 'left', 'right', 'wait']);
 const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -95,6 +96,22 @@ export function normalizeRunState(raw: unknown): RunState | null {
     }
   }
 
+  // Snapshots written before the replay log existed omit both fields; treat them as empty.
+  const actions = raw.actions === undefined ? [] : raw.actions;
+  if (
+    !Array.isArray(actions) ||
+    !actions.every((action) => typeof action === 'string' && ACTION_SET.has(action))
+  ) {
+    return null;
+  }
+  const modulePicks = raw.modulePicks === undefined ? [] : raw.modulePicks;
+  if (
+    !Array.isArray(modulePicks) ||
+    !modulePicks.every((id) => id === null || (typeof id === 'string' && MODULE_SET.has(id)))
+  ) {
+    return null;
+  }
+
   const floor = raw.floor;
   if (!isRecord(floor)) return null;
   if (!isInt(floor.width) || floor.width < 5 || floor.width > 25) return null;
@@ -149,7 +166,11 @@ export function normalizeRunState(raw: unknown): RunState | null {
     if (!isNonNegativeInt(floor[key])) return null;
   }
 
-  return raw as unknown as RunState;
+  return {
+    ...raw,
+    actions: actions as Action[],
+    modulePicks: modulePicks as (ModuleId | null)[],
+  } as unknown as RunState;
 }
 
 /** Only live runs continue: any free run, or today's unfinished daily run. */

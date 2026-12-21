@@ -971,6 +971,12 @@ body.is-scrolled .topbar {
   color: var(--one);
 }
 
+.mode-pill.is-replay {
+  border-color: rgba(var(--exit-rgb), 0.42);
+  background: rgba(var(--exit-rgb), 0.12);
+  color: var(--exit);
+}
+
 .sector-label {
   color: #dbe6fb;
   font-family: var(--font-display);
@@ -1058,6 +1064,88 @@ body.is-scrolled .topbar {
 
 .exit-btn {
   margin-left: auto;
+}
+
+/* -------------------------------------------------------------- replay bar */
+
+.replay-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100%, 760px);
+  padding: 11px 14px 12px;
+  border: 1px solid rgba(var(--exit-rgb), 0.26);
+  border-radius: 16px;
+  background: rgba(10, 18, 34, 0.92);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.replay-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.replay-counter {
+  flex: none;
+  color: var(--exit);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.replay-label {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.replay-scrub {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--exit);
+  cursor: pointer;
+}
+
+.replay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.replay-btn {
+  min-width: 0;
+  padding: 8px 14px;
+  font-size: 12px;
+}
+
+.replay-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.replay-toggle {
+  border-color: rgba(var(--exit-rgb), 0.42);
+  background: rgba(var(--exit-rgb), 0.12);
+  color: var(--exit);
+  font-weight: 700;
+}
+
+.replay-toggle:hover {
+  background: rgba(var(--exit-rgb), 0.2);
+}
+
+.replay-exit {
+  border-color: rgba(var(--danger-rgb), 0.32);
+  color: #ffb9c8;
 }
 
 .game-layout {
@@ -2573,6 +2661,13 @@ kbd {
     order: 3;
   }
 
+  .replay-bar {
+    order: 3;
+    width: 100%;
+    max-width: 620px;
+    margin: 0 auto;
+  }
+
   .details-card {
     order: 4;
     width: 100%;
@@ -2730,6 +2825,20 @@ kbd {
     padding: 18px 16px 14px;
   }
 
+  .replay-bar {
+    padding: 9px 10px 10px;
+    border-radius: 14px;
+  }
+
+  .replay-btn {
+    padding: 7px 10px;
+    font-size: 11px;
+  }
+
+  .replay-label {
+    font-size: 12px;
+  }
+
   .module-panel h2 {
     font-size: 20px;
   }
@@ -2798,6 +2907,10 @@ body.reduce-motion *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
   scroll-behavior: auto !important;
+}
+
+body.replay-active .board-wrap {
+  width: min(100%, max(340px, calc(100dvh - 292px)));
 }
 
 body.high-contrast {

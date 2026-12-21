@@ -132,6 +132,8 @@ export function createRun(options: CreateRunOptions): RunState {
     modules: [],
     bufferUsed: false,
     floorLog: [],
+    actions: [],
+    modulePicks: [],
     score: 0,
     steps: 0,
     shardsCollected: 0,
@@ -393,6 +395,7 @@ export function applyAction(state: RunState, action: Action): Transition {
       events.push({ type: 'enemiesSpawned', from: { ...splitterOrigin }, spawned });
     }
   }
+  next.actions.push(action);
 
   // Tile effect at the landing cell, resolved against the new parity.
   const landed = tileAt(floor, player.pos.x, player.pos.y)!;
@@ -475,9 +478,13 @@ export function advanceFloor(state: RunState, moduleChoice?: ModuleId): Transiti
     return { state: next, events };
   }
 
+  let picked: ModuleId | null = null;
   if (moduleChoice) {
     const choices = rollModuleChoices(next.seed, next.floorNumber);
-    if (choices.includes(moduleChoice)) next.modules.push(moduleChoice);
+    if (choices.includes(moduleChoice)) {
+      next.modules.push(moduleChoice);
+      picked = moduleChoice;
+    }
   }
 
   const previousPlayer = next.floor.player;
@@ -497,6 +504,7 @@ export function advanceFloor(state: RunState, moduleChoice?: ModuleId): Transiti
   next.floor = newFloor;
   next.phase = 'playing';
   next.bufferUsed = false;
+  next.modulePicks.push(picked);
   next.shardsAvailable += newFloor.shardsTotal;
   next.motesAvailable += newFloor.motesTotal;
   return { state: next, events };

@@ -94,6 +94,10 @@ export interface RunState {
   modules: ModuleId[];
   bufferUsed: boolean;
   floorLog: FloorRecord[];
+  /** Accepted actions in order across the whole run; blocked attempts are not recorded. */
+  actions: Action[];
+  /** Module chosen after clearing each floor: index 0 is floor 1, null when no pick was made. */
+  modulePicks: (ModuleId | null)[];
   score: number;
   steps: number;
   shardsCollected: number;

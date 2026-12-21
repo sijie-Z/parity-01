@@ -228,6 +228,33 @@
                 </div>
               </div>
 
+              <div id="replay-bar" class="replay-bar" role="region" aria-label="本局回放控制" hidden>
+                <div class="replay-head">
+                  <span id="replay-counter" class="replay-counter">第 1 / 1 步</span>
+                  <span id="replay-label" class="replay-label">起点</span>
+                </div>
+                <input
+                  id="replay-scrub"
+                  class="replay-scrub"
+                  type="range"
+                  min="0"
+                  max="0"
+                  step="1"
+                  value="0"
+                  aria-label="回放进度"
+                />
+                <div class="replay-actions">
+                  <button id="replay-prev" class="chip-btn replay-btn" type="button">← 上一步</button>
+                  <button id="replay-toggle" class="chip-btn replay-btn replay-toggle" type="button">
+                    播放
+                  </button>
+                  <button id="replay-next" class="chip-btn replay-btn" type="button">下一步 →</button>
+                  <button id="replay-exit" class="chip-btn replay-btn replay-exit" type="button">
+                    退出回放
+                  </button>
+                </div>
+              </div>
+
               <div id="touch-controls" class="touch-controls" aria-label="触屏方向控制">
                 <button class="dpad dpad-up" data-action="up" type="button" aria-label="向上移动">▲</button>
                 <button class="dpad dpad-left" data-action="left" type="button" aria-label="向左移动">
@@ -406,6 +433,7 @@
 
             <div class="result-actions">
               <button id="btn-replay" class="btn btn-primary" type="button">再来一局</button>
+              <button id="btn-watch-replay" class="btn btn-secondary" type="button">重放本局</button>
               <button id="btn-copy" class="btn btn-secondary" type="button">复制战绩</button>
               <button id="btn-back" class="btn btn-ghost" type="button">返回标题</button>
             </div>
@@ -582,6 +610,11 @@
                 </p>
                 <p>
                   触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地；顶栏「设置」可开关音效、减少动态效果与高对比配色。
+                </p>
+                <p>
+                  结算页的「重放本局」会用同一颗种子与记录下来的操作逐步重现整局：<kbd>←</kbd>
+                  <kbd>→</kbd> 切换步骤，<kbd>Space</kbd> 播放 / 暂停，<kbd>Esc</kbd>
+                  退出回放。回放只读，不影响存档。
                 </p>
               </section>
             </div>
