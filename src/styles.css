@@ -1768,6 +1768,8 @@ body.is-scrolled .topbar {
 }
 
 .glyph {
+  position: relative;
+  z-index: 0;
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -1779,6 +1781,12 @@ body.is-scrolled .topbar {
   font-size: 11px;
   font-weight: 800;
   line-height: 1;
+}
+
+.glyph-pair {
+  flex: none;
+  display: inline-flex;
+  gap: 3px;
 }
 
 .glyph-shard {
@@ -1797,27 +1805,36 @@ body.is-scrolled .topbar {
 
 .glyph-gate.z {
   border: 1.5px solid rgba(var(--zero-rgb), 0.55);
+  border-radius: 50%;
   background: rgba(var(--zero-rgb), 0.08);
   color: var(--zero);
 }
 
 .glyph-gate.o {
   border: 1.5px solid rgba(var(--one-rgb), 0.55);
+  border-radius: 2px;
   background: rgba(var(--one-rgb), 0.08);
   color: var(--one);
 }
 
 .glyph-static {
   border: 1.5px solid rgba(var(--danger-rgb), 0.55);
+  border-radius: 2px;
   background: repeating-linear-gradient(
-    135deg,
-    rgba(var(--danger-rgb), 0.26) 0 3px,
-    rgba(11, 18, 34, 0.9) 3px 6px
+    45deg,
+    rgba(var(--danger-rgb), 0.36) 0 3px,
+    rgba(11, 18, 34, 0.95) 3px 6px
   );
   color: #ffdbe4;
 }
 
 .glyph-static.z {
+  border-radius: 7px;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(var(--danger-rgb), 0.36) 0 3px,
+    rgba(11, 18, 34, 0.95) 3px 6px
+  );
   color: var(--zero);
 }
 
@@ -1825,24 +1842,67 @@ body.is-scrolled .topbar {
   color: var(--one);
 }
 
+.glyph-cap {
+  border-color: transparent;
+  background: transparent;
+}
+
+.glyph-cap::before,
+.glyph-glitch::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+}
+
 .glyph-cap.z {
-  border: 1px dashed rgba(var(--zero-rgb), 0.6);
-  background: rgba(var(--zero-rgb), 0.07);
   color: var(--zero);
 }
 
+.glyph-cap.z::before {
+  inset: 1px;
+  border: 1.5px solid rgba(var(--zero-rgb), 0.62);
+  border-radius: 50%;
+  background: rgba(var(--zero-rgb), 0.08);
+}
+
 .glyph-cap.o {
-  border: 1px dashed rgba(var(--one-rgb), 0.6);
-  background: rgba(var(--one-rgb), 0.07);
   color: var(--one);
 }
 
+.glyph-cap.o::before {
+  inset: 4px;
+  border: 1.5px solid rgba(var(--one-rgb), 0.66);
+  border-radius: 1px;
+  background: rgba(var(--one-rgb), 0.08);
+  transform: rotate(45deg);
+}
+
 .glyph-glitch {
-  border: 1.5px solid rgba(var(--one-rgb), 0.65);
-  background: #0b1020;
+  border-color: transparent;
+  background: transparent;
   color: var(--one);
-  box-shadow: 2px -2px 0 rgba(var(--one-rgb), 0.22);
-  transform: rotate(3deg);
+}
+
+.glyph-glitch.z {
+  color: var(--zero);
+}
+
+.glyph-glitch.z::before {
+  inset: 1px;
+  border: 1.5px solid rgba(var(--zero-rgb), 0.65);
+  border-radius: 50%;
+  background: #0b1020;
+  box-shadow: inset 0 0 0 2px rgba(var(--zero-rgb), 0.12);
+}
+
+.glyph-glitch.o {
+  color: #1a1004;
+}
+
+.glyph-glitch.o::before {
+  inset: 0;
+  background: rgba(var(--one-rgb), 0.88);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
 }
 
 .glyph-sentinel {
@@ -1886,6 +1946,30 @@ body.is-scrolled .topbar {
   border: 1px solid rgba(var(--exit-rgb), 0.34);
   background: rgba(var(--exit-rgb), 0.08);
   color: var(--exit);
+}
+
+.legend-note {
+  margin: 11px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.legend-note b {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.legend-note code {
+  padding: 1px 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
 }
 
 .key-hints {
