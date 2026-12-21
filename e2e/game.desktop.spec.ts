@@ -136,6 +136,67 @@ test.describe('PARITY//01 desktop flows', () => {
     expect(save?.progress.totalWins).toBe(1);
     expect(save?.progress.totalRuns).toBe(1);
 
+    // Replay the finished run: read-only, deterministic, and scrubbable to the final frame.
+    const saveBeforeReplay = await page.evaluate(() => window.localStorage.getItem('parity01.save.v1'));
+    const totalFrames = 1 + plan.floors.reduce((sum, floor) => sum + floor.length, 0) + 6;
+    await page.click('#btn-watch-replay');
+    await expect(page.locator('#screen-result')).toBeHidden();
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#replay-bar')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('回放 · 每日回路');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 1 / ${totalFrames} 步`);
+    await expect(page.locator('#replay-label')).toHaveText('起点 · 扇区 01');
+    await expect(page.locator('#hud-steps')).toHaveText('0');
+    await expect(page.locator('#hud-score')).toHaveText('0');
+    await expect(page.locator('#replay-prev')).toBeDisabled();
+    await expect(page.locator('#touch-controls')).toBeHidden();
+    await expect(page.locator('#btn-exit')).toBeHidden();
+
+    await page.click('#replay-next');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 2 / ${totalFrames} 步`);
+    await expect(page.locator('#hud-steps')).toHaveText('1');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 1 / ${totalFrames} 步`);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 3 / ${totalFrames} 步`);
+    await expect(page.locator('#replay-prev')).toBeEnabled();
+
+    // Space starts auto-play; pressing it again pauses on a later frame.
+    await page.keyboard.press('Space');
+    await expect(page.locator('#replay-toggle')).toHaveText('暂停');
+    await expect(page.locator('#replay-counter')).not.toHaveText(`第 3 / ${totalFrames} 步`, {
+      timeout: 5_000,
+    });
+    await page.keyboard.press('Space');
+    await expect(page.locator('#replay-toggle')).toHaveText('播放');
+    const pausedCounter = await page.locator('#replay-counter').textContent();
+
+    // Scrub to the final frame and confirm it matches the completed run.
+    await page.locator('#replay-scrub').evaluate(
+      (el, value) => {
+        const input = el as HTMLInputElement;
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      },
+      String(totalFrames - 1),
+    );
+    await expect(page.locator('#replay-counter')).toHaveText(`第 ${totalFrames} / ${totalFrames} 步`);
+    await expect(page.locator('#replay-label')).toHaveText('回路稳定 · 结算');
+    await expect(page.locator('#hud-score')).toHaveText(expectedScore);
+    await expect(page.locator('#hud-steps')).toHaveText(String(finalState.steps));
+    await expect(page.locator('#hud-modules')).toHaveText(formatModuleList(finalState.modules));
+    await expect(page.locator('#replay-next')).toBeDisabled();
+    await expect(page.locator('#replay-toggle')).toHaveText('重播');
+    expect(pausedCounter).not.toBe(`第 ${totalFrames} / ${totalFrames} 步`);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#replay-bar')).toBeHidden();
+    await expect(page.locator('#screen-game')).toBeHidden();
+    expect(await page.evaluate(() => window.localStorage.getItem('parity01.run.v1'))).toBeNull();
+    expect(await page.evaluate(() => window.localStorage.getItem('parity01.save.v1'))).toBe(saveBeforeReplay);
+
     await page.click('#btn-copy');
     await expect(page.locator('#btn-copy')).toHaveText('已复制');
     await expect(page.locator('#toast')).toContainText('已复制');
@@ -361,6 +422,18 @@ test.describe('PARITY//01 desktop flows', () => {
     expect(save?.progress.dailyStreak).toBe(0);
 
     const firstBest = save!.progress.bestFree;
+
+    // The lost run can be replayed too; it ends on the fatal action without advancing a floor.
+    await page.click('#btn-watch-replay');
+    await expect(page.locator('#replay-bar')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('回放 · 自由回路');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 1 / ${actions!.length + 1} 步`);
+    await page.click('#replay-next');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 2 / ${actions!.length + 1} 步`);
+    await page.click('#replay-exit');
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#replay-bar')).toBeHidden();
+
     await page.click('#btn-replay');
     await expect(page.locator('#screen-game')).toBeVisible();
     await expect(page.locator('#game-mode')).toHaveText('自由回路');

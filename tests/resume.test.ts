@@ -67,6 +67,7 @@ describe('resume save validation', () => {
   it('accepts a floorClear snapshot with modules and floor history', () => {
     const cleared = clearedRun();
     cleared.modules = ['pulse', 'hunter'];
+    cleared.modulePicks = ['pulse'];
     cleared.floorLog.push({
       floor: 1,
       steps: 4,
@@ -78,6 +79,22 @@ describe('resume save validation', () => {
     });
     const restored = normalizeRunState(roundTrip(cleared));
     expect(restored).toEqual(cleared);
+  });
+
+  it('keeps the replay log and tolerates legacy snapshots without it', () => {
+    const state = midRun('free');
+    expect(state.actions.length).toBeGreaterThan(0);
+    const restored = normalizeRunState(roundTrip(state))!;
+    expect(restored.actions).toEqual(state.actions);
+
+    const withPicks = { ...roundTrip(state), modulePicks: ['pulse', null] };
+    expect(normalizeRunState(withPicks)!.modulePicks).toEqual(['pulse', null]);
+
+    const { actions: _actions, modulePicks: _modulePicks, ...legacy } = roundTrip(state);
+    const normalized = normalizeRunState(legacy);
+    expect(normalized).not.toBeNull();
+    expect(normalized!.actions).toEqual([]);
+    expect(normalized!.modulePicks).toEqual([]);
   });
 
   it('rejects non-objects and unsupported versions or modes', () => {
@@ -110,6 +127,12 @@ describe('resume save validation', () => {
     expect(normalizeRunState({ ...base, modules: ['pulse', 'unknown'] })).toBeNull();
     expect(normalizeRunState({ ...base, bufferUsed: 'yes' })).toBeNull();
     expect(normalizeRunState({ ...base, floorLog: [{ floor: 1 }] })).toBeNull();
+    expect(normalizeRunState({ ...base, actions: ['up', 'jump'] })).toBeNull();
+    expect(normalizeRunState({ ...base, actions: 'up' })).toBeNull();
+    expect(normalizeRunState({ ...base, actions: [1] })).toBeNull();
+    expect(normalizeRunState({ ...base, modulePicks: 'pulse' })).toBeNull();
+    expect(normalizeRunState({ ...base, modulePicks: ['pulse', 'unknown'] })).toBeNull();
+    expect(normalizeRunState({ ...base, modulePicks: [1] })).toBeNull();
   });
 
   it('rejects malformed floors, tiles, players, enemies, items, and exits', () => {

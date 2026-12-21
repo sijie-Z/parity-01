@@ -2,6 +2,36 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-21 · B4 操作记录与回放 — 结算页逐步重看整局
+
+### 做了什么
+
+- **操作日志与模块选择**：`RunState` 新增 `actions: Action[]` 与 `modulePicks: (ModuleId | null)[]`。`applyAction` 在行动通过校验后（落点结算与清层 / 死亡分支之前）把动作追加到 `next.actions`，所以被阻挡的尝试不入日志，而清层与致命一击的那一手会被记录；`advanceFloor` 在层间推进时把本次实际生效的模块（未提供或不在三选一候选中为 `null`）追加到 `next.modulePicks`，索引 0 对应第 1 层清除后；终层进入 `won` 不追加。所有原状态保持不可变。`normalizeRunState` 校验两个字段（操作名白名单、`null` 或合法模块 id），旧版本快照缺失时补为空数组，续玩不受影响。
+- **只读回放引擎 `src/core/replay.ts`**：`replayRun(source)` 用 `createRun({ mode, seed, dayKey })` 重建初始状态，按 `source.actions` 依次 `applyAction`，每当状态进入 `floorClear` 就按 `source.modulePicks[floorNumber - 1] ?? null` 调 `advanceFloor`，所有动作消费完后继续推进终层直到 `won`。返回 `ReplayFrame[]`（`kind: 'start' | 'action' | 'advance'`、`action`、`module`、`state`、`events`）；记录里已无法执行的动作会被跳过，结束后多余的动作被忽略。`formatReplayFrame(frame)` 输出中文步骤说明（起点 / 四个方向与原地翻转 / 清层 / 信号中断 / 进入扇区并装配模块 / 回路稳定 · 结算）。
+- **结算页「重放本局」与回放视图**：结算页行动区新增 `#btn-watch-replay`（「重放本局」，位于「再来一局」之后）；`App.startReplay()` 计算帧序列并存进 `App.replay = { frames, index, playing, timer }`，复用游戏屏幕、棋盘、HUD 与渲染器，但完全不改 `this.state`、不调用 `persistActiveRun`、不写存档。模式胶囊显示「回放 · 每日回路 / 自由回路」并加 `.is-replay` 样式；棋盘下方 `#replay-bar` 显示步数计数（第 X / N 步）、当前步骤说明、进度滑块 `#replay-scrub`，以及上一步 / 播放-暂停（末帧为「重播」）/ 下一步 / 退出回放按钮；回放时隐藏触屏方向键与 `#btn-exit`。向前逐步时触发 `renderer.handleEvents` 与 `sfx.playEvents`，后退或拖动只切换状态；自动播放每 420ms 一步并在末帧停止。键盘：`← →` 上一步 / 下一步、`Space` 播放 / 暂停、`Enter` 或点按棋盘下一步、`Esc` / 顶部品牌退出回放回到结算页；打开帮助 / 设置会暂停自动播放，帮助页关闭后回到回放视图。
+- **样式**：`.replay-bar` 玻璃卡片（桌面与 920px 以下单列），`.replay-btn` / `.replay-toggle` / `.replay-exit` 配色（退出用危险色、播放用出口黄绿），`body.replay-active .board-wrap` 把桌面棋盘从 `calc(100dvh - 238px)` 缩到 `calc(100dvh - 292px)`，让 1280×800 下回放控制条完整落在首屏内；`stopReplay()` 统一清掉残留的扇区横幅 `.show` 类。
+- **文档与帮助**：`index.html` 帮助页「操作」补充回放说明；README 新增「回放」小节、操作表两行，更新测试计数与体积；`ARCHITECTURE.md` 补充数据模型、`core/replay.ts`、`advanceFloor` 记录规则、回放 UI 流程与测试说明；`ROADMAP.md` 勾选 B4 并调整推荐顺序；CHANGELOG `[Unreleased]` 追加条目；`CLAUDE.md` 更新测试计数。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 B4：核心是确定性的，`applyAction` / `advanceFloor` 又都是纯函数，只要把「被接受的操作」与「每层实际选择的模块」记进 `RunState`，就能用同一套规则逐帧重建整局，不需要另存快照序列。选择在 `applyAction` 落点结算之前记录动作，是为了不遗漏清层与致命一击这两类会提前返回的分支。
+- `modulePicks` 与 `actions` 分开记录：模块选择发生在两次行动之间（`advanceFloor`），显式记录每层是否真的选了模块、选了哪一个，比从 `modules` 长度反推更稳妥（快照里的 `modules` 可能来自更早的测试或旧存档）。
+- 回放直接复用游戏屏幕的渲染器、HUD 与输入拦截，而不是新建独立的迷你播放器：棋盘绘制、粒子、音效与「下一次落点」提示自动保持一致，移动端布局也只需给控制条排一次 `order`。
+- 回放期间只读：不调用 `persistActiveRun`、不碰 `resultRecorded`，退出回放只是切回已渲染好的结算页；`E2E` 直接断言 `parity01.run.v1` 为 `null` 且 `parity01.save.v1` 字节不变。
+- 桌面回放缩小棋盘：默认棋盘按 `100dvh - 238px` 计算，加上约 100px 高的回放控制条会在 1280×800 下把按钮挤出首屏；`body.replay-active` 只影响回放视图，退出即恢复。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；13 个测试文件 / **142 项**单元测试全绿；覆盖率语句 92.05%、分支 88.09%、函数 94.51%、行 95.82%（`core/replay.ts` 100% 语句 / 96.15% 分支）。
+- `npm run build`：成功，`Standalone single-file build ready: dist/index.html, dist/play.html, play.html (155.4 KB)`（gzip 42.9 KB）。
+- `npm run test:e2e`：**14 项**全部通过（26.9s）。每日 6 层真实键盘通关用例在结算后进入「重放本局」：核对模式胶囊、`第 1 / 151 步` 与「起点 · 扇区 01」、按钮与 `← →` 步进、`Space` 自动播放 / 暂停、拖动滑块到末帧后 HUD 分数 4,185 / 步数 / 模块与真实终局一致、按钮变为「重播」；`Esc` 退出回放回到结算页，`parity01.run.v1` 为 `null` 且 `parity01.save.v1` 字节未变。自由模式失败结算用例也完成回放步进与退出回放验证。
+- 浏览器实测（`.scratch/replay-shot.ts` 对生产构建 `dist/play.html`，Chromium）：桌面 1280×800 与移动端 390×844 均完成整局每日通关 → 结算 → 回放；桌面第 19 步显示「进入扇区 02 · 装配脉冲电容」、扇区 02、模块「脉冲电容」，末帧分数 4,185；两尺寸下结算页与回放页横向溢出均为 0，控制条（桌面 752px 宽、移动 358px 宽）与四个按钮（移动端单行宽 45–71px）完整可见，控制台零报错；回放时不再残留上一层的「SECTOR 06 / 06」横幅。截图确认桌面棋盘在回放时缩小后，步数 / 滑块 / 四个按钮全部落在 800px 首屏内；移动端 NEXT 卡片在棋盘上方、回放条紧随棋盘之后。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**D3** 楼层可视化脚本 → **C2** 色弱友好图案编码 → **A4** 相位传送门 → **D5** 性能与体积预算 → **B5** 成就系统。
+- 当前 `Unreleased` 仅有 B4 操作记录与回放；v0.4.0 已发布，后续可按需要切 `release/v0.5.0` 或继续累积。
+
 ## 2026-12-21 · C1 设置面板 — 音效、减少动态效果与高对比配色
 
 ### 做了什么

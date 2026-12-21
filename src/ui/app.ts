@@ -4,6 +4,7 @@ import { activeStreak, dailyCalendar, formatDayLabel, formatMonthDay, localDayKe
 import { formatModuleList, MODULES, rollModuleChoices } from '../core/modules';
 import { applyRunResult, type SaveData, type Settings } from '../core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../core/rating';
+import { formatReplayFrame, replayRun, type ReplayFrame } from '../core/replay';
 import { isResumable } from '../core/resume';
 import { parseSeedCode, randomSeed, seedToCode } from '../core/rng';
 import { advanceFloor, applyAction, createRun, flip } from '../core/rules';
@@ -18,6 +19,15 @@ import { buildShareText, clearedFloors, copyText } from './share';
 type Screen = 'title' | 'game' | 'result' | 'help';
 type HelpOrigin = 'title' | 'game' | 'result';
 
+interface ReplaySession {
+  frames: ReplayFrame[];
+  index: number;
+  playing: boolean;
+  timer: number;
+}
+
+const REPLAY_STEP_MS = 420;
+
 /** Owns screen routing, run lifecycle, persistence, and UI glue. Rules stay in core/. */
 export class App {
   private save: SaveData;
@@ -26,6 +36,7 @@ export class App {
   private helpOrigin: HelpOrigin = 'title';
   private resultRecorded = false;
   private resultNewBest = false;
+  private replay: ReplaySession | null = null;
 
   private readonly sfx = new Sfx();
   private readonly ambient: AmbientBackground;
@@ -69,6 +80,16 @@ export class App {
   private readonly nextCurrent = byId('next-current');
   private readonly nextTarget = byId('next-target');
   private readonly nextFlips = byId('next-flips');
+
+  private readonly exitBtn = byId<HTMLButtonElement>('btn-exit');
+  private readonly replayBar = byId('replay-bar');
+  private readonly replayCounter = byId('replay-counter');
+  private readonly replayLabel = byId('replay-label');
+  private readonly replayScrub = byId<HTMLInputElement>('replay-scrub');
+  private readonly replayPrev = byId<HTMLButtonElement>('replay-prev');
+  private readonly replayNext = byId<HTMLButtonElement>('replay-next');
+  private readonly replayToggle = byId<HTMLButtonElement>('replay-toggle');
+  private readonly replayExit = byId<HTMLButtonElement>('replay-exit');
 
   private readonly clearOverlay = byId('clear-overlay');
   private readonly clearPanel = byId('clear-panel');
@@ -139,7 +160,7 @@ export class App {
       this.handleFreeSubmit();
     });
 
-    byId<HTMLButtonElement>('btn-exit').addEventListener('click', () => this.openConfirmExit());
+    this.exitBtn.addEventListener('click', () => this.openConfirmExit());
     this.btnNextFloor.addEventListener('click', () => this.handleNext());
     this.moduleOptions.addEventListener('click', (event) => {
       const target = event.target instanceof Element ? event.target : null;
@@ -150,6 +171,12 @@ export class App {
     this.moduleOptions.addEventListener('keydown', (event) => this.handleModuleKeys(event));
 
     byId<HTMLButtonElement>('btn-replay').addEventListener('click', () => this.handleReplay());
+    byId<HTMLButtonElement>('btn-watch-replay').addEventListener('click', () => this.startReplay());
+    this.replayPrev.addEventListener('click', () => this.stepReplay(-1));
+    this.replayNext.addEventListener('click', () => this.stepReplay(1));
+    this.replayToggle.addEventListener('click', () => this.toggleReplayPlayback());
+    this.replayExit.addEventListener('click', () => this.exitReplay());
+    this.replayScrub.addEventListener('input', () => this.scrubReplay(Number(this.replayScrub.value)));
     byId<HTMLButtonElement>('btn-copy').addEventListener('click', () => {
       void this.handleCopy();
     });
@@ -190,7 +217,8 @@ export class App {
         onActivity: () => {
           this.sfx.unlock();
         },
-        isGameplayActive: () => this.screen === 'game' && this.state?.phase === 'playing',
+        isGameplayActive: () =>
+          this.screen === 'game' && (this.replay !== null || this.state?.phase === 'playing'),
       },
     });
   }
@@ -198,7 +226,13 @@ export class App {
   private handleBrand(): void {
     if (this.screen === 'help') {
       this.closeHelp();
-    } else if (this.screen === 'game' && this.state) {
+      return;
+    }
+    if (this.replay) {
+      this.exitReplay();
+      return;
+    }
+    if (this.screen === 'game' && this.state) {
       this.openConfirmExit();
     } else if (this.screen === 'result') {
       this.showTitle();
@@ -216,6 +250,7 @@ export class App {
   }
 
   private openHelp(origin: HelpOrigin): void {
+    this.pauseReplay();
     this.helpOrigin = origin;
     byId('help-start-btn').hidden = origin !== 'title';
     this.showScreen('help');
@@ -251,6 +286,7 @@ export class App {
   }
 
   private openSettings(): void {
+    this.pauseReplay();
     for (const key of Object.keys(this.settingInputs) as (keyof Settings)[]) {
       this.settingInputs[key].checked = this.save.settings[key];
     }
@@ -372,6 +408,7 @@ export class App {
       return;
     }
     this.clearTimers();
+    this.stopReplay();
     this.state = saved;
     this.resultRecorded = false;
     this.resultNewBest = false;
@@ -421,6 +458,7 @@ export class App {
 
   private startRun(mode: Mode, seed?: number): void {
     this.clearTimers();
+    this.stopReplay();
     const today = localDayKey();
     this.state = createRun({ mode, seed, dayKey: today });
     persistRun(this.state);
@@ -437,6 +475,11 @@ export class App {
   }
 
   private handleAction(action: Action): void {
+    if (this.replay) {
+      if (action === 'left') this.stepReplay(-1);
+      else if (action === 'right') this.stepReplay(1);
+      return;
+    }
     if (this.screen !== 'game' || !this.state) return;
     if (this.state.phase !== 'playing') return;
 
@@ -636,16 +679,20 @@ export class App {
 
   // ------------------------------------------------------------- game HUD
 
-  private updateGameUi(): void {
-    const state = this.state;
+  private updateGameUi(state: RunState | null = this.state): void {
     if (!state) return;
     const floor = state.floor;
     const player = floor.player;
     const nextParity = flip(player.parity);
     const daily = state.mode === 'daily';
 
-    this.gameMode.textContent = daily ? '每日回路' : '自由回路';
+    this.gameMode.textContent = this.replay
+      ? `回放 · ${daily ? '每日回路' : '自由回路'}`
+      : daily
+        ? '每日回路'
+        : '自由回路';
     this.gameMode.classList.toggle('is-free', !daily);
+    this.gameMode.classList.toggle('is-replay', this.replay !== null);
     this.gameSector.textContent = daily
       ? `扇区 ${pad2(state.floorNumber)} / ${pad2(state.targetFloors ?? BALANCE.dailyFloors)}`
       : `扇区 ${pad2(state.floorNumber)}`;
@@ -709,6 +756,7 @@ export class App {
     this.recordResultIfNeeded();
     clearRun();
     this.clearTimers();
+    this.stopReplay();
     this.renderer.stop();
     this.hideClearOverlay();
     this.hideHint();
@@ -797,6 +845,146 @@ export class App {
     else this.startRun('free');
   }
 
+  // --------------------------------------------------------------- replay
+
+  private startReplay(): void {
+    const state = this.state;
+    if (!state || this.screen !== 'result') return;
+    this.sfx.unlock();
+    this.sfx.play('click');
+    this.clearTimers();
+    this.stopReplay();
+    const frames = replayRun(state);
+    this.replay = { frames, index: 0, playing: false, timer: 0 };
+    document.body.classList.add('replay-active');
+    this.replayBar.hidden = false;
+    this.touchControls.hidden = true;
+    this.exitBtn.hidden = true;
+    this.hideClearOverlay();
+    this.hideHint();
+    this.clearHurt();
+    this.showScreen('game');
+    this.renderer.attach(frames[0]!.state);
+    this.showReplayFrame(0);
+    this.blurActive();
+  }
+
+  private showReplayFrame(index: number): void {
+    const replay = this.replay;
+    if (!replay) return;
+    const clamped = Math.max(0, Math.min(replay.frames.length - 1, Math.trunc(index)));
+    const previous = replay.index;
+    replay.index = clamped;
+    const frame = replay.frames[clamped]!;
+    this.renderer.update(frame.state);
+    if (clamped === previous + 1 && frame.events.length > 0) {
+      this.renderer.handleEvents(frame.events, frame.state);
+      this.sfx.playEvents(frame.events);
+    }
+    this.updateGameUi(frame.state);
+    this.updateReplayControls();
+  }
+
+  private updateReplayControls(): void {
+    const replay = this.replay;
+    if (!replay) return;
+    const total = replay.frames.length;
+    const frame = replay.frames[replay.index]!;
+    const label = formatReplayFrame(frame);
+    const position = `第 ${replay.index + 1} / ${total} 步`;
+    this.replayCounter.textContent = position;
+    this.replayLabel.textContent = label;
+    this.replayScrub.max = String(total - 1);
+    this.replayScrub.value = String(replay.index);
+    this.replayScrub.setAttribute('aria-valuetext', `${position}：${label}`);
+    this.replayPrev.disabled = replay.index <= 0;
+    this.replayNext.disabled = replay.index >= total - 1;
+    const atEnd = replay.index >= total - 1;
+    this.replayToggle.textContent = replay.playing ? '暂停' : atEnd ? '重播' : '播放';
+    this.replayToggle.setAttribute(
+      'aria-label',
+      replay.playing ? '暂停回放' : atEnd ? '从头重播' : '播放回放',
+    );
+  }
+
+  private pauseReplay(): void {
+    const replay = this.replay;
+    if (!replay) return;
+    window.clearTimeout(replay.timer);
+    replay.timer = 0;
+    if (!replay.playing) return;
+    replay.playing = false;
+    this.updateReplayControls();
+  }
+
+  private stepReplay(delta: number): void {
+    const replay = this.replay;
+    if (!replay) return;
+    this.pauseReplay();
+    const next = replay.index + delta;
+    if (next < 0 || next >= replay.frames.length) return;
+    this.showReplayFrame(next);
+  }
+
+  private scrubReplay(value: number): void {
+    const replay = this.replay;
+    if (!replay || !Number.isFinite(value)) return;
+    this.pauseReplay();
+    this.showReplayFrame(value);
+  }
+
+  private toggleReplayPlayback(): void {
+    const replay = this.replay;
+    if (!replay) return;
+    if (replay.playing) {
+      this.pauseReplay();
+      return;
+    }
+    if (replay.frames.length <= 1) return;
+    if (replay.index >= replay.frames.length - 1) this.showReplayFrame(0);
+    replay.playing = true;
+    this.updateReplayControls();
+    this.scheduleReplayTick();
+  }
+
+  private scheduleReplayTick(): void {
+    const replay = this.replay;
+    if (!replay?.playing) return;
+    window.clearTimeout(replay.timer);
+    replay.timer = window.setTimeout(() => {
+      if (this.replay !== replay || !replay.playing) return;
+      if (replay.index >= replay.frames.length - 1) {
+        this.pauseReplay();
+        return;
+      }
+      this.showReplayFrame(replay.index + 1);
+      if (replay.index >= replay.frames.length - 1) this.pauseReplay();
+      else this.scheduleReplayTick();
+    }, REPLAY_STEP_MS);
+  }
+
+  private exitReplay(): void {
+    if (!this.replay) return;
+    this.stopReplay();
+    this.renderer.stop();
+    this.hideHint();
+    this.clearHurt();
+    this.showScreen('result');
+    this.blurActive();
+  }
+
+  private stopReplay(): void {
+    if (this.replay) {
+      window.clearTimeout(this.replay.timer);
+      this.replay = null;
+    }
+    document.body.classList.remove('replay-active');
+    this.replayBar.hidden = true;
+    this.touchControls.hidden = false;
+    this.exitBtn.hidden = false;
+    this.floorBanner.classList.remove('show');
+  }
+
   private async handleCopy(): Promise<void> {
     const state = this.state;
     if (!state) return;
@@ -819,6 +1007,10 @@ export class App {
 
   private handleSpace(): void {
     if (this.confirmDialog.open) return;
+    if (this.replay) {
+      this.toggleReplayPlayback();
+      return;
+    }
     if (this.screen !== 'game' || !this.state) return;
     if (this.state.phase === 'floorClear') this.handleNext();
     else if (this.state.phase === 'playing') this.handleAction('wait');
@@ -826,11 +1018,19 @@ export class App {
 
   private handleEnter(): void {
     if (this.confirmDialog.open) return;
+    if (this.replay) {
+      this.stepReplay(1);
+      return;
+    }
     if (this.screen === 'game' && this.state?.phase === 'floorClear') this.handleNext();
   }
 
   private handleTap(): void {
     if (this.confirmDialog.open) return;
+    if (this.replay) {
+      this.stepReplay(1);
+      return;
+    }
     if (this.screen === 'game' && this.state?.phase === 'playing') this.handleAction('wait');
   }
 
@@ -838,6 +1038,8 @@ export class App {
     if (this.confirmDialog.open) return;
     if (this.screen === 'help') {
       this.closeHelp();
+    } else if (this.replay) {
+      this.exitReplay();
     } else if (this.screen === 'game' && this.state) {
       this.openConfirmExit();
     } else if (this.screen === 'result') {
@@ -854,6 +1056,7 @@ export class App {
 
   private showTitle(): void {
     this.clearTimers();
+    this.stopReplay();
     this.state = null;
     this.resultRecorded = false;
     this.resultNewBest = false;
