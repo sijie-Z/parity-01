@@ -6,6 +6,8 @@
 
 ### Added
 
+- **楼层可视化脚本（路线图 D3）**：新增纯函数模块 `src/core/floor-view.ts`（`renderFloorAscii` / `formatPath` / `renderFloorView`）与 CLI `scripts/floor-view.ts`，`npm run floor -- --seed 123 --floor 4` 在终端打印指定种子的 ASCII 楼层地图（字符与测试地图 DSL 一致）、图例、图块与敌人统计，以及 `solveFloor` 的可解性结果（可解 / 不可解、最小失血、路径步数：移动 / 原地翻转、方向序列）。`--seed` 支持非负 32 位整数或 1–7 位 36 进制种子码（`000003F` ≡ `123`），`--floor` 为 1–999 的整数（默认种子 1 / 扇区 1）；`--help` 打印用法，非法参数退出码 1。
+- **测试**：新增 `tests/floor-view.test.ts` 6 项（全部字符渲染、空洞与已收集物品、路径箭头、4 层预览确定性与统计、10 层 13×13 与分裂体统计、不可解预算分支）；单元测试共 **148 项**。
 - **操作记录与回放（路线图 B4）**：`RunState` 新增 `actions: Action[]`（按顺序记录整局所有被接受的操作，被阻挡的尝试不记录；清层与致命一击的那一手也会记录）与 `modulePicks: (ModuleId | null)[]`（索引 0 对应第 1 层清除后实际装配的模块，未选择或非法选项记 `null`，终层胜利不追加）。`applyAction` 与 `advanceFloor` 自动维护这两个字段，输入状态保持不可变。
 - **只读回放引擎**：新增纯函数模块 `src/core/replay.ts`——`replayRun(run)` 从种子、`actions` 与 `modulePicks` 重新运行 `createRun` → `applyAction` → `advanceFloor`，逐帧返回 `{ kind: 'start' | 'action' | 'advance', action, module, state, events }`，跳过已失效动作并忽略结束后多余动作；`formatReplayFrame(frame)` 输出中文步骤说明（起点 / 移动 / 原地翻转 / 进入扇区并装配模块 / 清层 / 信号中断 / 回路稳定）。不修改源状态、不读写存档。
 - **结算页「重放本局」**：结算页新增「重放本局」按钮（`#btn-watch-replay`），只读复用棋盘、HUD 与渲染器逐步重现整局。回放视图的模式胶囊显示「回放 · 每日回路 / 自由回路」，棋盘下方 `#replay-bar` 提供步数计数（第 X / N 步）、当前步骤说明、进度滑块、上一步 / 播放-暂停（末帧变为「重播」）/ 下一步 / 退出回放；键盘 `← →` 切换步骤、`Space` 播放 / 暂停、`Enter` 或点按棋盘下一步、`Esc` 退出回放；自动播放每步 420ms 并播放对应粒子与事件音效；回放期间隐藏触屏方向键与退出本局按钮，不写 `parity01.run.v1` 也不改动存档。打开帮助 / 设置会暂停自动播放。
