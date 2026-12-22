@@ -297,7 +297,7 @@
                 </div>
                 <p class="next-rule">
                   <span class="next-rule-text"
-                    >闸门、干扰区、电容格、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算。</span
+                    >闸门、干扰区、电容格、传送门、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算。</span
                   >
                   <span id="next-flips" class="next-flips">本扇区剩余翻转：3 次</span>
                 </p>
@@ -360,6 +360,13 @@
                       <span class="glyph glyph-cap o">1</span>
                     </span>
                     <span><b>电容格 0 / 1</b>：首次同号落入 +20 分（圆 0 · 菱 1）</span>
+                  </li>
+                  <li>
+                    <span class="glyph-pair" aria-hidden="true">
+                      <span class="glyph glyph-portal in z">0</span>
+                      <span class="glyph glyph-portal out">→</span>
+                    </span>
+                    <span><b>相位传送门</b>：同号踏入入口（圆 0 · 棱 1）即传送到配对出口（虚线箭头环）</span>
                   </li>
                   <li>
                     <span class="glyph-pair" aria-hidden="true">
@@ -546,6 +553,20 @@
                     ><span
                       >首次以相同形态落入 +20 分，之后变成空壳。侧栏会标出当前可充能的电容。形态 0
                       是圆形电池，形态 1 是菱形电池。</span
+                    >
+                  </div>
+                </li>
+                <li>
+                  <span class="glyph-pair" aria-hidden="true">
+                    <span class="glyph glyph-portal in z">0</span>
+                    <span class="glyph glyph-portal out">→</span>
+                  </span>
+                  <div>
+                    <b>相位传送门（入口 → 出口）</b
+                    ><span
+                      >成对出现，入口显示形态号（圆 0 · 棱
+                      1），出口是紫色虚线箭头环。以与入口相同的形态踏入，会立即传送到配对的出口（不改变形态、不多耗步数）；形态不同则停在入口格上，原地翻转凑成同号也能开启。出口格可以安全站立。第
+                      2 扇区起出现，第 6 扇区起 2 对。</span
                     >
                   </div>
                 </li>

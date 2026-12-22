@@ -1,6 +1,6 @@
 import { BALANCE, targetFloorsFor } from './balance';
 import { localDayKey, seedForDay } from './daily';
-import { CARDINALS, DIR_VECTORS, idx, inBounds } from './grid';
+import { CARDINALS, DIR_VECTORS, idx, inBounds, portalExitCell } from './grid';
 import { generateFloor } from './generator';
 import {
   countModule,
@@ -74,7 +74,13 @@ function canHostSplitChild(floor: FloorState, pos: Pos): boolean {
   if (!inBounds(pos.x, pos.y, floor.width, floor.height)) return false;
   const tile = tileAt(floor, pos.x, pos.y);
   if (!tile) return false;
-  if (tile.type === 'wall' || tile.type === 'void' || tile.type === 'gate' || tile.type === 'exit') {
+  if (
+    tile.type === 'wall' ||
+    tile.type === 'void' ||
+    tile.type === 'gate' ||
+    tile.type === 'portal' ||
+    tile.type === 'exit'
+  ) {
     return false;
   }
   if (floor.player.pos.x === pos.x && floor.player.pos.y === pos.y) return false;
@@ -158,6 +164,18 @@ export interface MovePreview {
   willCharge: boolean;
   willHurt: boolean;
   clearsFloor: boolean;
+  teleports: boolean;
+  teleportTo?: Pos;
+}
+
+/** Paired exit cell for a portal pair, unless an enemy occupies it (teleport is then cancelled). */
+function teleportDestination(floor: FloorState, pairId: number): Pos | null {
+  const cell = portalExitCell(floor, pairId);
+  if (cell < 0) return null;
+  const x = cell % floor.width;
+  const y = Math.floor(cell / floor.width);
+  if (floor.enemies.some((enemy) => enemy.pos.x === x && enemy.pos.y === y)) return null;
+  return { x, y };
 }
 
 export function previewMove(floor: FloorState, dir: Direction): MovePreview {
@@ -175,6 +193,7 @@ export function previewMove(floor: FloorState, dir: Direction): MovePreview {
     willCharge: false,
     willHurt: false,
     clearsFloor: false,
+    teleports: false,
   };
 
   if (!tile || tile.type === 'wall' || tile.type === 'void') {
@@ -197,6 +216,10 @@ export function previewMove(floor: FloorState, dir: Direction): MovePreview {
     ) && remainingShards(floor) === 1;
   const exitOpenAfterMove = floor.exitOpen || collectsLastShard;
   const clearsFloor = to.x === floor.exit.x && to.y === floor.exit.y && exitOpenAfterMove;
+  const teleportTo =
+    tile.type === 'portal' && tile.role === 'entry' && tile.parity === nextParity
+      ? teleportDestination(floor, tile.pairId ?? 0)
+      : null;
 
   return {
     ...base,
@@ -207,6 +230,8 @@ export function previewMove(floor: FloorState, dir: Direction): MovePreview {
     willCharge,
     willHurt,
     clearsFloor,
+    teleports: teleportTo !== null,
+    teleportTo: teleportTo ?? undefined,
   };
 }
 
@@ -406,6 +431,20 @@ export function applyAction(state: RunState, action: Action): Transition {
     next.capacitorsCharged += 1;
     next.score += BALANCE.score.capacitor;
     events.push({ type: 'charge', pos: { ...player.pos }, value: BALANCE.score.capacitor });
+  } else if (landed.type === 'portal' && landed.role === 'entry' && landed.parity === player.parity) {
+    // Phase portal: an entry opened by the landing parity sends the player to its paired exit.
+    const destination = teleportDestination(floor, landed.pairId ?? 0);
+    if (destination) {
+      const portalFrom = { ...player.pos };
+      player.pos = destination;
+      events.push({
+        type: 'teleport',
+        from: portalFrom,
+        to: { ...destination },
+        parity: player.parity,
+        pairId: landed.pairId ?? 0,
+      });
+    }
   }
 
   // Item pickup.

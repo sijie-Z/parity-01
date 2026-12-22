@@ -64,6 +64,13 @@ describe('resume save validation', () => {
     expect(restored!.floor.enemies.some((enemy) => enemy.kind === 'splitter')).toBe(true);
   });
 
+  it('accepts paired phase portals in a restored snapshot', () => {
+    const state = makeRun(makeFloor(['#######', '#S2..3#', '#.....#', '#.....#', '#######']));
+    const restored = normalizeRunState(roundTrip(state));
+    expect(restored).not.toBeNull();
+    expect(restored).toEqual(state);
+  });
+
   it('accepts a floorClear snapshot with modules and floor history', () => {
     const cleared = clearedRun();
     cleared.modules = ['pulse', 'hunter'];
@@ -176,6 +183,36 @@ describe('resume save validation', () => {
     expect(normalizeRunState({ ...base, floor: { ...floor, exit: { x: 1, y: 1 } } })).toBeNull();
     expect(normalizeRunState({ ...base, floor: { ...floor, exitOpen: 'yes' } })).toBeNull();
     expect(normalizeRunState({ ...base, floor: { ...floor, turn: -3 } })).toBeNull();
+
+    const portalBase = roundTrip(
+      makeRun(makeFloor(['#######', '#S2..3#', '#.....#', '#.....#', '#######'])),
+    ) as RunState;
+    const portalFloor = portalBase.floor;
+    const entryIndex = portalFloor.tiles.findIndex((tile) => tile.type === 'portal' && tile.role === 'entry');
+    const exitIndex = portalFloor.tiles.findIndex((tile) => tile.type === 'portal' && tile.role === 'exit');
+    const floorIndex = portalFloor.player.pos.y * portalFloor.width + portalFloor.player.pos.x;
+    const withTile = (index: number, tile: unknown) => ({
+      ...portalBase,
+      floor: {
+        ...portalFloor,
+        tiles: portalFloor.tiles.map((existing, i) => (i === index ? tile : existing)),
+      },
+    });
+    expect(entryIndex).toBeGreaterThanOrEqual(0);
+    expect(exitIndex).toBeGreaterThanOrEqual(0);
+    expect(normalizeRunState(withTile(entryIndex, { type: 'portal', role: 'entry', pairId: 1 }))).toBeNull();
+    expect(
+      normalizeRunState(withTile(entryIndex, { type: 'portal', role: 'side', pairId: 1, parity: 0 })),
+    ).toBeNull();
+    expect(
+      normalizeRunState(withTile(entryIndex, { type: 'portal', role: 'entry', pairId: 0, parity: 0 })),
+    ).toBeNull();
+    expect(normalizeRunState(withTile(exitIndex, { type: 'portal', role: 'exit', parity: 0 }))).toBeNull();
+    expect(normalizeRunState(withTile(floorIndex, { type: 'floor', pairId: 1 }))).toBeNull();
+    expect(normalizeRunState(withTile(floorIndex, { type: 'floor', role: 'entry' }))).toBeNull();
+    expect(
+      normalizeRunState(withTile(entryIndex, { type: 'portal', role: 'entry', pairId: 1, parity: 0 })),
+    ).not.toBeNull();
   });
 });
 

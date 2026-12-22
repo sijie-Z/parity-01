@@ -783,6 +783,99 @@ describe('splitters', () => {
   });
 });
 
+describe('phase portals', () => {
+  it('teleports from an active entry to its paired exit and flips parity only once', () => {
+    const floor = makeFloor(['#######', '#S2..3#', '#######'], { parity: 1 });
+    const result = applyAction(makeRun(floor), 'right');
+
+    expect(result.state.floor.player.pos).toEqual({ x: 5, y: 1 });
+    expect(result.state.floor.player.parity).toBe(0);
+    expect(result.state.steps).toBe(1);
+    expect(result.state.floor.turn).toBe(1);
+    expect(result.events).toEqual([
+      { type: 'move', from: { x: 1, y: 1 }, to: { x: 2, y: 1 }, parity: 0 },
+      { type: 'teleport', from: { x: 2, y: 1 }, to: { x: 5, y: 1 }, parity: 0, pairId: 1 },
+    ]);
+
+    // The exit door is an ordinary safe landing tile.
+    const steppedOff = applyAction(result.state, 'left');
+    expect(steppedOff.state.floor.player.pos).toEqual({ x: 4, y: 1 });
+    expect(steppedOff.state.floor.player.parity).toBe(1);
+    expect(steppedOff.events.some((event) => event.type === 'teleport')).toBe(false);
+  });
+
+  it('keeps a mismatched entry closed; waiting on it can open and teleport', () => {
+    const floor = makeFloor(['#######', '#S2..3#', '#######']);
+    expect(previewMove(floor, 'right')).toMatchObject({ valid: true, teleports: false });
+
+    const mismatch = applyAction(makeRun(floor), 'right');
+    expect(mismatch.state.floor.player.pos).toEqual({ x: 2, y: 1 });
+    expect(mismatch.state.floor.player.parity).toBe(1);
+    expect(mismatch.events.some((event) => event.type === 'teleport')).toBe(false);
+
+    const waited = applyAction(mismatch.state, 'wait');
+    expect(waited.state.floor.player.pos).toEqual({ x: 5, y: 1 });
+    expect(waited.state.floor.player.parity).toBe(0);
+    expect(waited.state.floor.player.flips).toBe(BALANCE.startFlips - 1);
+    expect(waited.events).toEqual([
+      { type: 'wait', parity: 0 },
+      { type: 'teleport', from: { x: 2, y: 1 }, to: { x: 5, y: 1 }, parity: 0, pairId: 1 },
+    ]);
+  });
+
+  it('exposes the paired destination in move previews', () => {
+    const floor = makeFloor(['#######', '#S2..3#', '#######'], { parity: 1 });
+    expect(previewMove(floor, 'right')).toMatchObject({
+      valid: true,
+      to: { x: 2, y: 1 },
+      teleports: true,
+      teleportTo: { x: 5, y: 1 },
+    });
+    expect(getValidDirections(makeRun(floor))).toEqual(['right']);
+  });
+
+  it('routes each pair to its own exit', () => {
+    const floor = makeFloor(['#######', '#S4..5#', '#.2.3.#', '#######'], { parity: 1 });
+    const result = applyAction(makeRun(floor), 'right');
+    expect(result.state.floor.player.pos).toEqual({ x: 5, y: 1 });
+    expect(result.events).toContainEqual({
+      type: 'teleport',
+      from: { x: 2, y: 1 },
+      to: { x: 5, y: 1 },
+      parity: 0,
+      pairId: 2,
+    });
+  });
+
+  it('cancels the teleport when an enemy occupies the paired exit', () => {
+    const floor = makeFloor(['#######', '#S2..3#', '#######'], { parity: 1 });
+    floor.enemies.push({ id: 9000, kind: 'splitter', pos: { x: 5, y: 1 }, parity: 0 });
+    expect(previewMove(floor, 'right')).toMatchObject({ valid: true, teleports: false });
+
+    const result = applyAction(makeRun(floor), 'right');
+    expect(result.state.floor.player.pos).toEqual({ x: 2, y: 1 });
+    expect(result.state.floor.player.parity).toBe(0);
+    expect(result.events.some((event) => event.type === 'teleport')).toBe(false);
+  });
+
+  it('treats an entry without a paired exit as an ordinary tile', () => {
+    const floor = makeFloor(['######', '#S2.E#', '######'], { parity: 1 });
+    expect(previewMove(floor, 'right')).toMatchObject({ valid: true, teleports: false });
+    const result = applyAction(makeRun(floor), 'right');
+    expect(result.state.floor.player.pos).toEqual({ x: 2, y: 1 });
+    expect(result.events.some((event) => event.type === 'teleport')).toBe(false);
+  });
+
+  it('never lets splitter children spawn onto portal tiles', () => {
+    const floor = makeFloor(['#####', '#.2.#', '#.q.#', '#.S.#', '#####']);
+    const result = applyAction(makeRun(floor), 'up');
+    expect(result.state.floor.enemies).toEqual([
+      { id: 3001, kind: 'glitch', pos: { x: 3, y: 2 }, parity: 0 },
+      { id: 3002, kind: 'glitch', pos: { x: 2, y: 3 }, parity: 1 },
+    ]);
+  });
+});
+
 describe('daily run creation', () => {
   it('creates a playable daily run with shared counters', () => {
     const run: RunState = createRun({ mode: 'daily', dayKey: '2026-12-19' });

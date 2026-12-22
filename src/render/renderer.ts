@@ -255,6 +255,31 @@ export class Renderer {
           this.particles.burst(pos.x, pos.y, color, 7, { speed: 2.3, size: 0.055, life: 0.4 });
           break;
         }
+        case 'teleport': {
+          const color = COLORS.portal;
+          const parity = parityColor(event.parity);
+          this.playerV = { ...event.to };
+          this.particles.ring(event.from.x, event.from.y, color, { size: 1.05, life: 0.42 });
+          this.particles.burst(event.from.x, event.from.y, color, 9, {
+            speed: 2.2,
+            size: 0.06,
+            life: 0.4,
+            colors: [color, parity],
+          });
+          this.particles.ring(event.to.x, event.to.y, color, { size: 1.3, life: 0.52 });
+          this.particles.burst(event.to.x, event.to.y, color, 12, {
+            speed: 2.8,
+            size: 0.065,
+            life: 0.5,
+            colors: [color, parity, COLORS.white],
+          });
+          this.particles.text(event.to.x, event.to.y - 0.12, '传送', color, {
+            size: 0.24,
+            life: 0.8,
+            rise: 0.45,
+          });
+          break;
+        }
         case 'blocked': {
           if (event.dir) {
             const p = floor.player.pos;
@@ -567,6 +592,10 @@ export class Renderer {
         this.drawCapacitor(ctx, tile, px, py, nextParity, t);
         break;
       }
+      case 'portal': {
+        this.drawPortal(ctx, tile, px, py, nextParity, t);
+        break;
+      }
       case 'exit': {
         this.drawExit(ctx, floor.exitOpen, px, py, t);
         break;
@@ -796,6 +825,117 @@ export class Renderer {
     }
   }
 
+  private drawPortal(
+    ctx: CanvasRenderingContext2D,
+    tile: Tile,
+    px: number,
+    py: number,
+    nextParity: Parity,
+    t: number,
+  ): void {
+    const { cell } = this.geom;
+    const cx = px + cell / 2;
+    const cy = py + cell / 2;
+    const inset = cell * 0.105;
+    const isEntry = tile.role === 'entry';
+    const parity = tile.parity ?? 0;
+    const armed = isEntry && parity === nextParity;
+    const spin = this.reducedMotion ? 0 : t * 1.5;
+
+    ctx.save();
+    if (armed) {
+      ctx.shadowColor = `rgba(${COLORS.portalRgb}, 0.78)`;
+      ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 4));
+    }
+    ctx.fillStyle = `rgba(${COLORS.portalRgb}, ${armed ? 0.2 : 0.07})`;
+    ctx.lineWidth = Math.max(1.5, cell * 0.042);
+    ctx.strokeStyle = `rgba(${COLORS.portalRgb}, ${armed ? 0.98 : 0.72})`;
+    if (isEntry) {
+      // Shape code: entry silhouettes follow parity (round 0 / chamfered 1), like gates.
+      if (parity === 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, cell * 0.42, 0, Math.PI * 2);
+      } else {
+        chamferRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.24);
+      }
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Exit: dashed ring with outward chevrons and no parity digit.
+      ctx.setLineDash([Math.max(2.5, cell * 0.09), Math.max(2, cell * 0.07)]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, cell * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    if (isEntry) {
+      // Swirling arcs hint at the inward pull.
+      ctx.save();
+      ctx.strokeStyle = `rgba(${COLORS.portalRgb}, ${armed ? 0.9 : 0.52})`;
+      ctx.lineWidth = Math.max(1.2, cell * 0.034);
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 2; i += 1) {
+        const start = spin + i * Math.PI;
+        ctx.beginPath();
+        ctx.arc(cx, cy, cell * 0.29, start, start + Math.PI * 0.62);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      drawText(
+        ctx,
+        String(parity),
+        cx,
+        cy + cell * 0.02,
+        `700 ${Math.round(cell * 0.36)}px ${FONT_DISPLAY}`,
+        parityAlpha(parity, armed ? 1 : 0.75),
+      );
+    } else {
+      // Outward chevrons: the exit door pushes travellers away from the ring.
+      ctx.save();
+      ctx.strokeStyle = `rgba(${COLORS.portalRgb}, 0.86)`;
+      ctx.lineWidth = Math.max(1.2, cell * 0.034);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const inner = cell * 0.16;
+      const outer = cell * 0.3;
+      const tip = cell * 0.075;
+      const baseAngle = this.reducedMotion ? Math.PI / 4 : spin * 0.3;
+      for (let i = 0; i < 4; i += 1) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(baseAngle + (Math.PI / 2) * i);
+        ctx.beginPath();
+        ctx.moveTo(inner, 0);
+        ctx.lineTo(outer, 0);
+        ctx.moveTo(outer - tip * 0.9, -tip);
+        ctx.lineTo(outer, 0);
+        ctx.lineTo(outer - tip * 0.9, tip);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      ctx.fillStyle = COLORS.portal;
+      ctx.beginPath();
+      ctx.arc(cx, cy, cell * 0.065, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Pair pips on the lower rim: one dot for pair 1, two for pair 2.
+    const pairId = Math.max(1, Math.min(3, tile.pairId ?? 1));
+    ctx.fillStyle = `rgba(${COLORS.portalRgb}, 0.92)`;
+    for (let i = 0; i < pairId; i += 1) {
+      const dotX = cx + (i - (pairId - 1) / 2) * cell * 0.12;
+      const dotY = py + cell * 0.9;
+      ctx.beginPath();
+      ctx.arc(dotX, dotY, cell * 0.04, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   private drawExit(ctx: CanvasRenderingContext2D, open: boolean, px: number, py: number, t: number): void {
     const { cell } = this.geom;
     const cx = px + cell / 2;
@@ -896,10 +1036,32 @@ export class Renderer {
         color = `rgba(${COLORS.exitRgb}, 0.86)`;
         width = Math.max(1.8, cell * 0.045);
       }
+      if (preview.teleports) {
+        color = `rgba(${COLORS.portalRgb}, 0.86)`;
+        width = Math.max(1.8, cell * 0.045);
+      }
       roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
       ctx.stroke();
+
+      if (preview.teleports && preview.teleportTo) {
+        const tx = ox + preview.teleportTo.x * cell;
+        const ty = oy + preview.teleportTo.y * cell;
+        ctx.save();
+        roundRectPath(ctx, tx + inset, ty + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+        ctx.strokeStyle = `rgba(${COLORS.portalRgb}, 0.86)`;
+        ctx.lineWidth = Math.max(1.8, cell * 0.045);
+        ctx.stroke();
+        ctx.setLineDash([Math.max(3, cell * 0.1), Math.max(2, cell * 0.08)]);
+        ctx.strokeStyle = `rgba(${COLORS.portalRgb}, 0.62)`;
+        ctx.lineWidth = Math.max(1.2, cell * 0.032);
+        ctx.beginPath();
+        ctx.moveTo(px + cell / 2, py + cell / 2);
+        ctx.lineTo(tx + cell / 2, ty + cell / 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   }
 

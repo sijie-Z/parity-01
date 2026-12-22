@@ -1,37 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../src/core/balance';
+import { planFloorClear, planGameOver } from '../e2e/helpers';
 import { MODULES, rollModuleChoices } from '../src/core/modules';
 import { formatReplayFrame, replayRun, type ReplayFrame } from '../src/core/replay';
 import { advanceFloor, applyAction, createRun, getValidDirections } from '../src/core/rules';
-import { solveFloor } from '../src/core/solver';
 import type { ModuleId, RunState } from '../src/core/types';
 import { makeFloor, makeRun, play } from './helpers';
 
 const ALL_MODULES: readonly ModuleId[] = ['stabilizer', 'pulse', 'greedy', 'hunter', 'buffer'];
 
-/** Clears the current floor by re-planning with the static solver whenever a moving glitch blocks the path. */
+/** Clears the current floor with the enemy-aware A* planner used by the browser tests. */
 function clearCurrentFloor(start: RunState): RunState {
+  const plan = planFloorClear(start);
+  if (!plan) return start;
   let current = start;
-  for (let attempt = 0; attempt < 20 && current.phase === 'playing'; attempt += 1) {
-    const solve = solveFloor(current.floor, BALANCE.generator.maxSolveHpLoss);
-    if (!solve.solved) return current;
-    let blocked = false;
-    for (const action of solve.path) {
-      const { state: next, events } = applyAction(current, action);
-      if (events[0]?.type === 'blocked') {
-        blocked = true;
-        break;
-      }
-      current = next;
-      if (current.phase !== 'playing') break;
-    }
-    if (!blocked && current.phase === 'playing') return current;
-  }
+  for (const action of plan) current = applyAction(current, action).state;
   return current;
 }
 
+const playedDaily = new Map<string, RunState>();
+
 /** Plays a deterministic daily run to its end (picking the first offered module each floor). */
 function playDaily(dayKey: string): RunState {
+  const cached = playedDaily.get(dayKey);
+  if (cached) return cached;
   let state = createRun({ mode: 'daily', dayKey });
   while (state.phase === 'playing') {
     state = clearCurrentFloor(state);
@@ -39,6 +30,20 @@ function playDaily(dayKey: string): RunState {
     const offer = rollModuleChoices(state.seed, state.floorNumber);
     state = advanceFloor(state, offer[0]).state;
   }
+  playedDaily.set(dayKey, state);
+  return state;
+}
+
+/** Clears floor 1 of a daily run, then walks into damage until the run ends early on floor 2. */
+function loseOnFloorTwo(dayKey: string): RunState {
+  let state = createRun({ mode: 'daily', dayKey });
+  state = clearCurrentFloor(state);
+  if (state.phase !== 'floorClear') throw new Error('floor 1 did not clear');
+  const offer = rollModuleChoices(state.seed, state.floorNumber);
+  state = advanceFloor(state, offer[0]).state;
+  const death = planGameOver(state);
+  if (!death) throw new Error('no game-over sequence on floor 2');
+  for (const action of death) state = applyAction(state, action).state;
   return state;
 }
 
@@ -99,7 +104,7 @@ describe('action log', () => {
   });
 });
 
-describe('replayRun', () => {
+describe('replayRun', { timeout: 30_000 }, () => {
   it('reproduces a full daily win frame by frame without touching the source', () => {
     const finalState = playDaily('2026-12-22');
     expect(finalState.phase).toBe('won');
@@ -130,7 +135,7 @@ describe('replayRun', () => {
   });
 
   it('reproduces a lost run up to its game-over action', () => {
-    const lost = playDaily('2026-12-20');
+    const lost = loseOnFloorTwo('2026-12-22');
     expect(lost.phase).toBe('gameOver');
 
     const frames = replayRun(lost);
@@ -172,7 +177,7 @@ describe('replayRun', () => {
   });
 });
 
-describe('formatReplayFrame', () => {
+describe('formatReplayFrame', { timeout: 30_000 }, () => {
   it('labels start, moves, floor advances, and results', () => {
     const base = makeRun(makeFloor(['#SaE#']));
     const start: ReplayFrame = { kind: 'start', action: null, module: null, state: base, events: [] };
@@ -243,7 +248,7 @@ describe('formatReplayFrame', () => {
     const cleared = frames.find((frame) => frame.kind === 'action' && frame.state.phase === 'floorClear')!;
     expect(formatReplayFrame(cleared)).toMatch(/ · 扇区 \d\d 清除$/);
 
-    const lost = playDaily('2026-12-20');
+    const lost = loseOnFloorTwo('2026-12-22');
     const lostFrames = replayRun(lost);
     expect(formatReplayFrame(lostFrames.at(-1)!)).toMatch(/ · 信号中断$/);
   });

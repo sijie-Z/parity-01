@@ -106,6 +106,18 @@ export function makeFloor(rows: string[], options: FloorOptions = {}): FloorStat
           tiles[cell] = { type: 'floor' };
           enemies.push({ id: enemyId++, kind: 'splitter', pos, parity: 1 });
           break;
+        case '2':
+          tiles[cell] = { type: 'portal', role: 'entry', pairId: 1, parity: 0 };
+          break;
+        case '3':
+          tiles[cell] = { type: 'portal', role: 'exit', pairId: 1 };
+          break;
+        case '4':
+          tiles[cell] = { type: 'portal', role: 'entry', pairId: 2, parity: 0 };
+          break;
+        case '5':
+          tiles[cell] = { type: 'portal', role: 'exit', pairId: 2 };
+          break;
         default:
           throw new Error(`makeFloor: unknown tile "${ch}"`);
       }

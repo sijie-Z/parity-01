@@ -5,6 +5,7 @@ export type SfxName =
   | 'move0'
   | 'move1'
   | 'wait'
+  | 'teleport'
   | 'blocked'
   | 'shard'
   | 'mote'
@@ -111,6 +112,11 @@ export class Sfx {
       case 'wait':
         this.tone({ freq: 280, to: 420, duration: 0.07, type: 'square', gain: 0.03 });
         break;
+      case 'teleport':
+        this.tone({ freq: 340, to: 780, duration: 0.16, type: 'sine', gain: 0.055 });
+        this.tone({ freq: 540, to: 1180, duration: 0.14, type: 'triangle', gain: 0.03, delay: 0.04 });
+        this.tone({ freq: 940, duration: 0.1, type: 'sine', gain: 0.03, delay: 0.1 });
+        break;
       case 'blocked':
         this.tone({ freq: 140, to: 92, duration: 0.14, type: 'sawtooth', gain: 0.05 });
         this.tone({ freq: 95, to: 70, duration: 0.12, type: 'square', gain: 0.025, delay: 0.035 });
@@ -192,6 +198,9 @@ export class Sfx {
           break;
         case 'wait':
           trigger('wait');
+          break;
+        case 'teleport':
+          trigger('teleport');
           break;
         case 'blocked':
           trigger('blocked');
