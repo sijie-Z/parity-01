@@ -1,5 +1,6 @@
 import { CARDINALS, DIR_VECTORS, idx, manhattan } from '../core/grid';
 import { flip, hasLineOfSight, previewMove } from '../core/rules';
+import { sectorThemeFor, type SectorTheme } from '../core/sector-theme';
 import type { Enemy, FloorState, GameEvent, Item, Parity, Pos, RunState, Tile } from '../core/types';
 import { ParticleSystem } from './particles';
 import { COLORS, FONT_DISPLAY, FONT_MONO, parityAlpha, parityColor } from './theme';
@@ -486,37 +487,39 @@ export class Renderer {
     const boardH = floor.height * g.cell;
     const nextParity = flip(floor.player.parity);
     const framePad = Math.max(6, g.cell * 0.22);
+    const theme = sectorThemeFor(state.floorNumber);
 
-    // Frame plate with a faint tint matching the upcoming parity.
-    roundRectPath(
-      ctx,
-      boardX - framePad,
-      boardY - framePad,
-      boardW + framePad * 2,
-      boardH + framePad * 2,
-      Math.max(14, g.cell * 0.42),
-    );
-    const plate = ctx.createLinearGradient(boardX, boardY - framePad, boardX, boardY + boardH + framePad);
-    plate.addColorStop(0, 'rgba(20, 34, 62, 0.92)');
-    plate.addColorStop(1, 'rgba(6, 10, 20, 0.96)');
+    // Frame plate tinted by the sector palette, with accent corner braces.
+    const plateX = boardX - framePad;
+    const plateY = boardY - framePad;
+    const plateW = boardW + framePad * 2;
+    const plateH = boardH + framePad * 2;
+    const plateRadius = Math.max(14, g.cell * 0.42);
+    roundRectPath(ctx, plateX, plateY, plateW, plateH, plateRadius);
+    const plate = ctx.createLinearGradient(boardX, plateY, boardX, boardY + boardH + framePad);
+    plate.addColorStop(0, theme.frameTop);
+    plate.addColorStop(1, theme.frameBottom);
     ctx.fillStyle = plate;
     ctx.fill();
     ctx.lineWidth = 1.4;
-    ctx.strokeStyle = parityAlpha(nextParity, 0.26);
+    ctx.strokeStyle = `rgba(${theme.accentRgb}, 0.42)`;
     ctx.stroke();
+    this.drawFrameBraces(ctx, theme, plateX, plateY, plateW, plateH, plateRadius);
 
     // Board content, clipped to a rounded square.
     ctx.save();
-    roundRectPath(ctx, boardX, boardY, boardW, boardH, Math.max(10, g.cell * 0.3));
+    const boardRadius = Math.max(10, g.cell * 0.3);
+    roundRectPath(ctx, boardX, boardY, boardW, boardH, boardRadius);
     ctx.clip();
-    ctx.fillStyle = '#060a14';
+    ctx.fillStyle = theme.backdrop;
     ctx.fillRect(boardX, boardY, boardW, boardH);
+    this.drawBackdropTexture(ctx, theme, boardX, boardY, boardW, boardH);
 
     for (let y = 0; y < floor.height; y += 1) {
       for (let x = 0; x < floor.width; x += 1) {
         const tile = floor.tiles[y * floor.width + x]!;
         if (tile.type === 'void') continue;
-        this.drawTile(ctx, floor, tile, x, y, nextParity, t);
+        this.drawTile(ctx, theme, floor, tile, x, y, nextParity, t);
       }
     }
 
@@ -534,8 +537,11 @@ export class Renderer {
 
     if (this.intro < 1) {
       const fade = (1 - this.intro) * (1 - this.intro);
-      ctx.fillStyle = `rgba(5, 8, 15, ${(fade * 0.88).toFixed(3)})`;
+      ctx.save();
+      ctx.globalAlpha = fade * 0.88;
+      ctx.fillStyle = theme.backdrop;
       ctx.fillRect(boardX, boardY, boardW, boardH);
+      ctx.restore();
     }
     ctx.restore();
 
@@ -543,8 +549,125 @@ export class Renderer {
     ctx.restore();
   }
 
+  private drawFrameBraces(
+    ctx: CanvasRenderingContext2D,
+    theme: SectorTheme,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    radius: number,
+  ): void {
+    const { cell } = this.geom;
+    const r = Math.min(radius, w / 2, h / 2);
+    const arm = Math.max(7, cell * 0.38);
+    ctx.save();
+    ctx.strokeStyle = `rgba(${theme.accentRgb}, 0.9)`;
+    ctx.lineWidth = Math.max(1.8, cell * 0.052);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x + r + arm, y);
+    ctx.lineTo(x + r, y);
+    ctx.arc(x + r, y + r, r, -Math.PI / 2, -Math.PI, true);
+    ctx.lineTo(x, y + r + arm);
+    ctx.moveTo(x + w - r - arm, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arc(x + w - r, y + r, r, -Math.PI / 2, 0, false);
+    ctx.lineTo(x + w, y + r + arm);
+    ctx.moveTo(x + w, y + h - r - arm);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arc(x + w - r, y + h - r, r, 0, Math.PI / 2, false);
+    ctx.lineTo(x + w - r - arm, y + h);
+    ctx.moveTo(x + r + arm, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false);
+    ctx.lineTo(x, y + h - r - arm);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Sector palette wash plus a procedural backdrop texture drawn behind the tiles. */
+  private drawBackdropTexture(
+    ctx: CanvasRenderingContext2D,
+    theme: SectorTheme,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ): void {
+    const { cell } = this.geom;
+    const accent = (alpha: number): string => `rgba(${theme.accentRgb}, ${alpha})`;
+
+    const glow = ctx.createRadialGradient(
+      x + w * 0.16,
+      y + h * 0.06,
+      0,
+      x + w * 0.16,
+      y + h * 0.06,
+      w * 1.02,
+    );
+    glow.addColorStop(0, accent(0.17));
+    glow.addColorStop(0.5, accent(0.05));
+    glow.addColorStop(1, accent(0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(x, y, w, h);
+
+    const depth = ctx.createRadialGradient(x + w / 2, y + h / 2, w * 0.32, x + w / 2, y + h / 2, w * 0.8);
+    depth.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    depth.addColorStop(1, 'rgba(0, 0, 0, 0.34)');
+    ctx.fillStyle = depth;
+    ctx.fillRect(x, y, w, h);
+
+    ctx.save();
+    ctx.fillStyle = accent(0.17);
+    ctx.lineWidth = 1;
+    if (theme.texture === 'dots') {
+      const step = cell * 0.5;
+      const dot = Math.max(0.7, cell * 0.022);
+      for (let py = y + step / 2; py < y + h; py += step) {
+        for (let px = x + step / 2; px < x + w; px += step) {
+          ctx.beginPath();
+          ctx.arc(px, py, dot, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (theme.texture === 'diagonal') {
+      const step = cell * 0.55;
+      ctx.strokeStyle = accent(0.13);
+      ctx.beginPath();
+      for (let d = -h; d < w + h; d += step) {
+        ctx.moveTo(x + d, y);
+        ctx.lineTo(x + d + h, y + h);
+      }
+      ctx.stroke();
+    } else if (theme.texture === 'lattice') {
+      const step = cell * 0.8;
+      ctx.strokeStyle = accent(0.095);
+      ctx.beginPath();
+      for (let d = -h; d < w + h; d += step) {
+        ctx.moveTo(x + d, y);
+        ctx.lineTo(x + d + h, y + h);
+        ctx.moveTo(x + d, y + h);
+        ctx.lineTo(x + d + h, y);
+      }
+      ctx.stroke();
+    } else {
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      const step = cell * 0.95;
+      ctx.strokeStyle = accent(0.15);
+      for (let radius = step; radius < Math.max(w, h) * 0.78; radius += step) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   private drawTile(
     ctx: CanvasRenderingContext2D,
+    theme: SectorTheme,
     floor: FloorState,
     tile: Tile,
     x: number,
@@ -560,12 +683,12 @@ export class Renderer {
     switch (tile.type) {
       case 'wall': {
         roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.14);
-        ctx.fillStyle = '#101c34';
+        ctx.fillStyle = theme.wallFill;
         ctx.fill();
         ctx.lineWidth = Math.max(1, cell * 0.024);
-        ctx.strokeStyle = 'rgba(126, 160, 220, 0.17)';
+        ctx.strokeStyle = theme.wallEdge;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.strokeStyle = theme.wallHighlight;
         ctx.lineWidth = Math.max(1, cell * 0.02);
         ctx.beginPath();
         ctx.moveTo(px + inset + cell * 0.16, py + inset + Math.max(1.5, cell * 0.055));
@@ -574,9 +697,9 @@ export class Renderer {
         break;
       }
       case 'floor': {
-        const base = (x + y) % 2 === 0 ? 0.022 : 0.062;
+        const base = (x + y) % 2 === 0 ? 0.028 : 0.074;
         roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.12);
-        ctx.fillStyle = `rgba(255, 255, 255, ${base})`;
+        ctx.fillStyle = `rgba(${theme.floorRgb}, ${base})`;
         ctx.fill();
         break;
       }

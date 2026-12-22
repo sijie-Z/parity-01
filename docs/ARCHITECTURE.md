@@ -1,6 +1,6 @@
 # 架构设计
 
-> 适用版本：v0.4.0（2026-12-21） + Unreleased（B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门）
+> 适用版本：v0.4.0（2026-12-21） + Unreleased（B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题）
 
 ## 1. 目标与约束
 
@@ -167,7 +167,13 @@ flowchart LR
 - **可访问性**：`prefers-reduced-motion` 或设置面板的「减少动态效果」会关闭震屏、缩小发光并减少/取消 CSS 动画（`Renderer.setForcedReducedMotion` 与系统偏好取或，可运行时切换）；高对比配色通过 `body.high-contrast` 覆盖主题变量并增强棋盘对比度；棋盘带随状态更新的 `aria-label`，HUD 数值同步到 DOM。
 - 所有主题色、字体栈集中在 `render/theme.ts`，与 `styles.css` 中的 CSS 变量保持一致（0 青色、1 琥珀色、危险粉红、出口黄绿、传送门紫色 `#b48cff` / 高对比 `#d0b8ff`）。
 
-环境背景 `render/ambient.ts` 是独立的固定全屏 canvas：柔和的双色光晕、缓慢移动的暗网格与漂浮的 0/1 比特；同样尊重减少动态偏好，`setForcedReducedMotion` 可在运行时停止 / 恢复漂移动画。
+环境背景 `render/ambient.ts` 是独立的固定全屏 canvas：柔和的双色光晕、缓慢移动的暗网格与漂浮的 0/1 比特；同样尊重减少动态偏好，`setForcedReducedMotion` 可在运行时停止 / 恢复漂移动画。页面层 `body::before` 按扇区主题叠加主题色氛围光，`body::after` 叠加轻微 CRT 扫描线与暗角。
+
+### 扇区主题（`core/sector-theme.ts`）
+
+- `sectorThemeFor(floorNumber)` 每 3 层循环切换 4 组主题：`space` 深空 SPACE（点阵）→ `violet` 紫晶 VIOLET（斜纹）→ `emerald` 翡翠 EMERALD（菱形网格）→ `copper` 熔金 COPPER（同心环）；非法层数钳制到第一档。每组主题包含 `accent / accentRgb`、`wallFill / wallEdge / wallHighlight`、`floorRgb`、`backdrop`、`frameTop / frameBottom` 与 `texture`。
+- `Renderer.draw()` 读取当前层主题：帧板渐变与强调色描边、`drawFrameBraces` 在圆角帧板四角绘制强调色 HUD 角标、`drawBackdropTexture` 绘制主题色径向辉光 + 暗部纵深 + 程序化背景纹理（点阵 / 斜纹 / 菱形网格 / 同心环，位于图块下方）、墙面与地板染色改用主题色板。`render/theme.ts` 的 0 / 1 / 危险 / 出口 / 传送门语义色保持不变。
+- `App.updateGameUi` 把主题名写入 HUD 的 `#game-theme`（如「紫晶 · VIOLET」）并设置 `body[data-sector-theme]`；CSS 据此切换 `--theme-accent / --theme-accent-rgb`，驱动页面氛围光、`.board-wrap` 边框与辉光、`.theme-tag`、`.floor-banner` 与 `.panel-card h3` 强调条。`showFloorBanner` 在横幅末尾追加主题代码；`showTitle` 移除 `data-sector-theme` 恢复默认深空蓝。
 
 ### 构建与单文件离线版
 
@@ -248,15 +254,16 @@ flowchart LR
 - `tests/share.test.ts`：各阶段清除层数、每日 / 自由模式战绩分享文本与种子码、评级与每层评价行（未通关 / 自由模式不出现）、已装配模块行。
 - `tests/simulate.test.ts`：确定性、早期楼层 100% 可解且 0 兜底、按层平均配置（闸门 / 传送门 / 故障体 / 哨兵 / 分裂体 / 校验位）与深层分裂体均值、参数钳制、Markdown 报告结构（含传送门列）与行数（describe 级超时 30s）。
 - `tests/floor-view.test.ts`：全部地图字符渲染（含 `2/3/4/5` 传送门）、`void` 与已收集物品、路径箭头格式、4 层预览的确定性与统计、10 层 13×13 与分裂体 / 传送门数量、预算不足时的不可解输出。
+- `tests/sector-theme.test.ts`：每 3 层切换主题与 4 档循环（1–12 层及 13/16/19/22 层）、非法层数（0 / 负数 / NaN / Infinity / 小数）钳制、四组色板与纹理互异且 `accent` 与 `accentRgb` 一致。
 
-当前共 **160 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（A4 后实测语句 92.68%、分支 88.78%、函数 95.23%、行 96.22%）。
+当前共 **163 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（E1 后实测语句 92.71%、分支 88.80%、函数 95.28%、行 96.24%）。
 
 ### E2E（Playwright）
 
 `e2e/` 对**生产构建**（`vite preview`）运行 14 项测试，分 `desktop`（1280×800）与 `mobile`（390×844，触摸）两个项目：
 
 - `e2e/helpers.ts`：在 Node 侧直接导入纯函数核心，以固定日期的每日种子运行加权 A* 规划器得到整局 6 层的动作序列（以及用于失败流程的 BFS「速死」序列）；`buildDailyPlan(dayKey, pickIndices?)` 同时记录每层三选一候选、按指定位置选择模块并调用 `advanceFloor(state, pick)`。规划器在行动前用 `previewMove` 剪枝、使用精简状态键与加权启发式（权重 4），将带模块的整局规划控制在约 10–15 秒；不依赖浏览器内的 DEV 调试钩子，也不在运行时搜索。`stateKey` 包含 `bufferUsed`，确保缓冲消耗与否不会被错误合并。
-- `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层，核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、结算分数/步数/完整度/模块/评级徽章与每层芯片、`localStorage` 连胜与最佳分、复制战绩、返回标题与日历「完成 1 天」/ 今日格子；并在结算后进入「重放本局」：校验回放视图（模式胶囊、步数计数、起点 / 清层 / 模块装配 / 通关文案）、按钮与 `← →` 步进、`Space` 自动播放与暂停、拖动滑块到末帧后 HUD 分数 / 步数 / 模块与真实终局一致，退出回放后不留下 `parity01.run.v1` 且存档字节不变。另外覆盖标题页 14 天日历（预置 `dailyBest` → 默认折叠、摘要、14 格、完成 / 未完成 / 今天 / 窗口外日期与 aria-label）、自定义种子校验、自由模式开局与退出确认、完整度归零结算（含失败局回放：步数计数与退出回放）、帮助页状态保持、音效开关持久化、设置面板（三项开关即时生效、`body` 类名与棋盘对比度、存档写入、刷新后保持、关闭与恢复默认），以及续玩流程（行动中刷新 → 标题「继续上局」→ 恢复 HUD 与形态 → 确认退出后清除快照；清层后刷新 → 恢复清层面板 → 选择模块进入下一层）；并通过 `file://` 直接打开 `dist/play.html` 验证单文件离线版（样式已加载、可开局移动 / 翻转、控制台零报错），再打开根目录 `index.html` 验证自动跳转到 `play.html`。
+- `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层，核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、HUD 主题标签（第 1–3 层「深空 · SPACE」、第 4–6 层「紫晶 · VIOLET」及对应 `data-sector-theme`）、结算分数/步数/完整度/模块/评级徽章与每层芯片、`localStorage` 连胜与最佳分、复制战绩、返回标题与日历「完成 1 天」/ 今日格子；并在结算后进入「重放本局」：校验回放视图（模式胶囊、步数计数、起点 / 清层 / 模块装配 / 通关文案）、按钮与 `← →` 步进、`Space` 自动播放与暂停、拖动滑块到末帧后 HUD 分数 / 步数 / 模块与真实终局一致，退出回放后不留下 `parity01.run.v1` 且存档字节不变。另外覆盖标题页 14 天日历（预置 `dailyBest` → 默认折叠、摘要、14 格、完成 / 未完成 / 今天 / 窗口外日期与 aria-label）、自定义种子校验、自由模式开局与退出确认、完整度归零结算（含失败局回放：步数计数与退出回放）、帮助页状态保持、音效开关持久化、设置面板（三项开关即时生效、`body` 类名与棋盘对比度、存档写入、刷新后保持、关闭与恢复默认），以及续玩流程（行动中刷新 → 标题「继续上局」→ 恢复 HUD 与形态 → 确认退出后清除快照；清层后刷新 → 恢复清层面板 → 选择模块进入下一层）；并通过 `file://` 直接打开 `dist/play.html` 验证单文件离线版（样式已加载、可开局移动 / 翻转、控制台零报错），再打开根目录 `index.html` 验证自动跳转到 `play.html`。
 - `e2e/game.mobile.spec.ts`：验证无横向溢出（含展开 14 天日历后 14 格可见）、NEXT 卡片位于棋盘上方，方向键、点按棋盘、翻转按钮与滑动输入的组合，以及翻转次数耗尽后的禁用状态与退出弹窗。
 
 CI（`.github/workflows/ci.yml`）把 `lint`（格式 + ESLint + 类型）、`unit`（覆盖率）、`build`、`e2e` 拆成 4 个必需检查；`e2e` 复用 `build` 上传的 `dist` 工件，失败时上传 Playwright 报告。本地对应命令：`npm run check`、`npm run build`、`npm run test:e2e`。

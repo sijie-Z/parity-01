@@ -2,6 +2,38 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-22 · E1 扇区主题变体与视觉打磨 — 每 3 层换一片「主机区域」
+
+### 做了什么
+
+- **扇区主题核心 `src/core/sector-theme.ts`**：`sectorThemeFor(floorNumber)` 每 3 层循环切换 4 组主题——`space` 深空 SPACE（点阵 `dots`）、`violet` 紫晶 VIOLET（斜纹 `diagonal`）、`emerald` 翡翠 EMERALD（菱形网格 `lattice`）、`copper` 熔金 COPPER（同心环 `rings`）；每组定义 `accent / accentRgb`、墙面（`wallFill / wallEdge / wallHighlight`）、`floorRgb`、`backdrop`、帧板渐变（`frameTop / frameBottom`）与 `texture`。非法层数（0 / 负数 / NaN / Infinity / 小数）安全钳制到第一档。
+- **棋盘渲染 `render/renderer.ts`**：`draw()` 读取当前层主题——帧板改用主题渐变与强调色描边；新增 `drawFrameBraces` 沿圆角帧板四角绘制 HUD 风强调色角标；新增 `drawBackdropTexture` 在图块下方绘制主题色径向辉光、中心暗部纵深与程序化纹理（点阵圆点 / 45° 斜线 / 菱形交叉网格 / 同心环）；墙面与地板染色改用主题色板。所有语义色（0 青、1 琥珀、危险粉红、出口黄绿、传送门紫）仍固定读取 `render/theme.ts`，不随主题变化。
+- **界面联动**：HUD 新增 `#game-theme` 主题标签（如「紫晶 · VIOLET」）；`App.updateGameUi` 同步 `body[data-sector-theme]`，`showTitle` 清除属性恢复默认；进场横幅追加主题代码（`SECTOR 04 / 06 · VIOLET`）。CSS 新增 `--theme-accent / --theme-accent-rgb` 与四档覆盖，驱动页面氛围光（`body::before` 双径向光斑）、`.board-wrap` 边框与辉光、`.theme-tag` 胶囊、`.floor-banner` 边框光晕与 `.panel-card h3` 强调条。
+- **整体美术打磨**：`body::after` 在全页背景叠加极轻的 CRT 扫描线 + 暗角；自由模式卡片补齐顶边渐饰线（与每日卡片呼应）；侧栏面板增加内高光与柔和投影；技能/图例等既有玻璃质感保持。无任何图片素材与运行时依赖，仍全部由 Canvas 与 CSS 生成。
+- **测试与文档**：新增 `tests/sector-theme.test.ts` 3 项；E2E 每日通关在每层循环中断言 `#game-theme` 与 `body[data-sector-theme]` 在第 3→4 层从「深空 · SPACE / space」切换为「紫晶 · VIOLET / violet」。README 新增「扇区主题与氛围」小节并更新体积与项目结构；`ARCHITECTURE.md` 渲染层新增「扇区主题」小节与测试说明；ROADMAP 勾选 E1 并调整推荐顺序；CHANGELOG `[Unreleased]` 追加条目；`CLAUDE.md` 更新测试计数与已完成迭代。
+
+### 为什么这样做
+
+- 用户提出「还是要点美工的，可以去 GitHub 看看有什么比较好的美术风格学习一下」。在 GitHub 上调研了几个零素材 / 程序化美术方向的开源项目：
+  - **Solstice-Cipher**（`REXREUS/Solstice-Cipher`）：磨砂玻璃 HUD、选中时脉冲的霓虹边框、CRT 磷光扫描线与复古暗角、背景二进制矩阵——学习其「终端 + 光学」的克制霓虹语言与玻璃质感；
+  - **circuit-breaker**（`fabioc-aloha/circuit-breaker`）：CRT 扫描线、色差闪光、电路迹背景与 reduced-effects 保留关键警告——学习其轻量 CSS/Canvas 特效分层与可访问性取舍；
+  - **neon-survivors**（`holynova/neon-survivors`）：零外部资源、程序化模型与 Bloom / 清晰霓虹轮廓——印证「代码即美术」在轻量浏览器游戏里完全可行；
+  - **Shattered Pixel Dungeon**（`00-Evan/shattered-pixel-dungeon`）与 **HyperRogue**：按区域 / 地带切换色板与视觉主题，为长线推进提供节奏感。
+- 结合本项目定位，选择最能落地的组合：路线图 E1 的「每 3 层换主题」承载区域色板（Shattered PD / HyperRogue 思路），叠加程序化背景纹理、帧板 HUD 角标、主题联动玻璃面板与全页 CRT 扫描线/暗角（Solstice-Cipher / circuit-breaker 思路）。全部保持零素材、纯 Canvas + CSS，且 0 / 1 / 危险 / 出口的语义色不随主题改动，避免影响解谜可读性。
+- 主题只改视觉、不碰 `core/` 规则与生成器；`sector-theme.ts` 放在纯函数核心中，让渲染层和 UI 共用同一份色板，也为后续 C3 主题化或 E2 手作关卡留出接口。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；15 个测试文件 / **163 项**单元测试全绿；覆盖率语句 92.71%、分支 88.80%、函数 95.28%、行 96.24%。
+- `npm run build`：成功，`Standalone single-file build ready: dist/index.html, dist/play.html, play.html (170.6 KB)`（gzip 46.4 KB；常规 JS 约 90.1 KB gzip 27.8 KB、CSS 约 43.7 KB gzip 9.5 KB）。
+- `npm run test:e2e`：**14 项**全部通过（44.1s）；每日 6 层真实键盘通关在每层检查主题标签与 `data-sector-theme`（1–3 层深空、4–6 层紫晶）。
+- 浏览器实测（开发服务器）：标题页截图确认背景 CRT 扫描线、深空蓝氛围光与自由模式顶边饰线；种子 7 自由模式第 2 / 5 / 8 / 10 层截图确认四档主题——深空点阵、紫晶斜纹、翡翠菱形网格、熔金同心环——以及帧板四角标、墙面 / 地板染色、HUD 主题标签与面板标题强调条；390×844 移动端第 10 层无横向溢出（`scrollWidth = 390 = innerWidth`），头部模式胶囊、扇区、主题标签与退出按钮排版完整；控制台无报错。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**D5** 性能与体积预算 → **B5** 成就系统 → **A5** 压力板 / 联动闸门 → **E2** 试炼模式 → **E3** 可选环境音。
+- 当前 `Unreleased` 包含 B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题；v0.4.0 已发布，后续可择机切 `release/v0.5.0`。
+
 ## 2026-12-22 · A4 相位传送门 — 同号踏入入口，直达配对出口
 
 ### 做了什么

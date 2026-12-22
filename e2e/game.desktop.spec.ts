@@ -50,6 +50,9 @@ test.describe('PARITY//01 desktop flows', () => {
       const actions = plan.floors[index]!;
       const floorNumber = index + 1;
       await expect(page.locator('#game-sector')).toContainText(`扇区 0${floorNumber} / 06`);
+      const earlyBand = floorNumber <= 3;
+      await expect(page.locator('#game-theme')).toHaveText(earlyBand ? '深空 · SPACE' : '紫晶 · VIOLET');
+      await expect(page.locator('body')).toHaveAttribute('data-sector-theme', earlyBand ? 'space' : 'violet');
       await pressActions(page, actions);
 
       const overlay = page.locator('#clear-overlay');
