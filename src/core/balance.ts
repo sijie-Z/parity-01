@@ -30,6 +30,11 @@ export const BALANCE = {
     collectionPercent: 60,
     floorMotePercent: 50,
   },
+  achievements: {
+    hunterKills: 20,
+    streakDays: 7,
+    deepFreeFloor: 7,
+  },
   generator: {
     maxAttempts: 48,
     maxSolveHpLoss: 3,

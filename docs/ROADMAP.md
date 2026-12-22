@@ -99,8 +99,9 @@
   - 新增纯函数 `src/core/replay.ts`：`replayRun(run)` 从 `mode / seed / dayKey` 调 `createRun`，按 `actions` 依次 `applyAction`，遇到 `floorClear` 按 `modulePicks[floorNumber - 1]` 调 `advanceFloor`（结束所有动作后继续推进终层直到 `won`），返回帧序列 `{ kind: 'start' | 'action' | 'advance', action, module, state, events }`；跳过已失效动作、忽略结束后多余动作；`formatReplayFrame(frame)` 输出中文步骤文案（起点 / 移动 / 原地翻转 / 进入扇区并装配模块 / 清层 / 信号中断 / 回路稳定）。
   - 结算页新增「重放本局」按钮（`#btn-watch-replay`）进入只读回放视图：复用棋盘、HUD 与渲染器，模式胶囊显示「回放 · 每日回路 / 自由回路」；棋盘下方 `#replay-bar` 提供步数计数（第 X / N 步）、当前步骤说明、进度滑块 `#replay-scrub`、上一步 / 播放-暂停（末帧变为「重播」）/ 下一步 / 退出回放。键盘 `← →` 上一步 / 下一步、`Space` 播放 / 暂停、`Enter` 或点按棋盘下一步、`Esc` / 顶部品牌退出回放；自动播放每 420ms 一步并触发对应粒子与音效；回放期间隐藏触屏方向键与退出本局按钮，不改动 `this.state`，不写 `parity01.run.v1` 或存档；打开帮助 / 设置自动暂停。桌面回放时 `body.replay-active` 略微缩小棋盘，1280×800 下控制条完整可见。
   - 验收：新增 `tests/replay.test.ts`（9 项）与 `tests/resume.test.ts` 回放日志 / 旧快照兼容用例，单元测试共 **142 项**；Playwright 桌面 E2E 在每日 6 层通关与自由模式失败结算中验证回放（步进、键盘、自动播放与暂停、拖动到末帧后分数 / 步数 / 模块与终局一致、只读不改存档），共 14 项。
-- [ ] **B5 成就系统**
-  - 本地成就列表（如：首次稳定回路、无伤清层、零翻转清层、累计击破 20 个故障体、连续完成 7 天）；标题页或结算页展示新解锁；`progress` 增加对应字段并归一化。
+- [x] **B5 成就系统**（2026-12-22 完成）
+  - 新增 `core/achievements.ts`：8 项本地成就（初次稳定、一尘不染、零翻转、故障克星、七日不断、深潜者、S 级回路、钢铁回路）与纯函数 `earnedAchievements(progress, state)`；阈值集中在 `BALANCE.achievements`（累计击破 20、连续 7 天、自由第 7 扇区）。零翻转清层按 `floorLog[].steps` 切分 `actions` 统计；`applyRunResult` 累计 `totalKills` / `bestFreeFloor` 并去重追加新成就。
+  - 存档 `Progress` 新增 `bestFreeFloor` / `totalKills` / `achievements`，`normalizeSave` 白名单过滤去重并兼容旧存档；标题页新增可折叠成就卡片（`#achievements`，显示 N/8 已解锁与 8 项徽章），结算页在评级下方展示本局新解锁徽章（`#result-achievements`）。`tests/achievements.test.ts` 8 项，单元测试共 176 项。
 
 ### C. 体验与可访问性
 
@@ -146,11 +147,11 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **B5** 成就系统 —— 本地成就列表、解锁提示与存档字段归一化
-2. **A5** 压力板 / 联动闸门 —— 踩下压力板后切换同编号闸门，扩展求解器状态
-3. **E2** 试炼模式（手作关卡）—— 5 张固定小地图与本地最佳记录
-4. **E3** 可选环境音 —— 低频 pad 或节拍，默认关闭，与音效开关分离
-5. **C3** 英文界面（i18n）—— 抽出 `src/content/strings.ts`，顶栏切换语言并同步 `<html lang>`
+1. **A5** 压力板 / 联动闸门 —— 踩下压力板后切换同编号闸门，扩展求解器状态
+2. **E2** 试炼模式（手作关卡）—— 5 张固定小地图与本地最佳记录
+3. **E3** 可选环境音 —— 低频 pad 或节拍，默认关闭，与音效开关分离
+4. **C3** 英文界面（i18n）—— 抽出 `src/content/strings.ts`，顶栏切换语言并同步 `<html lang>`
+5. **A6** 手作教学层 —— 前 2 层固定教学图，第 3 层起随机生成
 
 ## 明确不做
 

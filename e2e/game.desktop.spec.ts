@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { ACHIEVEMENTS } from '../src/core/achievements';
 import { formatModuleList } from '../src/core/modules';
+import { applyRunResult, defaultSave } from '../src/core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../src/core/rating';
 import { parseSeedCode } from '../src/core/rng';
 import { createRun } from '../src/core/rules';
@@ -133,11 +135,21 @@ test.describe('PARITY//01 desktop flows', () => {
     }
 
     const save = await readSave(page);
+    const expectedProgress = applyRunResult(defaultSave(), finalState).progress;
     expect(save?.progress.dailyStreak).toBe(1);
     expect(save?.progress.lastDailyDay).toBe(FIXED_DAY_KEY);
     expect(save?.progress.dailyBest[FIXED_DAY_KEY]).toBe(finalState.score);
     expect(save?.progress.totalWins).toBe(1);
     expect(save?.progress.totalRuns).toBe(1);
+    expect(save?.progress.totalKills).toBe(expectedProgress.totalKills);
+    expect(save?.progress.achievements).toEqual(expectedProgress.achievements);
+    expect(expectedProgress.achievements).toContain('first-stable');
+
+    await expect(page.locator('#result-achievements')).toBeVisible();
+    await expect(page.locator('#result-achievements .achievement-chip')).toHaveCount(
+      expectedProgress.achievements.length,
+    );
+    await expect(page.locator('.achievement-chip[data-achievement="first-stable"]')).toBeVisible();
 
     // Replay the finished run: read-only, deterministic, and scrubbable to the final frame.
     const saveBeforeReplay = await page.evaluate(() => window.localStorage.getItem('parity01.save.v1'));
@@ -216,6 +228,17 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(todayCell).toHaveAttribute('data-completed', 'true');
     await expect(todayCell).toHaveAttribute('aria-current', 'date');
     await expect(todayCell).toContainText(expectedScore);
+    await expect(page.locator('#achievements-meta')).toHaveText(
+      `${expectedProgress.achievements.length} / ${ACHIEVEMENTS.length} 已解锁`,
+    );
+    await page.locator('#achievements summary').click();
+    await expect(page.locator('#achievements-list .achievement-item')).toHaveCount(ACHIEVEMENTS.length);
+    await expect(page.locator('.achievement-item[data-achievement="first-stable"]')).toHaveClass(
+      /is-unlocked/,
+    );
+    await expect(page.locator('.achievement-item[data-achievement="streak-7"]')).not.toHaveClass(
+      /is-unlocked/,
+    );
   });
 
   test('shows the last 14 days of daily results in the title calendar', async ({ page }) => {
@@ -238,6 +261,7 @@ test.describe('PARITY//01 desktop flows', () => {
     });
     await page.goto('/');
 
+    await expect(page.locator('#achievements-meta')).toHaveText(`0 / ${ACHIEVEMENTS.length} 已解锁`);
     const calendar = page.locator('#daily-calendar');
     await expect(page.locator('#daily-calendar-meta')).toHaveText('完成 2 天');
     const cells = page.locator('#daily-calendar-grid .calendar-cell');

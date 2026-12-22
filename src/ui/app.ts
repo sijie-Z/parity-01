@@ -1,8 +1,9 @@
 import { Sfx } from '../audio/sfx';
+import { ACHIEVEMENTS, achievementById, type AchievementId } from '../core/achievements';
 import { BALANCE } from '../core/balance';
 import { activeStreak, dailyCalendar, formatDayLabel, formatMonthDay, localDayKey } from '../core/daily';
 import { formatModuleList, MODULES, rollModuleChoices } from '../core/modules';
-import { applyRunResult, type SaveData, type Settings } from '../core/progress';
+import { applyRunResult, type Progress, type SaveData, type Settings } from '../core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../core/rating';
 import { formatReplayFrame, replayRun, type ReplayFrame } from '../core/replay';
 import { isResumable } from '../core/resume';
@@ -37,6 +38,7 @@ export class App {
   private helpOrigin: HelpOrigin = 'title';
   private resultRecorded = false;
   private resultNewBest = false;
+  private newAchievements: AchievementId[] = [];
   private replay: ReplaySession | null = null;
 
   private readonly sfx = new Sfx();
@@ -64,6 +66,8 @@ export class App {
   private readonly resumeSummary = byId('resume-summary');
   private readonly dailyCalendarMeta = byId('daily-calendar-meta');
   private readonly dailyCalendarGrid = byId('daily-calendar-grid');
+  private readonly achievementsMeta = byId('achievements-meta');
+  private readonly achievementsList = byId('achievements-list');
 
   private readonly gameMode = byId('game-mode');
   private readonly gameSector = byId('game-sector');
@@ -354,6 +358,7 @@ export class App {
     byId<HTMLInputElement>('seed-input').value = '';
 
     this.renderDailyCalendar(today, progress.dailyBest);
+    this.renderAchievements(progress);
 
     const saved = loadRun();
     const resumable = saved !== null && isResumable(saved, today);
@@ -400,6 +405,37 @@ export class App {
     );
   }
 
+  private renderAchievements(progress: Progress): void {
+    const unlocked = new Set(progress.achievements);
+    const unlockedCount = ACHIEVEMENTS.filter((item) => unlocked.has(item.id)).length;
+    this.achievementsMeta.textContent = `${unlockedCount} / ${ACHIEVEMENTS.length} 已解锁`;
+    this.achievementsList.replaceChildren(
+      ...ACHIEVEMENTS.map((achievement) => {
+        const isUnlocked = unlocked.has(achievement.id);
+        const item = document.createElement('li');
+        item.className = isUnlocked ? 'achievement-item is-unlocked' : 'achievement-item';
+        item.dataset.achievement = achievement.id;
+        if (isUnlocked) item.dataset.unlocked = 'true';
+        const label = `${isUnlocked ? '已解锁' : '未解锁'}：${achievement.name} — ${achievement.description}`;
+        item.setAttribute('aria-label', label);
+        item.title = label;
+        const glyph = document.createElement('span');
+        glyph.className = 'achievement-glyph';
+        glyph.setAttribute('aria-hidden', 'true');
+        glyph.textContent = achievement.glyph;
+        const text = document.createElement('span');
+        text.className = 'achievement-text';
+        const name = document.createElement('b');
+        name.textContent = achievement.name;
+        const desc = document.createElement('small');
+        desc.textContent = achievement.description;
+        text.append(name, desc);
+        item.append(glyph, text);
+        return item;
+      }),
+    );
+  }
+
   private resumeRun(): void {
     const saved = loadRun();
     const today = localDayKey();
@@ -414,6 +450,7 @@ export class App {
     this.state = saved;
     this.resultRecorded = false;
     this.resultNewBest = false;
+    this.newAchievements = [];
     this.clearHurt();
     this.hideClearOverlay();
     this.hideHint();
@@ -466,6 +503,7 @@ export class App {
     persistRun(this.state);
     this.resultRecorded = false;
     this.resultNewBest = false;
+    this.newAchievements = [];
     this.clearHurt();
     this.hideClearOverlay();
     this.hideHint();
@@ -673,7 +711,9 @@ export class App {
     if (state.mode === 'free' && state.phase === 'gameOver' && state.score > this.save.progress.bestFree) {
       this.resultNewBest = true;
     }
+    const previouslyUnlocked = new Set(this.save.progress.achievements);
     this.save = applyRunResult(this.save, state);
+    this.newAchievements = this.save.progress.achievements.filter((id) => !previouslyUnlocked.has(id));
     persistSave(this.save);
     clearRun();
     this.resultRecorded = true;
@@ -822,6 +862,33 @@ export class App {
       ratingBox.hidden = false;
     } else {
       ratingBox.hidden = true;
+    }
+
+    const resultAchievements = byId('result-achievements');
+    resultAchievements.replaceChildren();
+    resultAchievements.hidden = this.newAchievements.length === 0;
+    if (this.newAchievements.length > 0) {
+      const kicker = document.createElement('p');
+      kicker.className = 'achievements-kicker';
+      kicker.textContent = 'NEW ACHIEVEMENTS · 新解锁';
+      const list = document.createElement('div');
+      list.className = 'achievement-chips';
+      for (const id of this.newAchievements) {
+        const def = achievementById(id);
+        const chip = document.createElement('span');
+        chip.className = 'achievement-chip';
+        chip.dataset.achievement = def.id;
+        chip.title = def.description;
+        chip.setAttribute('aria-label', `新成就：${def.name} — ${def.description}`);
+        const glyph = document.createElement('i');
+        glyph.setAttribute('aria-hidden', 'true');
+        glyph.textContent = def.glyph;
+        const name = document.createElement('b');
+        name.textContent = def.name;
+        chip.append(glyph, name);
+        list.append(chip);
+      }
+      resultAchievements.append(kicker, list);
     }
 
     byId('result-score').textContent = formatScore(state.score);
@@ -1065,6 +1132,7 @@ export class App {
     this.state = null;
     this.resultRecorded = false;
     this.resultNewBest = false;
+    this.newAchievements = [];
     delete document.body.dataset.sectorTheme;
     this.renderer.stop();
     this.hideClearOverlay();
