@@ -20,7 +20,7 @@ describe('progress model', () => {
   it('starts from a clean default save', () => {
     expect(defaultSave()).toEqual({
       version: 1,
-      settings: { sound: true, reducedMotion: false, highContrast: false },
+      settings: { sound: true, ambient: false, reducedMotion: false, highContrast: false },
       progress: {
         bestFree: 0,
         bestFreeFloor: 0,
@@ -123,7 +123,7 @@ describe('progress model', () => {
     });
     expect(normalized).toEqual({
       version: 1,
-      settings: { sound: false, reducedMotion: false, highContrast: false },
+      settings: { sound: false, ambient: false, reducedMotion: false, highContrast: false },
       progress: {
         bestFree: 750,
         bestFreeFloor: 0,
@@ -144,17 +144,32 @@ describe('progress model', () => {
 
   it('defaults new settings for legacy saves and rejects non-boolean values', () => {
     const legacy = normalizeSave({ version: 1, settings: { sound: false } });
-    expect(legacy.settings).toEqual({ sound: false, reducedMotion: false, highContrast: false });
+    expect(legacy.settings).toEqual({
+      sound: false,
+      ambient: false,
+      reducedMotion: false,
+      highContrast: false,
+    });
 
     const enabled = normalizeSave({
-      settings: { sound: true, reducedMotion: true, highContrast: true },
+      settings: { sound: true, ambient: true, reducedMotion: true, highContrast: true },
     });
-    expect(enabled.settings).toEqual({ sound: true, reducedMotion: true, highContrast: true });
+    expect(enabled.settings).toEqual({
+      sound: true,
+      ambient: true,
+      reducedMotion: true,
+      highContrast: true,
+    });
 
     const invalid = normalizeSave({
-      settings: { sound: 'no', reducedMotion: 'yes', highContrast: 1 },
+      settings: { sound: 'no', ambient: 'loud', reducedMotion: 'yes', highContrast: 1 },
     });
-    expect(invalid.settings).toEqual({ sound: true, reducedMotion: false, highContrast: false });
+    expect(invalid.settings).toEqual({
+      sound: true,
+      ambient: false,
+      reducedMotion: false,
+      highContrast: false,
+    });
   });
 
   it('normalizes achievement progress fields and keeps legacy saves compatible', () => {

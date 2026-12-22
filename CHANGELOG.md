@@ -6,6 +6,9 @@
 
 ### Added
 
+- **可选环境音（路线图 E3）**：新增 `src/audio/ambient-music.ts`——`AmbientMusic` 使用独立 `AudioContext` 与主增益合成的低频氛围音垫（4 声部 × 正弦 / 三角主振荡器 + 失谐 ±5 音分副振荡器、420 Hz 低通、0.045 Hz 慢速扫频 LFO），并导出纯函数 `ambientChord(theme)` 为四组扇区主题提供不同和弦（深空 A / 紫晶 B♭ / 翡翠 G / 熔金 C，30–220 Hz）。默认关闭，与音效开关互不影响；首次用户手势后创建上下文并淡入至低音量（0.05），关闭时 0.6s 淡出并挂起上下文；随扇区 / 试炼主题 0.8s 平滑滑向新和弦，返回标题恢复深空。
+- **设置与存档**：`Settings` 新增 `ambient: boolean`（默认 `false`，`normalizeSave` 校验非布尔值并兼容旧存档）；设置面板新增「环境音」开关行；`App.unlockAudio()` 统一在首次手势与各按钮点击时解锁音效与环境音，`applySettings` 同步 `AmbientMusic.setEnabled`，`updateGameUi` / `showTitle` 同步主题和弦。
+- **测试**：新增 `tests/ambient-music.test.ts` 3 项；更新进度 / 存档设置归一化断言与桌面设置面板 E2E（验证环境音默认关闭、可与音效独立开关并持久化）；单元测试共 **205 项**，E2E 15 项。
 - **试炼模式（路线图 E2）**：新增 `src/core/trials.ts`——5 张手作小地图（双闸初试 7×7、干扰回廊 7×7、相位跃迁 7×7、联动闸室 9×9、零一终局 9×9），自带地图 DSL 解析器（支持全部图块字符并校验地图）与各自固定种子 / 扇区主题。`Mode` 新增 `'trial'`，`RunState` 新增 `trialId`；`createRun({ mode: 'trial', trialId })` 直接构建手作楼层（单层目标、无强化模块）；`trialFlipsUsed` 统计原地翻转，`runTheme` 按试炼主题（或楼层扇区）选择色板。
 - **成绩记录与界面**：`Progress` 新增 `trials: Partial<Record<TrialId, TrialRecord>>`，仅通关时按最少值更新 `bestSteps` / `bestFlips`，`normalizeSave` 逐字段校验并兼容旧存档。标题页底部新增「试炼模式」区域（5 张卡片：名称、简介、本地最佳成绩、开始试炼 / 再次挑战）；游戏 HUD 显示「试炼模式」胶囊与 `试炼 0N · 名称`，清层横幅为 `TRIAL CLEAR · 试炼完成`；结算页新增 `#result-trial`（本次 / 最少步数与翻转 +「新纪录」标记）、隐藏种子与模块行、按钮变为「再试一次」。
 - **流程适配**：试炼支持刷新续玩（`normalizeRunState` 校验 `trial` / `trialId`，旧快照缺少 `trialId` 按 `null` 兼容）、只读回放（`replayRun` 传入 `trialId`，步骤文案含「起点 · 试炼」「试炼完成」「试炼通过 · 结算」「试炼中断」）与战绩分享；成就判定中 `first-stable` 仅限每日通关（试炼不计入），无伤 / 零翻转清层等通用成就正常计入。

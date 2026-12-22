@@ -145,16 +145,17 @@
   - 新增 `core/trials.ts`：5 张手作小地图（双闸初试 7×7、干扰回廊 7×7、相位跃迁 7×7、联动闸室 9×9、零一终局 9×9），自带地图 DSL 解析与校验，各自使用固定种子与扇区主题；`Mode` 新增 `'trial'`、`RunState.trialId`，`createRun({ mode: 'trial', trialId })` 直接构建手作楼层（单层目标、无强化模块）。
   - `Progress.trials` 记录每张试炼的 `bestSteps` / `bestFlips`（仅通关更新并取最小值，`normalizeSave` 校验并兼容旧存档）；标题页新增 5 卡片「试炼模式」入口（本地最佳 / 开始试炼 / 再次挑战），游戏 HUD 显示试炼胶囊与 `试炼 0N · 名称`，清层面板 `TRIAL CLEAR · 试炼完成`，结算页 `#result-trial` 展示本次 / 最佳步数与翻转及「新纪录」，隐藏种子与模块行；续玩、回放、分享与成就判定同步适配。
   - 为容纳试炼内容显式上调体积预算至 JS 120/38 KB、CSS 56/12 KB、单文件 220/62 KB；`tests/trials.test.ts` 12 项，单元测试共 202 项，E2E 15 项（新增试炼通关与记录持久化用例）。
-- [ ] **E3 可选环境音**
-  - WebAudio 合成低频 pad 或节拍，默认关闭；与音效开关分离；首次手势后淡入。
+- [x] **E3 可选环境音**（2026-12-23 完成）
+  - 新增 `audio/ambient-music.ts`（`AmbientMusic` 与纯函数 `ambientChord`）：使用独立 `AudioContext` 与主增益的低频 WebAudio pad（4 声部 × 主 / 失谐副振荡器、420 Hz 低通与 0.045 Hz 慢速扫频 LFO），默认关闭，与音效开关完全分离；首次用户手势后创建上下文并淡入，关闭时淡出并在 600ms 后挂起，随扇区 / 试炼主题平滑切换和弦（深空 / 紫晶 / 翡翠 / 熔金）。
+  - `Settings` 新增 `ambient: boolean`（默认 `false`，`normalizeSave` 校验并兼容旧存档）；设置面板新增「环境音」开关；`App.unlockAudio()` 在首次手势 / 各按钮 / 开启环境音时同时解锁音效与环境音；`updateGameUi` 同步 `music.setTheme(runTheme(state).id)`，返回标题恢复深空。
+  - `tests/ambient-music.test.ts` 3 项（四组主题和弦、未知主题回退、音量配置），更新进度 / 存档与设置面板 E2E（共 205 项单测、15 项 E2E）；`play.html` 201.8 KB。
 
 ## 推荐顺序（接下来 5 天）
 
-1. **E3** 可选环境音 —— 低频 pad 或节拍，默认关闭，与音效开关分离
-2. **C3** 英文界面（i18n）—— 抽出 `src/content/strings.ts`，顶栏切换语言并同步 `<html lang>`
-3. **A6** 手作教学层 —— 前 2 层固定教学图，第 3 层起随机生成
-4. **C4** PWA / 离线可玩 —— manifest、应用图标与 Service Worker 预缓存
-5. **D6** 升级 TypeScript 7 —— 等待 typescript-eslint 支持后升级并复跑全部检查
+1. **C3** 英文界面（i18n）—— 抽出 `src/content/strings.ts`，顶栏切换语言并同步 `<html lang>`
+2. **A6** 手作教学层 —— 前 2 层固定教学图，第 3 层起随机生成
+3. **C4** PWA / 离线可玩 —— manifest、应用图标与 Service Worker 预缓存
+4. **D6** 升级 TypeScript 7 —— 等待 typescript-eslint 支持后升级并复跑全部检查
 
 ## 明确不做
 
