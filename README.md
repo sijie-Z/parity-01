@@ -118,11 +118,15 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 - **每日回路**：按本地日期生成固定种子（`parity01:daily:<YYYY-MM-DD>`），共 6 个扇区。完成全部扇区会延续「连续完成」天数，并记录当日最佳分数；同一天可重复挑战刷新最佳。标题页每日卡片可展开「每日记录 · 最近 14 天」小方格日历：已通关显示当日最佳分数，未通关显示 `—`，今天以青色描边标示（尚未挑战显示「待挑战」）。
 - **自由回路**：无限扇区，房间尺寸与敌人数量随深度增长。随机开局或输入 1–7 位种子；结算页会给出 7 位种子码，方便分享复现。
 
+### 试炼模式
+
+标题页底部「试炼模式」提供 5 张手作小地图（无随机生成、无强化模块），适合热身或挑战更短的最优解：**双闸初试**（7×7）、**干扰回廊**（7×7）、**相位跃迁**（7×7）、**联动闸室**（9×9）、**零一终局**（9×9，综合机关 + 哨兵）。每张试炼通过后会在本地记录 **最少步数** 与 **最少翻转次数**（`progress.trials`）；标题页卡片即时显示最佳成绩与「再次挑战」，结算页展示本次成绩、历史最佳并标出「新纪录」。试炼同样支持重放本局、复制战绩与刷新续玩；试炼通关不计入每日通关类成就，但无伤清层 / 零翻转清层等通用成就正常计入。
+
 ### 续玩
 
 每次行动、清层与模块选择后，进行中的一局都会保存到 `localStorage`（键 `parity01.run.v1`）。刷新或重新打开页面后，标题页会出现 **继续上局**（显示模式、扇区与当前得分），点击即可回到离开时的状态；若在清层面板刷新，则恢复到该扇区的清层 / 模块选择界面。
 
-- 自由回路始终可续；每日回路只在**当天**可续（隔天的每日存档会被丢弃）。
+- 自由回路与试炼始终可续；每日回路只在**当天**可续（隔天的每日存档会被丢弃）。
 - 完成本局、在结算后返回标题，或在确认框中「退出本局」，都会清除续玩存档。
 - 读取时会经过 `normalizeRunState` 的逐字段校验，损坏或结构不合法的数据安全回退为「没有可继续的回路」；旧版本快照缺少的回放日志字段会自动补为空数组。
 
@@ -188,18 +192,18 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（189 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（202 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
 npm run build          # 类型检查 + 生产构建
 npm run size           # 构建体积预算检查（需先 build；可选 --budget <文件>）
-npm run test:e2e       # 14 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
+npm run test:e2e       # 15 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持 --seeds / --floors / --base-seed / --out）
 npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor）
 ```
 
-生产构建体积：常规资源 JS 约 100.5 KB（gzip 30.6 KB）+ CSS 约 47.0 KB（gzip 9.9 KB）；同一次构建内联出的单文件 `play.html` 约 186.0 KB（gzip 50.2 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
+生产构建体积：常规资源 JS 约 109.1 KB（gzip 33.1 KB）+ CSS 约 49.9 KB（gzip 10.3 KB）；同一次构建内联出的单文件 `play.html` 约 198.8 KB（gzip 53.3 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
 
 ### 平衡模拟报告
 
@@ -211,7 +215,7 @@ npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第
 
 ### 构建体积预算
 
-`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 110 KB / gzip 34 KB、CSS 52 KB / 12 KB、单文件 `play.html` 200 KB / 56 KB（当前分别约占 91% / 90% / 93% 与 90% / 83% / 90%）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
+`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 120 KB / gzip 38 KB、CSS 56 KB / 12 KB、单文件 `play.html` 220 KB / 62 KB（当前分别约占 91% / 89% / 90% 与 87% / 86% / 86%）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
 
 ## 项目结构
 
@@ -229,6 +233,7 @@ src/
     rating.ts      每日评级、每层评价与步数预算
     resume.ts      续玩快照校验与可续条件
     replay.ts      操作日志的只读逐帧重放与步骤文案
+    trials.ts      5 张手作试炼关卡、地图解析与试炼主题
     achievements.ts 8 项本地成就定义与条件评估
     simulate.ts    平衡模拟与报告渲染（确定性种子 × 楼层）
     floor-view.ts  ASCII 楼层预览与可解性输出（npm run floor）
@@ -248,7 +253,7 @@ src/
   audio/sfx.ts     WebAudio 实时合成的音效（无音频资源）
   save/storage.ts  localStorage 读写与容错（存档 + 续玩快照）
   styles.css       视觉系统与响应式布局
-tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩、评级、续玩、回放、模拟、楼层预览、扇区主题、体积预算、成就）
+tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩、评级、续玩、回放、模拟、楼层预览、扇区主题、体积预算、成就、试炼）
 e2e/               Playwright E2E（桌面全流程与回放 + 移动端触控）
   helpers.ts       基于核心规则的确定性动作规划器（通关 / 失败路径）
 scripts/           balance-report.ts（npm run report）、floor-view.ts（npm run floor）、size-check.ts + size-budget.json（npm run size）、make-standalone.mjs（内联单文件构建）

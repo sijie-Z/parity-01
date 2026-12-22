@@ -53,5 +53,7 @@ export function floorSizeFor(floorNumber: number): number {
 }
 
 export function targetFloorsFor(mode: Mode): number | null {
-  return mode === 'daily' ? BALANCE.dailyFloors : null;
+  if (mode === 'daily') return BALANCE.dailyFloors;
+  if (mode === 'trial') return 1;
+  return null;
 }

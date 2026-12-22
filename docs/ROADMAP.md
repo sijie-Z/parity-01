@@ -132,7 +132,7 @@
   - 仓库 <https://github.com/sijie-Z/parity-01>；GitHub Actions 方式部署 Pages：<https://sijie-z.github.io/parity-01/>；CI 与 Deploy 工作流通过，线上桌面 / 移动端冒烟通过。
 - [x] **D5 性能与体积预算**（2026-12-22 完成）
   - 新增纯函数 `src/core/size-budget.ts`（`evaluateSizeBudget` / `formatSizeReport` / `formatBytes`）、CLI `scripts/size-check.ts` 与预算配置 `scripts/size-budget.json`：`npm run size`（支持 `--budget <文件>` 临时覆盖）检查 `dist/assets/*.js`、`*.css` 与 `dist/play.html` 的原始 / gzip 大小，逐项显示占比，超出时列出差值并以退出码 1 结束。
-  - 预算基线：JS 110 KB / gzip 34 KB、CSS 52 KB / 12 KB、单文件 `play.html` 200 KB / gzip 56 KB；当前三项为 90.1 / 27.9 KB（82% / 82%）、43.7 / 9.5 KB（84% / 79%）、170.6 / 46.7 KB（85% / 83%），全部在预算内。CI `build` 检查在构建后自动运行 `npm run size`，超限即阻断合并；`tests/size-budget.test.ts` 5 项，单元测试共 168 项。
+  - 预算基线：JS 110 KB / gzip 34 KB、CSS 52 KB / 12 KB、单文件 `play.html` 200 KB / gzip 56 KB（后续 E2 试炼模式新增内容后已在 PR 中显式上调为 120/38、56/12、220/62 KB）。当前三项为 90.1 / 27.9 KB（82% / 82%）、43.7 / 9.5 KB（84% / 79%）、170.6 / 46.7 KB（85% / 83%），全部在预算内。CI `build` 检查在构建后自动运行 `npm run size`，超限即阻断合并；`tests/size-budget.test.ts` 5 项，单元测试共 168 项。
 - [ ] **D6 升级 TypeScript 7**
   - 等待 `typescript-eslint` 发布支持 TypeScript 7 的版本后，将 `typescript` 升到 7.x、移除 `.github/dependabot.yml` 中的 TypeScript semver-major ignore，并复跑 `npm run check`、`npm run build`、`npm run test:e2e`。
 
@@ -141,18 +141,20 @@
 - [x] **E1 扇区主题变体**（2026-12-22 完成）
   - 每 3 层循环切换 4 组扇区主题：深空 SPACE（点阵）、紫晶 VIOLET（斜纹）、翡翠 EMERALD（菱形网格）、熔金 COPPER（同心环）；`core/sector-theme.ts` 定义强调色 / 墙面 / 地板 / 背板 / 边框色板与背景纹理，棋盘帧板、圆角角标、背板纹理与墙面 / 地板染色随主题变化，0 / 1 / 危险 / 出口语义色保持不变。
   - UI 联动：HUD 新增主题标签（`深空 · SPACE`）、进场横幅追加主题代码、`body[data-sector-theme]` 驱动页面氛围光 / 棋盘外框辉光 / 面板标题强调条；全页加入轻微 CRT 扫描线与暗角、标题页与自由模式卡片顶边饰线等视觉打磨。`tests/sector-theme.test.ts` 3 项，单元测试共 163 项。
-- [ ] **E2 试炼模式（手作关卡）**
-  - 5 张固定小地图，记录最少步数与最少翻转次数（本地最佳）；标题页增加入口。
+- [x] **E2 试炼模式（手作关卡）**（2026-12-23 完成）
+  - 新增 `core/trials.ts`：5 张手作小地图（双闸初试 7×7、干扰回廊 7×7、相位跃迁 7×7、联动闸室 9×9、零一终局 9×9），自带地图 DSL 解析与校验，各自使用固定种子与扇区主题；`Mode` 新增 `'trial'`、`RunState.trialId`，`createRun({ mode: 'trial', trialId })` 直接构建手作楼层（单层目标、无强化模块）。
+  - `Progress.trials` 记录每张试炼的 `bestSteps` / `bestFlips`（仅通关更新并取最小值，`normalizeSave` 校验并兼容旧存档）；标题页新增 5 卡片「试炼模式」入口（本地最佳 / 开始试炼 / 再次挑战），游戏 HUD 显示试炼胶囊与 `试炼 0N · 名称`，清层面板 `TRIAL CLEAR · 试炼完成`，结算页 `#result-trial` 展示本次 / 最佳步数与翻转及「新纪录」，隐藏种子与模块行；续玩、回放、分享与成就判定同步适配。
+  - 为容纳试炼内容显式上调体积预算至 JS 120/38 KB、CSS 56/12 KB、单文件 220/62 KB；`tests/trials.test.ts` 12 项，单元测试共 202 项，E2E 15 项（新增试炼通关与记录持久化用例）。
 - [ ] **E3 可选环境音**
   - WebAudio 合成低频 pad 或节拍，默认关闭；与音效开关分离；首次手势后淡入。
 
 ## 推荐顺序（接下来 5 天）
 
-1. **E2** 试炼模式（手作关卡）—— 5 张固定小地图与本地最佳记录
-2. **E3** 可选环境音 —— 低频 pad 或节拍，默认关闭，与音效开关分离
-3. **C3** 英文界面（i18n）—— 抽出 `src/content/strings.ts`，顶栏切换语言并同步 `<html lang>`
-4. **A6** 手作教学层 —— 前 2 层固定教学图，第 3 层起随机生成
-5. **C4** PWA / 离线可玩 —— manifest、应用图标与 Service Worker 预缓存
+1. **E3** 可选环境音 —— 低频 pad 或节拍，默认关闭，与音效开关分离
+2. **C3** 英文界面（i18n）—— 抽出 `src/content/strings.ts`，顶栏切换语言并同步 `<html lang>`
+3. **A6** 手作教学层 —— 前 2 层固定教学图，第 3 层起随机生成
+4. **C4** PWA / 离线可玩 —— manifest、应用图标与 Service Worker 预缓存
+5. **D6** 升级 TypeScript 7 —— 等待 typescript-eslint 支持后升级并复跑全部检查
 
 ## 明确不做
 

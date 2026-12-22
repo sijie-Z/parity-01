@@ -109,7 +109,7 @@ function hasFlawlessDaily(state: RunState): boolean {
 export function earnedAchievements(progress: Progress, state: RunState): AchievementId[] {
   const rating = dailyRating(state);
   const earned: AchievementId[] = [];
-  if (state.phase === 'won') earned.push('first-stable');
+  if (state.mode === 'daily' && state.phase === 'won') earned.push('first-stable');
   if (state.floorLog.some((record) => record.integrityLost === 0)) earned.push('flawless-floor');
   if (hasZeroFlipClear(state)) earned.push('zero-flip-floor');
   if (progress.totalKills >= BALANCE.achievements.hunterKills) earned.push('hunter-20');

@@ -30,6 +30,7 @@ describe('progress model', () => {
         totalRuns: 0,
         totalWins: 0,
         totalKills: 0,
+        trials: {},
         achievements: [],
       },
     });
@@ -132,6 +133,7 @@ describe('progress model', () => {
         totalRuns: 0,
         totalWins: 4,
         totalKills: 0,
+        trials: {},
         achievements: [],
       },
     });

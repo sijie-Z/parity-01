@@ -52,6 +52,7 @@ describe('save storage', () => {
     save.progress.lastDailyDay = '2026-12-19';
     save.progress.dailyBest['2026-12-19'] = 2000;
     save.progress.totalKills = 17;
+    save.progress.trials.gates = { bestSteps: 9, bestFlips: 1 };
     save.progress.achievements = ['first-stable', 'hunter-20'];
 
     expect(persistSave(save, storage)).toBe(true);

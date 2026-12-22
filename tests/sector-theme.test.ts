@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   SECTOR_THEME_FLOORS,
   SECTOR_THEMES,
+  sectorThemeById,
   sectorThemeFor,
   sectorThemeIndex,
+  type SectorThemeId,
 } from '../src/core/sector-theme';
 
 describe('sector themes', () => {
@@ -49,5 +51,10 @@ describe('sector themes', () => {
       const rgb = [0, 2, 4].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16));
       expect(theme.accentRgb).toBe(rgb.join(', '));
     }
+  });
+
+  it('looks up themes by id with a safe fallback', () => {
+    for (const theme of SECTOR_THEMES) expect(sectorThemeById(theme.id)).toBe(theme);
+    expect(sectorThemeById('missing' as SectorThemeId)).toBe(SECTOR_THEMES[0]);
   });
 });

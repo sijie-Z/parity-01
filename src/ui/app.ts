@@ -9,8 +9,8 @@ import { formatReplayFrame, replayRun, type ReplayFrame } from '../core/replay';
 import { isResumable } from '../core/resume';
 import { parseSeedCode, randomSeed, seedToCode } from '../core/rng';
 import { advanceFloor, applyAction, createRun, flip } from '../core/rules';
-import { sectorThemeFor } from '../core/sector-theme';
-import type { Action, GameEvent, Mode, ModuleId, RunState } from '../core/types';
+import { isTrialId, runTheme, TRIALS, trialById, trialFlipsUsed, type TrialId } from '../core/trials';
+import type { Action, GameEvent, ModuleId, RunState } from '../core/types';
 import { AmbientBackground } from '../render/ambient';
 import { Renderer } from '../render/renderer';
 import { clearRun, loadRun, loadSave, persistRun, persistSave } from '../save/storage';
@@ -39,6 +39,7 @@ export class App {
   private resultRecorded = false;
   private resultNewBest = false;
   private newAchievements: AchievementId[] = [];
+  private trialBestFlags: { steps: boolean; flips: boolean } | null = null;
   private replay: ReplaySession | null = null;
 
   private readonly sfx = new Sfx();
@@ -68,6 +69,7 @@ export class App {
   private readonly dailyCalendarGrid = byId('daily-calendar-grid');
   private readonly achievementsMeta = byId('achievements-meta');
   private readonly achievementsList = byId('achievements-list');
+  private readonly trialsList = byId('trials-list');
 
   private readonly gameMode = byId('game-mode');
   private readonly gameSector = byId('game-sector');
@@ -164,6 +166,16 @@ export class App {
     byId<HTMLFormElement>('seed-form').addEventListener('submit', (event) => {
       event.preventDefault();
       this.handleFreeSubmit();
+    });
+
+    this.trialsList.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const button = target?.closest<HTMLButtonElement>('[data-trial]');
+      const id = button?.dataset.trial;
+      if (!id || !isTrialId(id)) return;
+      this.sfx.unlock();
+      this.sfx.play('click');
+      this.startTrial(id);
     });
 
     this.exitBtn.addEventListener('click', () => this.openConfirmExit());
@@ -359,13 +371,19 @@ export class App {
 
     this.renderDailyCalendar(today, progress.dailyBest);
     this.renderAchievements(progress);
+    this.renderTrials(progress);
 
     const saved = loadRun();
     const resumable = saved !== null && isResumable(saved, today);
     if (saved !== null && !resumable) clearRun();
     this.resumeCard.hidden = !resumable;
     if (saved && resumable) {
-      const modeLabel = saved.mode === 'daily' ? '每日回路' : '自由回路';
+      const modeLabel =
+        saved.mode === 'daily'
+          ? '每日回路'
+          : saved.mode === 'trial' && saved.trialId
+            ? `试炼 ${pad2(trialById(saved.trialId).index)} · ${trialById(saved.trialId).name}`
+            : '自由回路';
       const sectorLabel =
         saved.targetFloors !== null
           ? `扇区 ${pad2(saved.floorNumber)} / ${pad2(saved.targetFloors)}`
@@ -373,6 +391,48 @@ export class App {
       const suffix = saved.phase === 'floorClear' ? ' · 扇区已清除' : '';
       this.resumeSummary.textContent = `${modeLabel} · ${sectorLabel}${suffix} · 得分 ${formatScore(saved.score)}`;
     }
+  }
+
+  private renderTrials(progress: Progress): void {
+    this.trialsList.replaceChildren(
+      ...TRIALS.map((trial) => {
+        const record = progress.trials[trial.id];
+        const item = document.createElement('li');
+        item.className = record ? 'trial-card is-cleared' : 'trial-card';
+        item.dataset.trial = trial.id;
+        if (record) item.dataset.cleared = 'true';
+        const head = document.createElement('div');
+        head.className = 'trial-head';
+        const no = document.createElement('span');
+        no.className = 'trial-no';
+        no.textContent = `TRIAL ${pad2(trial.index)}`;
+        const name = document.createElement('b');
+        name.textContent = trial.name;
+        head.append(no, name);
+        const brief = document.createElement('p');
+        brief.className = 'trial-brief';
+        brief.textContent = trial.brief;
+        const best = document.createElement('p');
+        best.className = record ? 'trial-best' : 'trial-best is-empty';
+        best.textContent = record
+          ? `最少步数 ${record.bestSteps} · 最少翻转 ${record.bestFlips}`
+          : '尚未通过 · 暂无记录';
+        best.title = record
+          ? `本地最佳：${record.bestSteps} 步 · ${record.bestFlips} 次原地翻转`
+          : '通过试炼后记录最少步数与最少翻转次数';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = record ? 'btn btn-ghost trial-btn' : 'btn btn-secondary trial-btn';
+        button.dataset.trial = trial.id;
+        button.textContent = record ? '再次挑战' : '开始试炼';
+        button.setAttribute(
+          'aria-label',
+          `试炼 ${trial.index}：${trial.name} — ${record ? '再次挑战' : '开始试炼'}`,
+        );
+        item.append(head, brief, best, button);
+        return item;
+      }),
+    );
   }
 
   private renderDailyCalendar(today: string, dailyBest: Record<string, number>): void {
@@ -451,6 +511,7 @@ export class App {
     this.resultRecorded = false;
     this.resultNewBest = false;
     this.newAchievements = [];
+    this.trialBestFlags = null;
     this.clearHurt();
     this.hideClearOverlay();
     this.hideHint();
@@ -495,20 +556,28 @@ export class App {
 
   // ------------------------------------------------------------- run flow
 
-  private startRun(mode: Mode, seed?: number): void {
+  private startRun(mode: 'daily' | 'free', seed?: number): void {
+    this.beginRun(createRun({ mode, seed, dayKey: localDayKey() }));
+  }
+
+  private startTrial(trialId: TrialId): void {
+    this.beginRun(createRun({ mode: 'trial', trialId }));
+  }
+
+  private beginRun(state: RunState): void {
     this.clearTimers();
     this.stopReplay();
-    const today = localDayKey();
-    this.state = createRun({ mode, seed, dayKey: today });
-    persistRun(this.state);
+    this.state = state;
+    persistRun(state);
     this.resultRecorded = false;
     this.resultNewBest = false;
     this.newAchievements = [];
+    this.trialBestFlags = null;
     this.clearHurt();
     this.hideClearOverlay();
     this.hideHint();
     this.showScreen('game');
-    this.renderer.attach(this.state);
+    this.renderer.attach(state);
     this.updateGameUi();
     this.showFloorBanner();
     this.blurActive();
@@ -567,13 +636,16 @@ export class App {
 
   private showClearOverlay(state: RunState, bonus: number): void {
     const finalFloor = state.targetFloors !== null && state.floorNumber >= state.targetFloors;
+    const trial = state.mode === 'trial' && state.trialId ? trialById(state.trialId) : null;
     const player = state.floor.player;
-    this.clearKicker.textContent = finalFloor ? 'FINAL SECTOR CLEAR' : 'SECTOR CLEAR';
-    this.clearTitle.textContent = `扇区 ${pad2(state.floorNumber)} 清除`;
+    this.clearKicker.textContent = trial ? 'TRIAL CLEAR' : finalFloor ? 'FINAL SECTOR CLEAR' : 'SECTOR CLEAR';
+    this.clearTitle.textContent = trial ? '试炼完成' : `扇区 ${pad2(state.floorNumber)} 清除`;
     this.clearBonus.textContent = `+${formatScore(bonus)}`;
-    this.clearNote.textContent = finalFloor
-      ? `完整度 ${Math.max(0, player.integrity)}/${player.maxIntegrity} 将计入结算奖励`
-      : `进入下一扇区前选择一个强化模块 · 完整度 +${BALANCE.healOnFloorClear}`;
+    this.clearNote.textContent = trial
+      ? `步数 ${state.steps} · 原地翻转 ${trialFlipsUsed(state)} 将记录为本地最佳`
+      : finalFloor
+        ? `完整度 ${Math.max(0, player.integrity)}/${player.maxIntegrity} 将计入结算奖励`
+        : `进入下一扇区前选择一个强化模块 · 完整度 +${BALANCE.healOnFloorClear}`;
     this.btnNextLabel.textContent = finalFloor ? '查看结算' : '选择强化模块';
     this.clearKeyhint.textContent = finalFloor ? '按 Enter / 空格查看结算' : '按 Enter / 空格选择模块';
     this.choosingModule = false;
@@ -712,8 +784,18 @@ export class App {
     if (state.mode === 'free' && state.phase === 'gameOver' && state.score > this.save.progress.bestFree) {
       this.resultNewBest = true;
     }
+    let trialFlags: { steps: boolean; flips: boolean } | null = null;
+    if (state.mode === 'trial' && state.phase === 'won' && state.trialId) {
+      const previous = this.save.progress.trials[state.trialId];
+      const flips = trialFlipsUsed(state);
+      trialFlags = {
+        steps: previous === undefined || state.steps < previous.bestSteps,
+        flips: previous === undefined || flips < previous.bestFlips,
+      };
+    }
     const previouslyUnlocked = new Set(this.save.progress.achievements);
     this.save = applyRunResult(this.save, state);
+    this.trialBestFlags = trialFlags;
     this.newAchievements = this.save.progress.achievements.filter((id) => !previouslyUnlocked.has(id));
     persistSave(this.save);
     clearRun();
@@ -728,18 +810,19 @@ export class App {
     const player = floor.player;
     const nextParity = flip(player.parity);
     const daily = state.mode === 'daily';
+    const trial = state.mode === 'trial' && state.trialId ? trialById(state.trialId) : null;
 
-    this.gameMode.textContent = this.replay
-      ? `回放 · ${daily ? '每日回路' : '自由回路'}`
-      : daily
-        ? '每日回路'
-        : '自由回路';
-    this.gameMode.classList.toggle('is-free', !daily);
+    const modeName = daily ? '每日回路' : trial ? '试炼' : '自由回路';
+    this.gameMode.textContent = this.replay ? `回放 · ${modeName}` : trial ? '试炼模式' : modeName;
+    this.gameMode.classList.toggle('is-free', state.mode === 'free');
+    this.gameMode.classList.toggle('is-trial', trial !== null);
     this.gameMode.classList.toggle('is-replay', this.replay !== null);
-    this.gameSector.textContent = daily
-      ? `扇区 ${pad2(state.floorNumber)} / ${pad2(state.targetFloors ?? BALANCE.dailyFloors)}`
-      : `扇区 ${pad2(state.floorNumber)}`;
-    const theme = sectorThemeFor(state.floorNumber);
+    this.gameSector.textContent = trial
+      ? `试炼 ${pad2(trial.index)} · ${trial.name}`
+      : daily
+        ? `扇区 ${pad2(state.floorNumber)} / ${pad2(state.targetFloors ?? BALANCE.dailyFloors)}`
+        : `扇区 ${pad2(state.floorNumber)}`;
+    const theme = runTheme(state);
     this.gameTheme.textContent = `${theme.name} · ${theme.code}`;
     document.body.dataset.sectorTheme = theme.id;
     this.hudScore.textContent = formatScore(state.score);
@@ -790,7 +873,7 @@ export class App {
 
     this.board.setAttribute(
       'aria-label',
-      `第 ${state.floorNumber} 扇区棋盘。当前形态 ${player.parity}，下一次落点形态 ${nextParity}，剩余翻转 ${player.flips} 次，完整度 ${Math.max(0, player.integrity)}/${player.maxIntegrity}，校验位 ${collectedHere}/${floor.shardsTotal}。`,
+      `${trial ? `试炼 ${trial.index}「${trial.name}」棋盘` : `第 ${state.floorNumber} 扇区棋盘`}。当前形态 ${player.parity}，下一次落点形态 ${nextParity}，剩余翻转 ${player.flips} 次，完整度 ${Math.max(0, player.integrity)}/${player.maxIntegrity}，校验位 ${collectedHere}/${floor.shardsTotal}。`,
     );
   }
 
@@ -809,6 +892,7 @@ export class App {
     this.blurActive();
 
     const daily = state.mode === 'daily';
+    const trial = state.mode === 'trial' && state.trialId ? trialById(state.trialId) : null;
     const won = state.phase === 'won';
     const progress = this.save.progress;
     const cleared = clearedFloors(state);
@@ -817,13 +901,30 @@ export class App {
     card.classList.toggle('is-win', won);
     card.classList.toggle('is-loss', !won);
 
-    byId('result-kicker').textContent = daily
-      ? `DAILY RUN · ${state.dayKey ?? ''}`.trim()
-      : `FREE RUN · ${seedToCode(state.seed)}`;
-    byId('result-title').textContent = won ? '回路稳定' : '信号中断';
+    byId('result-kicker').textContent = trial
+      ? `TRIAL ${pad2(trial.index)} · ${trial.name}`
+      : daily
+        ? `DAILY RUN · ${state.dayKey ?? ''}`.trim()
+        : `FREE RUN · ${seedToCode(state.seed)}`;
+    byId('result-title').textContent = won
+      ? trial
+        ? '试炼通过'
+        : '回路稳定'
+      : trial
+        ? '试炼中断'
+        : '信号中断';
 
     let subtitle: string;
-    if (daily && won) {
+    if (trial) {
+      const flips = trialFlipsUsed(state);
+      if (won) {
+        const record = progress.trials[trial.id];
+        const best = record ? ` · 最少步数 ${record.bestSteps} · 最少翻转 ${record.bestFlips}` : '';
+        subtitle = `试炼 ${pad2(trial.index)} 完成 · 本次 ${state.steps} 步 · ${flips} 次翻转${best}`;
+      } else {
+        subtitle = `试炼中断 · 本次 ${state.steps} 步 · ${flips} 次翻转 · 可再次挑战`;
+      }
+    } else if (daily && won) {
       const best = progress.dailyBest[state.dayKey ?? ''] ?? state.score;
       subtitle = `今日回路已完成 · 连续完成 ${progress.dailyStreak} 天 · 今日最佳 ${formatScore(best)}`;
     } else if (daily) {
@@ -892,6 +993,22 @@ export class App {
       resultAchievements.append(kicker, list);
     }
 
+    const trialBox = byId('result-trial');
+    trialBox.hidden = trial === null;
+    if (trial) {
+      const flips = trialFlipsUsed(state);
+      const record = progress.trials[trial.id];
+      byId('trial-steps').textContent = formatScore(state.steps);
+      byId('trial-flips').textContent = String(flips);
+      byId('trial-best-steps').textContent = record ? formatScore(record.bestSteps) : '—';
+      byId('trial-best-flips').textContent = record ? String(record.bestFlips) : '—';
+      const stepsNew = this.trialBestFlags?.steps ?? false;
+      const flipsNew = this.trialBestFlags?.flips ?? false;
+      byId('trial-best-steps-new').hidden = !stepsNew;
+      byId('trial-best-flips-new').hidden = !flipsNew;
+      trialBox.classList.toggle('is-new', stepsNew || flipsNew);
+    }
+
     byId('result-score').textContent = formatScore(state.score);
     byId('result-floors').textContent =
       state.targetFloors !== null ? `${cleared}/${state.targetFloors}` : String(cleared);
@@ -902,11 +1019,13 @@ export class App {
     byId('result-integrity').textContent =
       `${Math.max(0, state.floor.player.integrity)}/${state.floor.player.maxIntegrity}`;
     byId('result-seed').innerHTML = `种子 · <b>${seedToCode(state.seed)}</b>`;
+    byId('result-seed').hidden = trial !== null;
     const resultModules = byId('result-modules');
     const moduleName = document.createElement('b');
     moduleName.textContent = formatModuleList(state.modules);
     resultModules.replaceChildren('模块 · ', moduleName);
-    byId('btn-replay').textContent = daily ? '再次挑战今日回路' : '再来一局';
+    resultModules.hidden = trial !== null;
+    byId('btn-replay').textContent = trial ? '再试一次' : daily ? '再次挑战今日回路' : '再来一局';
     byId('btn-copy').textContent = '复制战绩';
 
     this.showScreen('result');
@@ -915,6 +1034,7 @@ export class App {
   private handleReplay(): void {
     if (!this.state) return;
     if (this.state.mode === 'daily') this.startRun('daily');
+    else if (this.state.mode === 'trial' && this.state.trialId) this.startTrial(this.state.trialId);
     else this.startRun('free');
   }
 
@@ -1134,6 +1254,7 @@ export class App {
     this.resultRecorded = false;
     this.resultNewBest = false;
     this.newAchievements = [];
+    this.trialBestFlags = null;
     delete document.body.dataset.sectorTheme;
     this.renderer.stop();
     this.hideClearOverlay();
@@ -1148,8 +1269,13 @@ export class App {
     const state = this.state;
     if (!state) return;
     const progress = state.targetFloors !== null ? ` / ${pad2(state.targetFloors)}` : '';
-    const theme = sectorThemeFor(state.floorNumber);
-    this.floorBanner.textContent = `SECTOR ${pad2(state.floorNumber)}${progress} · ${theme.code}`;
+    const theme = runTheme(state);
+    if (state.mode === 'trial' && state.trialId) {
+      const trial = trialById(state.trialId);
+      this.floorBanner.textContent = `TRIAL ${pad2(trial.index)} · ${trial.name}`;
+    } else {
+      this.floorBanner.textContent = `SECTOR ${pad2(state.floorNumber)}${progress} · ${theme.code}`;
+    }
     this.floorBanner.classList.remove('show');
     void this.floorBanner.offsetWidth;
     this.floorBanner.classList.add('show');

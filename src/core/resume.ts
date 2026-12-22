@@ -1,4 +1,5 @@
 import { MODULE_IDS } from './modules';
+import { isTrialId } from './trials';
 import type { Action, ModuleId, RunState } from './types';
 
 const TILE_TYPES = new Set([
@@ -64,16 +65,22 @@ const COUNTER_KEYS = [
 export function normalizeRunState(raw: unknown): RunState | null {
   if (!isRecord(raw)) return null;
   if (raw.version !== 1) return null;
-  if (raw.mode !== 'daily' && raw.mode !== 'free') return null;
+  if (raw.mode !== 'daily' && raw.mode !== 'free' && raw.mode !== 'trial') return null;
 
   const mode = raw.mode;
   if (!isNonNegativeInt(raw.seed) || raw.seed > 0xffffffff) return null;
 
+  // Snapshots written before trial mode existed omit trialId; treat them as null.
+  const trialId = raw.trialId === undefined ? null : raw.trialId;
   if (mode === 'daily') {
+    if (trialId !== null) return null;
     if (typeof raw.dayKey !== 'string' || !DAY_KEY_PATTERN.test(raw.dayKey)) return null;
     if (!isInt(raw.targetFloors) || raw.targetFloors < 1 || raw.targetFloors > 10000) return null;
-  } else if (raw.dayKey !== null || raw.targetFloors !== null) {
-    return null;
+  } else if (mode === 'trial') {
+    if (!isTrialId(trialId)) return null;
+    if (raw.dayKey !== null || raw.targetFloors !== 1) return null;
+  } else {
+    if (trialId !== null || raw.dayKey !== null || raw.targetFloors !== null) return null;
   }
 
   if (!isInt(raw.floorNumber) || raw.floorNumber < 1 || raw.floorNumber > 100000) return null;
@@ -197,6 +204,7 @@ export function normalizeRunState(raw: unknown): RunState | null {
 
   return {
     ...raw,
+    trialId,
     actions: actions as Action[],
     modulePicks: modulePicks as (ModuleId | null)[],
   } as unknown as RunState;

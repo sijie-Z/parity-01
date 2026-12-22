@@ -1098,6 +1098,151 @@ body.is-scrolled .topbar {
   opacity: 0.5;
 }
 
+/* ----------------------------------------------------------------- trials */
+
+.trials {
+  position: relative;
+  z-index: 1;
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: linear-gradient(155deg, rgba(15, 26, 48, 0.78), rgba(8, 14, 27, 0.86));
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  backdrop-filter: blur(14px);
+}
+
+.trials-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px 18px;
+  margin-bottom: 14px;
+}
+
+.trials-head h2 {
+  margin: 3px 0 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.trials-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.trials-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trial-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 12px 11px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(5, 10, 20, 0.5);
+}
+
+.trial-card.is-cleared {
+  border-color: rgba(var(--exit-rgb), 0.32);
+  background: linear-gradient(160deg, rgba(var(--exit-rgb), 0.08), rgba(5, 10, 20, 0.55));
+}
+
+.trial-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.trial-no {
+  color: var(--one);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.trial-head b {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.trial-brief {
+  flex: 1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.trial-best {
+  margin: 0;
+  color: var(--exit);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.trial-best.is-empty {
+  color: var(--dim);
+  font-weight: 500;
+}
+
+.trial-btn {
+  min-height: 36px;
+  margin-top: 4px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+@media (max-width: 980px) {
+  .trials-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .trials {
+    padding: 14px 12px;
+  }
+
+  .trials-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .trial-card {
+    padding: 10px;
+  }
+
+  .trial-head b {
+    font-size: 14px;
+  }
+
+  .trial-btn {
+    min-height: 34px;
+  }
+}
+
 /* ------------------------------------------------------------------- game */
 
 .game-screen {
@@ -1142,6 +1287,12 @@ body.is-scrolled .topbar {
   border-color: rgba(var(--one-rgb), 0.32);
   background: rgba(var(--one-rgb), 0.09);
   color: var(--one);
+}
+
+.mode-pill.is-trial {
+  border-color: rgba(var(--linked-rgb), 0.42);
+  background: rgba(var(--linked-rgb), 0.1);
+  color: var(--linked);
 }
 
 .mode-pill.is-replay {
@@ -2492,6 +2643,56 @@ kbd {
   font-style: normal;
 }
 
+.result-trial.is-new {
+  border-color: rgba(var(--exit-rgb), 0.4);
+}
+
+.result-trial {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px 12px 10px;
+  border: 1px solid rgba(var(--linked-rgb), 0.3);
+  border-radius: 14px;
+  background: linear-gradient(140deg, rgba(var(--linked-rgb), 0.09), rgba(255, 255, 255, 0.02));
+}
+
+.trial-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.trial-stat span {
+  color: var(--dim);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.trial-stat b {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.trial-new {
+  align-self: flex-start;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(var(--exit-rgb), 0.18);
+  color: var(--exit);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
 .result-score {
   display: flex;
   align-items: baseline;
@@ -3163,6 +3364,17 @@ kbd {
 
   .head-group {
     flex: 1 1 auto;
+    gap: 8px;
+  }
+
+  .sector-label {
+    font-size: 16px;
+  }
+
+  .theme-tag {
+    height: 22px;
+    padding: 0 7px;
+    font-size: 9px;
   }
 
   .exit-btn {
