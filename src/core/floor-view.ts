@@ -31,6 +31,10 @@ const PORTAL_GLYPHS: Record<number, readonly [string, string]> = {
   2: ['4', '5'],
 };
 
+const PLATE_GLYPHS: Record<number, string> = { 1: 'L', 2: 'M' };
+const SHUTTER_CLOSED_GLYPHS: Record<number, string> = { 1: 'K', 2: 'N' };
+const SHUTTER_OPEN_GLYPHS: Record<number, string> = { 1: 'k', 2: 'n' };
+
 export interface FloorViewOptions {
   seed: number;
   floorNumber: number;
@@ -49,6 +53,11 @@ function tileGlyph(tile: Tile): string {
   if (tile.type === 'portal') {
     const pair: readonly [string, string] = PORTAL_GLYPHS[tile.pairId ?? 1] ?? ['?', '?'];
     return tile.role === 'exit' ? pair[1] : pair[0];
+  }
+  if (tile.type === 'plate') return PLATE_GLYPHS[tile.linkId ?? 1] ?? 'L';
+  if (tile.type === 'shutter') {
+    if (tile.open === true) return SHUTTER_OPEN_GLYPHS[tile.linkId ?? 1] ?? 'k';
+    return SHUTTER_CLOSED_GLYPHS[tile.linkId ?? 1] ?? 'K';
   }
   return glyphForParity(TILE_GLYPHS[tile.type], tile.parity);
 }
@@ -113,7 +122,8 @@ export function renderFloorView(options: FloorViewOptions): string {
     '图例：S 起点 · E 出口 · . 地面 · # 墙 · 0/1 闸门 · a 校验位 · m 数据核',
     '      x/y 干扰区 · c/d 电容格 · g/h 故障体 · s/t 哨兵 · p/q 分裂体（前者形态 0，后者形态 1）',
     '      2→3、4→5 传送门（入口 → 配对出口；入口按自身形态号开启）',
-    `统计：闸门 ${countTiles(floor, 'gate')} · 干扰区 ${countTiles(floor, 'static')} · 电容格 ${countTiles(floor, 'capacitor')} · 传送门 ${portalPairs} 对 · 校验位 ${shards} · 数据核 ${countItems(floor, 'mote')} · 故障体 ${countEnemies(floor, 'glitch')} · 哨兵 ${countEnemies(floor, 'sentinel')} · 分裂体 ${countEnemies(floor, 'splitter')}`,
+    '      L/M 压力板 · K/N 关闭联动闸门 · k/n 开启联动闸门（L→K/k 为第 1 组，M→N/n 为第 2 组）',
+    `统计：闸门 ${countTiles(floor, 'gate')} · 干扰区 ${countTiles(floor, 'static')} · 电容格 ${countTiles(floor, 'capacitor')} · 传送门 ${portalPairs} 对 · 压力板 ${countTiles(floor, 'plate')} · 联动闸门 ${countTiles(floor, 'shutter')} · 校验位 ${shards} · 数据核 ${countItems(floor, 'mote')} · 故障体 ${countEnemies(floor, 'glitch')} · 哨兵 ${countEnemies(floor, 'sentinel')} · 分裂体 ${countEnemies(floor, 'splitter')}`,
     '',
     solve.solved
       ? `可解性：可解（最小失血 ${solve.minHpLoss} / ${budget} · 路径 ${solve.path.length} 步：移动 ${moves} · 原地翻转 ${waits}）`

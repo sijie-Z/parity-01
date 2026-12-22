@@ -40,7 +40,7 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（176 项）
+npm test               # 仅单元测试（189 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
 npm run test:e2e       # Playwright E2E（14 项；需先 build，首次 npx playwright install chromium）
@@ -104,3 +104,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-22：E1 扇区主题变体与视觉打磨 —— 新增 `core/sector-theme.ts`（每 3 层循环：深空点阵 / 紫晶斜纹 / 翡翠菱形网格 / 熔金同心环）；棋盘帧板与角标、背景纹理、墙面 / 地板染色随主题变化，HUD 主题标签 `#game-theme`、横幅主题代码、`body[data-sector-theme]` 驱动氛围光与面板强调条；全页 CRT 扫描线、面板高光与自由模式卡片饰线；`play.html` 170.6 KB；单元测试 163 项、E2E 14 项。
 - 2026-12-22：D5 性能与体积预算 —— 新增 `core/size-budget.ts`（`evaluateSizeBudget` / `formatSizeReport` / `formatBytes`）、`scripts/size-check.ts` 与 `scripts/size-budget.json`；`npm run size` 检查 JS / CSS / `play.html` 的原始与 gzip 大小（预算 110/34、52/12、200/56 KB，当前均在 82% 以下或附近），超限退出码 1；CI `build` 检查自动运行 `npm run size`；单元测试 168 项。
 - 2026-12-22：B5 成就系统 —— 新增 `core/achievements.ts`（8 项成就：初次稳定 / 一尘不染 / 零翻转 / 故障克星 / 七日不断 / 深潜者 / S 级回路 / 钢铁回路）与 `earnedAchievements`；`Progress` 新增 `bestFreeFloor` / `totalKills` / `achievements`（`normalizeSave` 白名单过滤去重并兼容旧存档）；标题页可折叠成就卡片 `#achievements`、结算页新解锁徽章 `#result-achievements`；`play.html` 178.2 KB；单元测试 176 项、E2E 14 项。
+- 2026-12-22：A5 压力板 / 联动闸门 —— 新增 `plate` 与 `shutter` 图块（`linkId` / `pressed` / `open`）：落入压力板（含原地翻转）永久开启同编号全部联动闸门；关闭时挡玩家 / 故障体 / 哨兵视线；第 3–5 层 1 组、第 6 层起 2 组；求解器状态加入联动位掩码；`platePressed` 事件与 `plate` 音效，联动色 `#9fc2ff`；`npm run floor` 新字符 `L/M/K/N/k/n`、`npm run report` 压力板列；`play.html` 186.0 KB；单元测试 189 项、E2E 14 项。

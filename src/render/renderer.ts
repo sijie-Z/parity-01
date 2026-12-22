@@ -294,6 +294,33 @@ export class Renderer {
           this.shake = Math.max(this.shake, 2.6);
           break;
         }
+        case 'platePressed': {
+          const color = COLORS.linked;
+          this.particles.ring(event.pos.x, event.pos.y, color, { size: 1.05, life: 0.46 });
+          this.particles.burst(event.pos.x, event.pos.y, color, 10, {
+            speed: 2.4,
+            size: 0.06,
+            life: 0.45,
+            colors: [color, COLORS.white],
+          });
+          for (const opened of event.opened) {
+            this.particles.ring(opened.x, opened.y, color, { size: 1.28, life: 0.56 });
+            this.particles.burst(opened.x, opened.y, color, 12, {
+              speed: 2.8,
+              size: 0.065,
+              life: 0.5,
+              colors: [color, COLORS.white],
+            });
+          }
+          const labelAt = event.opened[0] ?? event.pos;
+          this.particles.text(labelAt.x, labelAt.y - 0.18, '联动开启', color, {
+            size: 0.24,
+            life: 0.85,
+            rise: 0.45,
+          });
+          this.shake = Math.max(this.shake, 2.2);
+          break;
+        }
         case 'shard': {
           this.particles.burst(event.pos.x, event.pos.y, COLORS.shard, 16, {
             speed: 3.6,
@@ -719,6 +746,14 @@ export class Renderer {
         this.drawPortal(ctx, tile, px, py, nextParity, t);
         break;
       }
+      case 'plate': {
+        this.drawPlate(ctx, tile, px, py, t);
+        break;
+      }
+      case 'shutter': {
+        this.drawShutter(ctx, tile, px, py, t);
+        break;
+      }
       case 'exit': {
         this.drawExit(ctx, floor.exitOpen, px, py, t);
         break;
@@ -1059,6 +1094,138 @@ export class Renderer {
     }
   }
 
+  private drawPlate(ctx: CanvasRenderingContext2D, tile: Tile, px: number, py: number, t: number): void {
+    const { cell } = this.geom;
+    const cx = px + cell / 2;
+    const cy = py + cell / 2;
+    const inset = cell * 0.1;
+    const pressed = tile.pressed === true;
+    const linkId = tile.linkId ?? 1;
+
+    ctx.save();
+    if (pressed) {
+      ctx.shadowColor = `rgba(${COLORS.linkedRgb}, 0.72)`;
+      ctx.shadowBlur = cell * 0.26 * (this.reducedMotion ? 0.6 : 0.9 + 0.1 * Math.sin(t * 3));
+    }
+    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+    ctx.fillStyle = `rgba(${COLORS.linkedRgb}, ${pressed ? 0.16 : 0.05})`;
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.4, cell * 0.04);
+    ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, ${pressed ? 0.95 : 0.5})`;
+    ctx.stroke();
+    ctx.restore();
+
+    const padInset = cell * 0.25;
+    roundRectPath(ctx, px + padInset, py + padInset, cell - padInset * 2, cell - padInset * 2, cell * 0.1);
+    ctx.fillStyle = pressed ? `rgba(${COLORS.linkedRgb}, 0.28)` : 'rgba(6, 11, 22, 0.55)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.1, cell * 0.028);
+    ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, ${pressed ? 0.92 : 0.38})`;
+    ctx.stroke();
+
+    // Downward chevron marks the pad as pressable; it brightens once pressed.
+    const chevronY = py + cell * 0.135;
+    ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, ${pressed ? 1 : 0.62})`;
+    ctx.lineWidth = Math.max(1.2, cell * 0.034);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - cell * 0.08, chevronY);
+    ctx.lineTo(cx, chevronY + cell * 0.06);
+    ctx.lineTo(cx + cell * 0.08, chevronY);
+    ctx.stroke();
+
+    drawText(
+      ctx,
+      String(linkId),
+      cx,
+      cy + cell * 0.1,
+      `700 ${Math.round(cell * 0.27)}px ${FONT_DISPLAY}`,
+      `rgba(${COLORS.linkedRgb}, ${pressed ? 1 : 0.8})`,
+    );
+  }
+
+  private drawShutter(ctx: CanvasRenderingContext2D, tile: Tile, px: number, py: number, t: number): void {
+    const { cell } = this.geom;
+    const cx = px + cell / 2;
+    const cy = py + cell / 2;
+    const inset = cell * 0.1;
+    const open = tile.open === true;
+    const linkId = tile.linkId ?? 1;
+
+    ctx.save();
+    if (!open) {
+      ctx.shadowColor = `rgba(${COLORS.linkedRgb}, 0.45)`;
+      ctx.shadowBlur = cell * 0.22 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 3.4));
+    }
+    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.14);
+    ctx.fillStyle = open ? 'rgba(6, 11, 22, 0.35)' : 'rgba(8, 14, 26, 0.94)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, cell * 0.042);
+    ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, ${open ? 0.5 : 0.8})`;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    if (open) {
+      // Retracted slats: two short stubs at the top and bottom edges leave the middle clear.
+      ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, 0.7)`;
+      ctx.lineWidth = Math.max(1.6, cell * 0.05);
+      for (const edgeY of [py + inset + cell * 0.12, py + cell - inset - cell * 0.12]) {
+        ctx.beginPath();
+        ctx.moveTo(px + inset + cell * 0.22, edgeY);
+        ctx.lineTo(px + cell - inset - cell * 0.22, edgeY);
+        ctx.stroke();
+      }
+      ctx.setLineDash([Math.max(2, cell * 0.07), Math.max(2, cell * 0.06)]);
+      ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, 0.32)`;
+      ctx.lineWidth = Math.max(1, cell * 0.026);
+      for (const railX of [px + inset + cell * 0.17, px + cell - inset - cell * 0.17]) {
+        ctx.beginPath();
+        ctx.moveTo(railX, py + inset + cell * 0.22);
+        ctx.lineTo(railX, py + cell - inset - cell * 0.22);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    } else {
+      // Closed roller shutter: three horizontal slats fill the frame.
+      const slatX = px + inset + cell * 0.1;
+      const slatW = cell - (inset + cell * 0.1) * 2;
+      const slatH = cell * 0.105;
+      const gapY = cell * 0.075;
+      const startY = cy - (slatH * 3 + gapY * 2) / 2;
+      ctx.fillStyle = `rgba(${COLORS.linkedRgb}, 0.26)`;
+      ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, 0.72)`;
+      ctx.lineWidth = Math.max(1.1, cell * 0.028);
+      for (let i = 0; i < 3; i += 1) {
+        const sy = startY + i * (slatH + gapY);
+        roundRectPath(ctx, slatX, sy, slatW, slatH, cell * 0.045);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Link badge: digit 1 or 2 matching its plate; dimmer once open.
+    const badgeR = cell * 0.16;
+    ctx.beginPath();
+    ctx.arc(cx, cy, badgeR, 0, Math.PI * 2);
+    ctx.fillStyle = open ? 'rgba(6, 11, 22, 0.55)' : '#0a0f1e';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, cell * 0.028);
+    ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, ${open ? 0.42 : 0.9})`;
+    ctx.stroke();
+    drawText(
+      ctx,
+      String(linkId),
+      cx,
+      cy + cell * 0.015,
+      `700 ${Math.round(cell * 0.25)}px ${FONT_DISPLAY}`,
+      `rgba(${COLORS.linkedRgb}, ${open ? 0.55 : 0.98})`,
+    );
+  }
+
   private drawExit(ctx: CanvasRenderingContext2D, open: boolean, px: number, py: number, t: number): void {
     const { cell } = this.geom;
     const cx = px + cell / 2;
@@ -1163,6 +1330,10 @@ export class Renderer {
         color = `rgba(${COLORS.portalRgb}, 0.86)`;
         width = Math.max(1.8, cell * 0.045);
       }
+      if (preview.pressesPlate) {
+        color = `rgba(${COLORS.linkedRgb}, 0.9)`;
+        width = Math.max(1.8, cell * 0.045);
+      }
       roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
@@ -1183,6 +1354,31 @@ export class Renderer {
         ctx.moveTo(px + cell / 2, py + cell / 2);
         ctx.lineTo(tx + cell / 2, ty + cell / 2);
         ctx.stroke();
+        ctx.restore();
+      }
+
+      if (preview.pressesPlate && preview.opensLinkId !== undefined) {
+        const linkId = preview.opensLinkId;
+        ctx.save();
+        ctx.setLineDash([Math.max(3, cell * 0.1), Math.max(2, cell * 0.08)]);
+        ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, 0.62)`;
+        ctx.lineWidth = Math.max(1.2, cell * 0.032);
+        for (let index = 0; index < floor.tiles.length; index += 1) {
+          const tile = floor.tiles[index]!;
+          if (tile.type !== 'shutter' || tile.open === true || (tile.linkId ?? 0) !== linkId) continue;
+          const sx = ox + (index % floor.width) * cell;
+          const sy = oy + Math.floor(index / floor.width) * cell;
+          ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, 0.86)`;
+          ctx.lineWidth = Math.max(1.8, cell * 0.045);
+          roundRectPath(ctx, sx + inset, sy + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, 0.62)`;
+          ctx.lineWidth = Math.max(1.2, cell * 0.032);
+          ctx.beginPath();
+          ctx.moveTo(px + cell / 2, py + cell / 2);
+          ctx.lineTo(sx + cell / 2, sy + cell / 2);
+          ctx.stroke();
+        }
         ctx.restore();
       }
     }

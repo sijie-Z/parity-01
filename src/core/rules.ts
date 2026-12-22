@@ -49,7 +49,7 @@ export function remainingShards(floor: FloorState): number {
 }
 
 /**
- * True when `from` and `to` share a row or column and no wall, void or gate sits between them.
+ * True when `from` and `to` share a row or column and no wall, void, gate or closed shutter sits between them.
  * The target tile itself never blocks sight, so a player standing on a gate can still be seen.
  */
 export function hasLineOfSight(floor: FloorState, from: Pos, to: Pos): boolean {
@@ -62,6 +62,7 @@ export function hasLineOfSight(floor: FloorState, from: Pos, to: Pos): boolean {
   while (x !== to.x || y !== to.y) {
     const tile = tileAt(floor, x, y);
     if (!tile || tile.type === 'wall' || tile.type === 'void' || tile.type === 'gate') return false;
+    if (tile.type === 'shutter' && tile.open !== true) return false;
     x += dx;
     y += dy;
   }
@@ -79,6 +80,7 @@ function canHostSplitChild(floor: FloorState, pos: Pos): boolean {
     tile.type === 'void' ||
     tile.type === 'gate' ||
     tile.type === 'portal' ||
+    tile.type === 'shutter' ||
     tile.type === 'exit'
   ) {
     return false;
@@ -166,6 +168,8 @@ export interface MovePreview {
   clearsFloor: boolean;
   teleports: boolean;
   teleportTo?: Pos;
+  pressesPlate: boolean;
+  opensLinkId?: number;
 }
 
 /** Paired exit cell for a portal pair, unless an enemy occupies it (teleport is then cancelled). */
@@ -194,6 +198,7 @@ export function previewMove(floor: FloorState, dir: Direction): MovePreview {
     willHurt: false,
     clearsFloor: false,
     teleports: false,
+    pressesPlate: false,
   };
 
   if (!tile || tile.type === 'wall' || tile.type === 'void') {
@@ -201,6 +206,9 @@ export function previewMove(floor: FloorState, dir: Direction): MovePreview {
   }
   if (tile.type === 'gate' && tile.parity !== nextParity) {
     return { ...base, reason: 'gate' };
+  }
+  if (tile.type === 'shutter' && tile.open !== true) {
+    return { ...base, reason: 'shutter' };
   }
   const enemy = floor.enemies.find((e) => e.pos.x === to.x && e.pos.y === to.y);
   if (enemy && enemy.parity !== nextParity) {
@@ -210,6 +218,7 @@ export function previewMove(floor: FloorState, dir: Direction): MovePreview {
   const kills = Boolean(enemy);
   const willHurt = tile.type === 'static' && tile.parity === nextParity;
   const willCharge = tile.type === 'capacitor' && tile.parity === nextParity && !tile.spent;
+  const pressesPlate = tile.type === 'plate' && tile.pressed !== true;
   const collectsLastShard =
     floor.items.some(
       (item) => item.kind === 'shard' && !item.collected && item.pos.x === to.x && item.pos.y === to.y,
@@ -232,6 +241,8 @@ export function previewMove(floor: FloorState, dir: Direction): MovePreview {
     clearsFloor,
     teleports: teleportTo !== null,
     teleportTo: teleportTo ?? undefined,
+    pressesPlate,
+    opensLinkId: pressesPlate ? (tile.linkId ?? 0) : undefined,
   };
 }
 
@@ -338,7 +349,15 @@ function enemyPath(floor: FloorState, enemy: Enemy, occupied: Set<number>): Pos[
       if (prev[ni] !== -2) continue;
       const tile = floor.tiles[ni]!;
       const isGoal = ni === goalCell;
-      if ((tile.type === 'wall' || tile.type === 'void' || tile.type === 'gate') && !isGoal) continue;
+      if (
+        (tile.type === 'wall' ||
+          tile.type === 'void' ||
+          tile.type === 'gate' ||
+          (tile.type === 'shutter' && tile.open !== true)) &&
+        !isGoal
+      ) {
+        continue;
+      }
       if (!isGoal && occupied.has(ni)) continue;
       prev[ni] = cur;
       queue.push(ni);
@@ -445,6 +464,18 @@ export function applyAction(state: RunState, action: Action): Transition {
         pairId: landed.pairId ?? 0,
       });
     }
+  } else if (landed.type === 'plate' && landed.pressed !== true) {
+    // Pressure plate: one-shot trigger that permanently opens every linked shutter.
+    landed.pressed = true;
+    const linkId = landed.linkId ?? 0;
+    const opened: Pos[] = [];
+    for (let cell = 0; cell < floor.tiles.length; cell += 1) {
+      const tile = floor.tiles[cell]!;
+      if (tile.type !== 'shutter' || tile.open === true || (tile.linkId ?? 0) !== linkId) continue;
+      tile.open = true;
+      opened.push({ x: cell % floor.width, y: Math.floor(cell / floor.width) });
+    }
+    events.push({ type: 'platePressed', pos: { ...player.pos }, linkId, opened });
   }
 
   // Item pickup.

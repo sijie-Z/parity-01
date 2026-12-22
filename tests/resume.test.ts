@@ -71,6 +71,40 @@ describe('resume save validation', () => {
     expect(restored).toEqual(state);
   });
 
+  it('accepts pressure plates and linked shutters, rejecting malformed link fields', () => {
+    const state = makeRun(makeFloor(['##########', '#........#', '#SLKkMNnE#', '#........#', '##########']));
+    const restored = normalizeRunState(roundTrip(state));
+    expect(restored).not.toBeNull();
+    expect(restored).toEqual(state);
+
+    const base = roundTrip(state);
+    const plateIndex = base.floor.tiles.findIndex((tile) => tile.type === 'plate');
+    const shutterIndex = base.floor.tiles.findIndex((tile) => tile.type === 'shutter');
+    const floorIndex = base.floor.tiles.findIndex((tile) => tile.type === 'floor');
+    const mutateTile = (index: number, patch: Record<string, unknown>) => ({
+      ...base,
+      floor: {
+        ...base.floor,
+        tiles: base.floor.tiles.map((tile, i) => (i === index ? { ...tile, ...patch } : tile)),
+      },
+    });
+    expect(plateIndex).toBeGreaterThanOrEqual(0);
+    expect(shutterIndex).toBeGreaterThanOrEqual(0);
+    expect(floorIndex).toBeGreaterThanOrEqual(0);
+
+    expect(normalizeRunState(mutateTile(plateIndex, { linkId: 0 }))).toBeNull();
+    expect(normalizeRunState(mutateTile(plateIndex, { linkId: 1.5 }))).toBeNull();
+    expect(normalizeRunState(mutateTile(plateIndex, { linkId: undefined }))).toBeNull();
+    expect(normalizeRunState(mutateTile(plateIndex, { pressed: 'yes' }))).toBeNull();
+    expect(normalizeRunState(mutateTile(plateIndex, { open: true }))).toBeNull();
+    expect(normalizeRunState(mutateTile(shutterIndex, { linkId: 0 }))).toBeNull();
+    expect(normalizeRunState(mutateTile(shutterIndex, { open: 'no' }))).toBeNull();
+    expect(normalizeRunState(mutateTile(shutterIndex, { pressed: true }))).toBeNull();
+    expect(normalizeRunState(mutateTile(floorIndex, { linkId: 1 }))).toBeNull();
+    expect(normalizeRunState(mutateTile(floorIndex, { open: true }))).toBeNull();
+    expect(normalizeRunState(mutateTile(floorIndex, { pressed: false }))).toBeNull();
+  });
+
   it('accepts a floorClear snapshot with modules and floor history', () => {
     const cleared = clearedRun();
     cleared.modules = ['pulse', 'hunter'];

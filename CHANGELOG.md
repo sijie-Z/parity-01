@@ -6,6 +6,10 @@
 
 ### Added
 
+- **一次性压力板与联动闸门（路线图 A5）**：新增 `plate` 压力板与 `shutter` 联动闸门图块（`Tile.linkId`、`pressed` / `open`）。落入压力板（移动或原地翻转皆可）即永久按下并永久升起同编号的全部联动闸门；关闭的联动闸门挡住玩家与故障体并阻挡哨兵视线，开启后可通行、可透视。压力板与闸门按编号配对：第 3–5 层 1 组（1 块压力板 + 2 扇闸门）、第 6 层起 2 组，第 1–2 层不变。
+- **规则、求解器与生成器**：`previewMove` 新增 `pressesPlate` / `opensLinkId` 与 `blocked` 原因 `shutter`；新增 `platePressed` 事件；`solveFloor` 状态编码加入联动闸门位掩码（最多 ×4 状态）并处理移动 / 原地翻转触发；生成器在贴墙位置放置闸门并校验 30 种子 × 6 层零兜底全部可解。
+- **表现与同步**：压力板绘制为圆角底座 + 内垫 + 向下箭头与编号（按下后点亮脉动），联动闸门关闭时绘制三道卷帘叶片 + 编号圆徽、开启后叶片收起留虚线导轨；下一步将踩下未按下的压力板时，压力板与同编号关闭闸门以联动色（`COLORS.linked` / `--linked` `#9fc2ff`）描边并用虚线相连；新增 `plate` 音效与「联动开启」飘字 / 粒子；图例、帮助页、README、架构文档、`npm run floor`（`L/M/K/N/k/n` 字符与压力板 / 联动闸门统计）、`npm run report`（压力板列）同步。
+- **测试**：`tests/rules.test.ts` 新增 8 项压力板 / 联动闸门规则测试，`tests/solver.test.ts` 新增 5 项求解器测试，生成器 / 续玩 / 楼层预览 / 模拟测试补充配对、字段校验、字符与报告列断言；单元测试共 **189 项**；E2E 规划器 `stateKey` 同步记录压力板 / 闸门状态（共 14 项）。
 - **成就系统（路线图 B5）**：新增 `src/core/achievements.ts`，提供 8 项本地成就（初次稳定、一尘不染、零翻转、故障克星、七日不断、深潜者、S 级回路、钢铁回路）与纯函数 `earnedAchievements(progress, state)`；阈值集中在 `BALANCE.achievements`（累计击破 20、连续 7 天、自由第 7 扇区）。零翻转清层按 `floorLog[].steps` 把 `actions` 切分为每层片段并检查不含 `wait`；钢铁回路要求每日 6 层全部无伤。
 - **存档与界面**：`Progress` 新增 `bestFreeFloor`、`totalKills`、`achievements`；`applyRunResult` 累计计数并幂等追加新解锁成就，`normalizeSave` 对成就 id 做白名单过滤去重并兼容旧存档。标题页新增可折叠「成就」卡片（`#achievements`，摘要显示 N / 8 已解锁，展开为 8 项徽章，已解锁高亮），结算页在评级下方展示本局新解锁徽章（`#result-achievements`）。
 - **测试**：新增 `tests/achievements.test.ts` 8 项，`tests/progress.test.ts` 与 `tests/storage.test.ts` 覆盖新字段归一化与读写往返；单元测试共 **176 项**；Playwright 每日通关用例补充新解锁徽章、存档 `achievements` / `totalKills` 与标题页成就卡片断言（旧存档兼容显示 0 / 8），共 14 项。

@@ -16,6 +16,8 @@
   --exit-rgb: 201, 255, 94;
   --portal: #b48cff;
   --portal-rgb: 180, 140, 255;
+  --linked: #9fc2ff;
+  --linked-rgb: 159, 194, 255;
   --font-display:
     'Bahnschrift', 'DIN Alternate', 'Arial Narrow', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC',
     sans-serif;
@@ -2186,6 +2188,20 @@ body.is-scrolled .topbar {
   font-size: 13px;
 }
 
+.glyph-plate {
+  border: 1.5px solid rgba(var(--linked-rgb), 0.6);
+  background: rgba(var(--linked-rgb), 0.1);
+  color: var(--linked);
+  font-size: 13px;
+}
+
+.glyph-shutter {
+  border: 1.5px solid rgba(var(--linked-rgb), 0.6);
+  background: rgba(var(--linked-rgb), 0.14);
+  color: var(--linked);
+  font-size: 12px;
+}
+
 .glyph-module {
   border: 1px solid rgba(var(--exit-rgb), 0.34);
   background: rgba(var(--exit-rgb), 0.08);
@@ -3308,6 +3324,8 @@ body.high-contrast {
   --exit-rgb: 212, 255, 122;
   --portal: #d0b8ff;
   --portal-rgb: 208, 184, 255;
+  --linked: #d5e4ff;
+  --linked-rgb: 213, 228, 255;
 }
 
 body.high-contrast::after {
