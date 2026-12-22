@@ -47,12 +47,16 @@ describe('save storage', () => {
     save.settings.reducedMotion = true;
     save.settings.highContrast = true;
     save.progress.bestFree = 1234;
+    save.progress.bestFreeFloor = 8;
     save.progress.dailyStreak = 5;
     save.progress.lastDailyDay = '2026-12-19';
     save.progress.dailyBest['2026-12-19'] = 2000;
+    save.progress.totalKills = 17;
+    save.progress.achievements = ['first-stable', 'hunter-20'];
 
     expect(persistSave(save, storage)).toBe(true);
     expect(storage.getItem(STORAGE_KEY)).toContain('"dailyStreak":5');
+    expect(storage.getItem(STORAGE_KEY)).toContain('"achievements":["first-stable","hunter-20"]');
     expect(loadSave(storage)).toEqual(save);
   });
 

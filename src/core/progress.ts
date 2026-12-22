@@ -1,3 +1,4 @@
+import { earnedAchievements, isAchievementId, type AchievementId } from './achievements';
 import { nextStreak } from './daily';
 import type { RunState } from './types';
 
@@ -9,11 +10,14 @@ export interface Settings {
 
 export interface Progress {
   bestFree: number;
+  bestFreeFloor: number;
   dailyStreak: number;
   lastDailyDay: string | null;
   dailyBest: Record<string, number>;
   totalRuns: number;
   totalWins: number;
+  totalKills: number;
+  achievements: AchievementId[];
 }
 
 export interface SaveData {
@@ -28,11 +32,14 @@ export function defaultSave(): SaveData {
     settings: { sound: true, reducedMotion: false, highContrast: false },
     progress: {
       bestFree: 0,
+      bestFreeFloor: 0,
       dailyStreak: 0,
       lastDailyDay: null,
       dailyBest: {},
       totalRuns: 0,
       totalWins: 0,
+      totalKills: 0,
+      achievements: [],
     },
   };
 }
@@ -47,6 +54,7 @@ function pruneDailyBest(progress: Progress): void {
 export function applyRunResult(save: SaveData, state: RunState): SaveData {
   const next = structuredClone(save);
   next.progress.totalRuns += 1;
+  next.progress.totalKills += Math.max(0, Math.floor(state.kills));
 
   if (state.mode === 'daily' && state.dayKey) {
     if (state.phase === 'won') {
@@ -60,6 +68,14 @@ export function applyRunResult(save: SaveData, state: RunState): SaveData {
     }
   } else if (state.mode === 'free') {
     next.progress.bestFree = Math.max(next.progress.bestFree, state.score);
+    next.progress.bestFreeFloor = Math.max(next.progress.bestFreeFloor, state.floorNumber);
+  }
+
+  const owned = new Set<AchievementId>(next.progress.achievements);
+  for (const id of earnedAchievements(next.progress, state)) {
+    if (owned.has(id)) continue;
+    owned.add(id);
+    next.progress.achievements.push(id);
   }
 
   return next;
@@ -97,6 +113,13 @@ export function normalizeSave(raw: unknown): SaveData {
       ? progress.lastDailyDay
       : null;
 
+  const achievements: AchievementId[] = [];
+  if (Array.isArray(progress.achievements)) {
+    for (const value of progress.achievements) {
+      if (isAchievementId(value) && !achievements.includes(value)) achievements.push(value);
+    }
+  }
+
   return {
     version: 1,
     settings: {
@@ -106,11 +129,14 @@ export function normalizeSave(raw: unknown): SaveData {
     },
     progress: {
       bestFree: nonNegativeNumber(progress.bestFree, 0),
+      bestFreeFloor: Math.floor(nonNegativeNumber(progress.bestFreeFloor, 0)),
       dailyStreak: Math.floor(nonNegativeNumber(progress.dailyStreak, 0)),
       lastDailyDay,
       dailyBest,
       totalRuns: Math.floor(nonNegativeNumber(progress.totalRuns, 0)),
       totalWins: Math.floor(nonNegativeNumber(progress.totalWins, 0)),
+      totalKills: Math.floor(nonNegativeNumber(progress.totalKills, 0)),
+      achievements,
     },
   };
 }

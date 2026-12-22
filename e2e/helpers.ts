@@ -186,14 +186,17 @@ export async function pressActions(page: Page, actions: readonly Action[]): Prom
 
 export interface StoredSave {
   version: number;
-  settings: { sound: boolean };
+  settings: { sound: boolean; reducedMotion?: boolean; highContrast?: boolean };
   progress: {
     bestFree: number;
+    bestFreeFloor: number;
     dailyStreak: number;
     lastDailyDay: string | null;
     dailyBest: Record<string, number>;
     totalRuns: number;
     totalWins: number;
+    totalKills: number;
+    achievements: string[];
   };
 }
 

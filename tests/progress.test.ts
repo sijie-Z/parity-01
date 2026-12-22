@@ -23,11 +23,14 @@ describe('progress model', () => {
       settings: { sound: true, reducedMotion: false, highContrast: false },
       progress: {
         bestFree: 0,
+        bestFreeFloor: 0,
         dailyStreak: 0,
         lastDailyDay: null,
         dailyBest: {},
         totalRuns: 0,
         totalWins: 0,
+        totalKills: 0,
+        achievements: [],
       },
     });
   });
@@ -122,11 +125,14 @@ describe('progress model', () => {
       settings: { sound: false, reducedMotion: false, highContrast: false },
       progress: {
         bestFree: 750,
+        bestFreeFloor: 0,
         dailyStreak: 3,
         lastDailyDay: '2026-12-19',
         dailyBest: { '2026-12-19': 1000 },
         totalRuns: 0,
         totalWins: 4,
+        totalKills: 0,
+        achievements: [],
       },
     });
 
@@ -147,5 +153,29 @@ describe('progress model', () => {
       settings: { sound: 'no', reducedMotion: 'yes', highContrast: 1 },
     });
     expect(invalid.settings).toEqual({ sound: true, reducedMotion: false, highContrast: false });
+  });
+
+  it('normalizes achievement progress fields and keeps legacy saves compatible', () => {
+    const legacy = normalizeSave({ version: 1, progress: { bestFree: 400 } });
+    expect(legacy.progress.totalKills).toBe(0);
+    expect(legacy.progress.bestFreeFloor).toBe(0);
+    expect(legacy.progress.achievements).toEqual([]);
+
+    const normalized = normalizeSave({
+      progress: {
+        totalKills: 12.9,
+        bestFreeFloor: -3,
+        achievements: ['first-stable', 'bogus', 'first-stable', 42, 'hunter-20', null],
+      },
+    });
+    expect(normalized.progress.totalKills).toBe(12);
+    expect(normalized.progress.bestFreeFloor).toBe(0);
+    expect(normalized.progress.achievements).toEqual(['first-stable', 'hunter-20']);
+
+    const notArray = normalizeSave({ progress: { achievements: 'first-stable' } });
+    expect(notArray.progress.achievements).toEqual([]);
+
+    const floors = normalizeSave({ progress: { bestFreeFloor: 9.8 } });
+    expect(floors.progress.bestFreeFloor).toBe(9);
   });
 });

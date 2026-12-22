@@ -1,6 +1,6 @@
 # 架构设计
 
-> 适用版本：v0.4.0（2026-12-21） + Unreleased（B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算）
+> 适用版本：v0.4.0（2026-12-21） + Unreleased（B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就系统）
 
 ## 1. 目标与约束
 
@@ -218,19 +218,23 @@ flowchart LR
   settings: { sound: boolean, reducedMotion: boolean, highContrast: boolean },
   progress: {
     bestFree: number,
+    bestFreeFloor: number, // 自由回路到达过的最深扇区
     dailyStreak: number,
     lastDailyDay: string | null,
     dailyBest: Record<string, number>, // 最多保留最近 30 天
     totalRuns: number,
-    totalWins: number
+    totalWins: number,
+    totalKills: number, // 所有对局累计击破敌人数
+    achievements: AchievementId[] // 已解锁成就 id（按解锁顺序、去重）
   }
 }
 ```
 
-- `applyRunResult` 是纯函数：自由模式取最高分；每日模式仅通关时更新连胜与当日最佳；失败只增加 `totalRuns`。
+- `applyRunResult` 是纯函数：自由模式取最高分并更新 `bestFreeFloor`；每日模式仅通关时更新连胜与当日最佳；所有模式累计 `totalKills`；随后用更新后的进度调用 `earnedAchievements(progress, state)`，把尚未拥有的成就按名册顺序追加到 `achievements`。失败只增加 `totalRuns` 与计数类进度。
 - 连胜规则（`core/daily.ts`）：同日重复通关不重复计数；上次完成日是昨天则 +1；否则重置为 1。标题页显示「有效连胜」——上次完成日早于昨天则显示 0。
 - 每日记录日历（`core/daily.ts`）：`dailyCalendar(dailyBest, today, days = 14)` 以 `today` 为最后一天生成 `DailyCalendarCell[]`（`dayKey / month / day / completed / score / isToday`）；`dayKeyFromNumber` / `shiftDayKey` 用 UTC 天数做日期键换算，窗口钳制 1–60 天（非法天数回退 14），只有有限非负分数视为已完成。标题页 `#daily-calendar` 是原生 `<details>`，摘要行 `#daily-calendar-meta` 显示「完成 N 天」或「尚无记录」；展开后 `<ol id="daily-calendar-grid">` 渲染 7×2 小方格，每个 `li.calendar-cell` 带 `data-day`、`data-completed`、`is-today`（`aria-current="date"`）与完整 `aria-label`，`App.renderTitle()` 每次返回标题时重建。
-- `normalizeSave` 对未知/损坏数据做逐字段校验与回退；`settings` 的 `sound` / `reducedMotion` / `highContrast` 缺省分别为 `true / false / false`（旧存档缺失字段自动补齐，非布尔值回退默认）；`save/storage.ts` 捕获 `localStorage` 不可用与 JSON 解析错误，始终返回可用存档。
+- 成就系统（`core/achievements.ts`）：`ACHIEVEMENTS` 定义 8 项成就（`first-stable` 初次稳定、`flawless-floor` 一尘不染、`zero-flip-floor` 零翻转、`hunter-20` 故障克星、`streak-7` 七日不断、`deep-free` 深潜者、`grade-s` S 级回路、`iron-run` 钢铁回路），阈值集中在 `BALANCE.achievements`（累计击破 20、连续 7 天、自由第 7 扇区）。`earnedAchievements(progress, state)` 是纯函数：通关判定 `phase === 'won'`；无伤 / 钢铁回路读取 `floorLog[].integrityLost`；零翻转按 `floorLog[].steps` 把 `actions` 切成每层片段并检查不含 `wait`（旧快照缺少 actions 时跳过该层）；积累类读取 `totalKills / dailyStreak / bestFreeFloor`；S 级调用 `dailyRating`。`App.recordResultIfNeeded` 比较 `applyRunResult` 前后的成就集合得到 `newAchievements`：结算页在评级下方渲染 `#result-achievements` 新解锁徽章，标题页 `#achievements` 折叠卡片由 `renderAchievements` 渲染全部 8 项与解锁数，已解锁项带 `is-unlocked` 与 `data-unlocked="true"`。
+- `normalizeSave` 对未知/损坏数据做逐字段校验与回退；`settings` 的 `sound` / `reducedMotion` / `highContrast` 缺省分别为 `true / false / false`（旧存档缺失字段自动补齐，非布尔值回退默认）；`progress` 的 `bestFreeFloor` / `totalKills` 取非负整数，`achievements` 经 `isAchievementId` 白名单过滤并去重（旧存档缺失时为空数组）；`save/storage.ts` 捕获 `localStorage` 不可用与 JSON 解析错误，始终返回可用存档。
 
 ### 续玩快照（`parity01.run.v1`）
 
@@ -247,7 +251,7 @@ flowchart LR
 - `tests/generator.test.ts`：参数随深度增长（含传送门对数）、确定性、结构约束（含传送门成对、形态号与间隔）、5 个种子 × 8 层可解性、30 个种子 × 6 层「零兜底」质量测试、每日同图。
 - `tests/modules.test.ts`：三选一确定性、选项不重复且随种子/层变化、模块元数据、效果叠加、展示格式。
 - `tests/rules.test.ts`：移动/翻转/阻挡、闸门、干扰区与死亡、电容一次性、相位传送门（同号传送且只翻转一次、错号停在入口、原地翻转开启、按对配对、出口被占取消、无出口按普通格、分裂体不在传送门格生成）、校验位与出口锁、故障体击破/反击/抵消/移动/被闸门阻挡、哨兵（视线判定、同行/同列射击、墙与闸门遮挡、斜向不命中、同号击破 +50、猎手加成、缓冲核心吸收）、分裂体（固定不动与错号阻挡、按上/右/下/左顺序分裂为先 0 后 1 两只故障体、新分裂故障体当回合不行动、旧格可作分裂位、无空格湮灭、单空格只生成一只、跳过墙 / 闸门 / 出口、猎手加成）、预览、层间推进与每日胜利，以及层间模块（记录合法选项、忽略未提供选项与终层选择、五类效果与叠加、缓冲吸收与防致命一击、跨层重置）。`tests/helpers.ts` 提供 ASCII 地图 DSL（`# . S E 0 1 x y c d a m g h s t p q 2 3 4 5`，`s/t` 为形态 0/1 哨兵，`p/q` 为形态 0/1 分裂体，`2/3` 与 `4/5` 为第 1/2 对传送门入口 / 出口）。
-- `tests/progress.test.ts`：自由/每日成绩合并、连胜与断签、最佳分保护、30 天裁剪、损坏存档归一化、设置项默认值与非法值回退。
+- `tests/progress.test.ts`：自由/每日成绩合并、连胜与断签、最佳分保护、30 天裁剪、损坏存档归一化、设置项默认值与非法值回退、成就进度字段（`totalKills` / `bestFreeFloor` 取整与回退、成就白名单过滤去重、旧存档兼容）。
 - `tests/storage.test.ts`：存档与续玩快照的读写往返、清除、损坏 JSON 回退、局部字段归一化、存储抛错时不崩溃。
 - `tests/rating.test.ts`：步数预算、仅对通关每日返回评级、S/A/B/C 各档边界（完整度、数据核比例、步数）、稳压器扩展完整度上限、得分拆解文本、每层评价与无数据核楼层。
 - `tests/resume.test.ts`：真实自由 / 每日快照的 JSON 往返与行为一致性、`floorClear` 快照（含模块与楼层记录）、操作日志与 `modulePicks` 往返、旧快照缺少回放字段时补空数组、传送门图块快照往返与非法 `role` / `pairId` / 缺失入口形态号拒绝、拒绝非对象 / 版本 / 模式 / 日期 / 阶段 / 计数 / 模块 / 图块 / 玩家 / 敌人 / 物品 / 出口 / 非法 `actions` 与 `modulePicks` 等字段，以及 `isResumable` 的同日、隔日与已结束规则。
@@ -257,15 +261,16 @@ flowchart LR
 - `tests/floor-view.test.ts`：全部地图字符渲染（含 `2/3/4/5` 传送门）、`void` 与已收集物品、路径箭头格式、4 层预览的确定性与统计、10 层 13×13 与分裂体 / 传送门数量、预算不足时的不可解输出。
 - `tests/sector-theme.test.ts`：每 3 层切换主题与 4 档循环（1–12 层及 13/16/19/22 层）、非法层数（0 / 负数 / NaN / Infinity / 小数）钳制、四组色板与纹理互异且 `accent` 与 `accentRgb` 一致。
 - `tests/size-budget.test.ts`：字节格式化、全部通过时的统计与报告文案、原始与 gzip 同时超限时逐项差值、仅 gzip 超限、缺失 / 重复测量与非法预算限值的报错。
+- `tests/achievements.test.ts`：8 项成就元数据唯一且字段完整、每日通关与 S 评级条件、无伤清层与钢铁回路（逐层受损检查）、按 `floorLog.steps` 切分 `actions` 判定零翻转清层（含旧快照缺 actions）、累计计数器阈值（19/20 击破、6/7 天、6/7 层）、`applyRunResult` 累计计数并幂等追加新成就、连续 7 天每日通关解锁 `streak-7`。
 
-当前共 **168 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（D5 后实测语句 92.98%、分支 88.94%、函数 95.67%、行 96.39%）。
+当前共 **176 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（B5 后实测语句 93.24%、分支 89.25%、函数 95.83%、行 96.50%）。
 
 ### E2E（Playwright）
 
 `e2e/` 对**生产构建**（`vite preview`）运行 14 项测试，分 `desktop`（1280×800）与 `mobile`（390×844，触摸）两个项目：
 
 - `e2e/helpers.ts`：在 Node 侧直接导入纯函数核心，以固定日期的每日种子运行加权 A* 规划器得到整局 6 层的动作序列（以及用于失败流程的 BFS「速死」序列）；`buildDailyPlan(dayKey, pickIndices?)` 同时记录每层三选一候选、按指定位置选择模块并调用 `advanceFloor(state, pick)`。规划器在行动前用 `previewMove` 剪枝、使用精简状态键与加权启发式（权重 4），将带模块的整局规划控制在约 10–15 秒；不依赖浏览器内的 DEV 调试钩子，也不在运行时搜索。`stateKey` 包含 `bufferUsed`，确保缓冲消耗与否不会被错误合并。
-- `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层，核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、HUD 主题标签（第 1–3 层「深空 · SPACE」、第 4–6 层「紫晶 · VIOLET」及对应 `data-sector-theme`）、结算分数/步数/完整度/模块/评级徽章与每层芯片、`localStorage` 连胜与最佳分、复制战绩、返回标题与日历「完成 1 天」/ 今日格子；并在结算后进入「重放本局」：校验回放视图（模式胶囊、步数计数、起点 / 清层 / 模块装配 / 通关文案）、按钮与 `← →` 步进、`Space` 自动播放与暂停、拖动滑块到末帧后 HUD 分数 / 步数 / 模块与真实终局一致，退出回放后不留下 `parity01.run.v1` 且存档字节不变。另外覆盖标题页 14 天日历（预置 `dailyBest` → 默认折叠、摘要、14 格、完成 / 未完成 / 今天 / 窗口外日期与 aria-label）、自定义种子校验、自由模式开局与退出确认、完整度归零结算（含失败局回放：步数计数与退出回放）、帮助页状态保持、音效开关持久化、设置面板（三项开关即时生效、`body` 类名与棋盘对比度、存档写入、刷新后保持、关闭与恢复默认），以及续玩流程（行动中刷新 → 标题「继续上局」→ 恢复 HUD 与形态 → 确认退出后清除快照；清层后刷新 → 恢复清层面板 → 选择模块进入下一层）；并通过 `file://` 直接打开 `dist/play.html` 验证单文件离线版（样式已加载、可开局移动 / 翻转、控制台零报错），再打开根目录 `index.html` 验证自动跳转到 `play.html`。
+- `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层，核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、HUD 主题标签（第 1–3 层「深空 · SPACE」、第 4–6 层「紫晶 · VIOLET」及对应 `data-sector-theme`）、结算分数/步数/完整度/模块/评级徽章与每层芯片、新解锁成就徽章（`#result-achievements` 与存档 `achievements` / `totalKills` 对照 `applyRunResult` 预期）、`localStorage` 连胜与最佳分、复制战绩、返回标题与日历「完成 1 天」/ 今日格子，并展开标题页「成就」卡片核对解锁数、项目总数与已解锁 / 未解锁样式；并在结算后进入「重放本局」：校验回放视图（模式胶囊、步数计数、起点 / 清层 / 模块装配 / 通关文案）、按钮与 `← →` 步进、`Space` 自动播放与暂停、拖动滑块到末帧后 HUD 分数 / 步数 / 模块与真实终局一致，退出回放后不留下 `parity01.run.v1` 且存档字节不变。另外覆盖标题页 14 天日历（预置旧版存档 `dailyBest` → 默认折叠、摘要、14 格、完成 / 未完成 / 今天 / 窗口外日期与 aria-label，且缺少成就字段时显示 0 / 8）、自定义种子校验、自由模式开局与退出确认、完整度归零结算（含失败局回放：步数计数与退出回放）、帮助页状态保持、音效开关持久化、设置面板（三项开关即时生效、`body` 类名与棋盘对比度、存档写入、刷新后保持、关闭与恢复默认），以及续玩流程（行动中刷新 → 标题「继续上局」→ 恢复 HUD 与形态 → 确认退出后清除快照；清层后刷新 → 恢复清层面板 → 选择模块进入下一层）；并通过 `file://` 直接打开 `dist/play.html` 验证单文件离线版（样式已加载、可开局移动 / 翻转、控制台零报错），再打开根目录 `index.html` 验证自动跳转到 `play.html`。
 - `e2e/game.mobile.spec.ts`：验证无横向溢出（含展开 14 天日历后 14 格可见）、NEXT 卡片位于棋盘上方，方向键、点按棋盘、翻转按钮与滑动输入的组合，以及翻转次数耗尽后的禁用状态与退出弹窗。
 
 CI（`.github/workflows/ci.yml`）把 `lint`（格式 + ESLint + 类型）、`unit`（覆盖率）、`build`（构建后运行 `npm run size` 做体积预算检查）、`e2e` 拆成 4 个必需检查；`e2e` 复用 `build` 上传的 `dist` 工件，失败时上传 Playwright 报告。本地对应命令：`npm run check`、`npm run build`、`npm run test:e2e`。

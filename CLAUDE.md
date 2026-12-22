@@ -40,7 +40,7 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（168 项）
+npm test               # 仅单元测试（176 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
 npm run test:e2e       # Playwright E2E（14 项；需先 build，首次 npx playwright install chromium）
@@ -103,3 +103,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-22：A4 相位传送门 —— 新增成对单向 `portal` 图块（`role: 'entry' | 'exit'`、`pairId`，入口带开启形态 `parity`）：落入后新形态与入口同号即传送到配对出口格（`teleport` 事件、形态不变、不额外耗步），错号停在入口格、原地翻转凑成同号也能开启，出口被敌人占据时取消；第 2–5 层 1 对、第 6 层起 2 对（第 1 层不变）；求解器落点改写但不增状态维度；入口 0 圆 / 1 棱 + 旋转涡弧、出口紫色虚线环 + 向外箭头 + 配对圆点，传送提示虚线、粒子与 `teleport` 音效；`npm run floor` 新增 `2→3`/`4→5` 与传送门统计、`npm run report` 新增传送门列；`play.html` 165.5 KB；单元测试 160 项、E2E 14 项。
 - 2026-12-22：E1 扇区主题变体与视觉打磨 —— 新增 `core/sector-theme.ts`（每 3 层循环：深空点阵 / 紫晶斜纹 / 翡翠菱形网格 / 熔金同心环）；棋盘帧板与角标、背景纹理、墙面 / 地板染色随主题变化，HUD 主题标签 `#game-theme`、横幅主题代码、`body[data-sector-theme]` 驱动氛围光与面板强调条；全页 CRT 扫描线、面板高光与自由模式卡片饰线；`play.html` 170.6 KB；单元测试 163 项、E2E 14 项。
 - 2026-12-22：D5 性能与体积预算 —— 新增 `core/size-budget.ts`（`evaluateSizeBudget` / `formatSizeReport` / `formatBytes`）、`scripts/size-check.ts` 与 `scripts/size-budget.json`；`npm run size` 检查 JS / CSS / `play.html` 的原始与 gzip 大小（预算 110/34、52/12、200/56 KB，当前均在 82% 以下或附近），超限退出码 1；CI `build` 检查自动运行 `npm run size`；单元测试 168 项。
+- 2026-12-22：B5 成就系统 —— 新增 `core/achievements.ts`（8 项成就：初次稳定 / 一尘不染 / 零翻转 / 故障克星 / 七日不断 / 深潜者 / S 级回路 / 钢铁回路）与 `earnedAchievements`；`Progress` 新增 `bestFreeFloor` / `totalKills` / `achievements`（`normalizeSave` 白名单过滤去重并兼容旧存档）；标题页可折叠成就卡片 `#achievements`、结算页新解锁徽章 `#result-achievements`；`play.html` 178.2 KB；单元测试 176 项、E2E 14 项。

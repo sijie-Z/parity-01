@@ -147,6 +147,14 @@
                 </form>
                 <p class="seed-note">输入好友分享的 1–7 位种子，可复现同一局地图。</p>
               </article>
+
+              <details id="achievements" class="achievements-card">
+                <summary>
+                  <span class="achievements-title">成就</span>
+                  <span id="achievements-meta" class="achievements-meta">0 / 8 已解锁</span>
+                </summary>
+                <ul id="achievements-list" class="achievements-list" aria-label="成就列表"></ul>
+              </details>
             </section>
 
             <footer class="title-foot">
@@ -419,6 +427,8 @@
                 <p class="rating-floors" id="result-floor-grades"></p>
               </div>
             </div>
+
+            <div id="result-achievements" class="result-achievements" hidden></div>
 
             <div class="result-score">
               <span>最终得分</span>

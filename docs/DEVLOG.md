@@ -2,6 +2,35 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-22 · B5 成就系统 — 8 项本地成就与解锁展示
+
+### 做了什么
+
+- **成就核心 `src/core/achievements.ts`**：定义 8 项本地成就——`first-stable` 初次稳定（首次通关每日 6 扇区）、`flawless-floor` 一尘不染（零损伤清除一个扇区）、`zero-flip-floor` 零翻转（不消耗原地翻转清除一个扇区）、`hunter-20` 故障克星（累计击破 20 个敌人）、`streak-7` 七日不断（每日连续完成 7 天）、`deep-free` 深潜者（自由回路抵达第 7 扇区）、`grade-s` S 级回路（每日获得 S 评级）、`iron-run` 钢铁回路（每日 6 扇区全部无伤）；阈值集中在 `BALANCE.achievements`。`earnedAchievements(progress, state)` 为纯函数：零翻转清层按 `floorLog[].steps` 把 `actions` 切成每层片段并检查不含 `wait`（旧快照缺 `actions` 时跳过该层，避免误判）；提供 `isAchievementId` / `achievementById` 供归一化与界面查询。
+- **存档扩展 `core/progress.ts`**：`Progress` 新增 `bestFreeFloor`、`totalKills` 与 `achievements: AchievementId[]`。`applyRunResult` 在原有成绩合并之外累计 `totalKills`（所有模式）与 `bestFreeFloor`（自由模式），随后调用 `earnedAchievements(next.progress, state)` 并把尚未拥有的成就按名册顺序幂等追加；`normalizeSave` 对计数取非负整数、对成就数组做白名单过滤与去重，旧存档缺失字段自动补 `0 / 0 / []`。
+- **界面**：标题页自由模式卡片下方新增可折叠「成就」卡片（`#achievements`，摘要 `#achievements-meta` 显示「N / 8 已解锁」，展开为 `#achievements-list` 双列 8 项徽章：已解锁带 `is-unlocked` / `data-unlocked="true"` 并以黄绿高亮，未解锁保持暗色但仍展示名称与条件作为目标指引）；结算页在评级下方新增 `#result-achievements`，展示本局新解锁的成就徽章（`NEW ACHIEVEMENTS · 新解锁`）。`App.recordResultIfNeeded` 比较 `applyRunResult` 前后的成就集合得到 `newAchievements`，`renderAchievements` 在每次返回标题时重建卡片。
+- **样式**：`.achievements-card` 玻璃卡片与折叠摘要、`.achievements-list` 双列网格、`.achievement-item` / `.achievement-glyph` / `.achievement-text` 的锁定与解锁状态，以及结算徽章 `.result-achievements` / `.achievement-chips` / `.achievement-chip`。
+- **测试与文档**：新增 `tests/achievements.test.ts` 8 项；更新 `tests/progress.test.ts`（默认存档、归一化、成就字段白名单与旧存档兼容）与 `tests/storage.test.ts`（新字段读写往返）；E2E 每日通关补充新解锁徽章、存档 `achievements` / `totalKills` 与标题页成就卡片断言，旧版存档日历用例断言 0 / 8。README 新增「成就」小节并更新体积与测试计数；`ARCHITECTURE.md` 更新 `SaveData` 结构、成就模块、UI 与测试说明；ROADMAP 勾选 B5 并调整推荐顺序；CHANGELOG `[Unreleased]` 追加条目；`CLAUDE.md` 更新计数与已完成迭代。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 B5：给每日与自由模式提供跨局的长期目标。成就条件全部从已有的纯函数状态推导，不新增规则状态：无伤 / 钢铁回路读取 `floorLog[].integrityLost`，S 级复用 `dailyRating`，累计类读取 `Progress` 计数。
+- 零翻转清层没有直接改 `FloorRecord` 或规则代码：`floorLog[].steps` 记录的是该层清除时累计行动数，而 `actions` 按接受顺序记录全部行动（被阻挡的尝试不入日志），因此可以按步数切出每层动作片段判断是否含 `wait`；旧版本续玩快照缺少 `actions` 时跳过该层，不让缺失数据误触发成就。
+- 阈值集中在 `BALANCE.achievements`，成就名册与判定在同一个纯函数模块中，方便单测与后续扩展（如新增成就只需加入 `ACHIEVEMENTS` 与 `earnedAchievements` 分支）。`applyRunResult` 幂等追加并用 `Set` 去重，重复提交同一结算结果不会产生重复 id；`normalizeSave` 只接受白名单 id，防止损坏存档显示不存在的成就。
+- UI 分工：标题页展示完整成就列表（含未解锁条件，作为目标提示），结算页只展示本次新解锁的徽章，避免结算页信息过载；新解锁样式沿用出口 / 正向的黄绿色语义。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；17 个测试文件 / **176 项**单元测试全绿；覆盖率语句 93.24%、分支 89.25%、函数 95.83%、行 96.50%（`core/achievements.ts` 语句 / 函数 / 行 100%、分支 96.66%；`core/progress.ts` 语句 / 函数 / 行 100%、分支 98%）。
+- `npm run build && npm run size`：`play.html` 178.2 KB（gzip 48.4 KB）；体积预算 3/3 通过——JS 94.3 / 29.1 KB（86% / 86%）、CSS 46.7 / 9.9 KB（90% / 82%）、单文件 178.2 / 48.4 KB（89% / 86%），累计 gzip 87.4 KB。
+- `npm run test:e2e`：**14 项**全部通过（59.1s）；每日通关用例核对存档 `achievements` / `totalKills` 与 `applyRunResult(defaultSave(), finalState)` 一致、结算页新解锁徽章数量与 `first-stable` 可见，返回标题后成就卡片显示 N / 8、共 8 项且 `first-stable` 高亮 / `streak-7` 未解锁；旧版存档日历用例显示 0 / 8。
+- 浏览器实测（开发服务器）：1280×800 标题页成就卡片折叠 / 展开（8 项双列、锁定暗色、6 项解锁高亮），结算页 6 枚新解锁徽章位于评级下方；390×844 标题页展开无横向溢出（`scrollWidth = 390 = innerWidth`），结算页 3 枚徽章排版正常；控制台无报错。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**A5** 压力板 / 联动闸门 → **E2** 试炼模式 → **E3** 可选环境音 → **C3** 英文界面（i18n）→ **A6** 手作教学层。
+- 当前 `Unreleased` 已累积 B4 回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就系统；v0.4.0 已发布，内容已相当丰富，建议后续择机切 `release/v0.5.0`。
+
 ## 2026-12-22 · D5 性能与体积预算 — `npm run size` 守护构建体积
 
 ### 做了什么
