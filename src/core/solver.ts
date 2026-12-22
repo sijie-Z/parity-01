@@ -1,5 +1,5 @@
-import { CARDINALS, idx, inBounds } from './grid';
-import type { Action, FloorState } from './types';
+import { CARDINALS, idx, inBounds, portalExitCell } from './grid';
+import type { Action, FloorState, Tile } from './types';
 
 export interface SolveResult {
   solved: boolean;
@@ -35,6 +35,14 @@ export function solveFloor(floor: FloorState, budget: number, blockEnemies = tru
       blockedByEnemy.add(idx(width, enemy.pos.x, enemy.pos.y));
     }
   }
+
+  /** Active entry portals land on their paired exit unless an enemy blocks it (teleport cancelled). */
+  const resolveLanding = (cell: number, tile: Tile, parity: 0 | 1): { cell: number; tile: Tile } => {
+    if (tile.type !== 'portal' || tile.role !== 'entry' || tile.parity !== parity) return { cell, tile };
+    const partner = portalExitCell(floor, tile.pairId ?? 0);
+    if (partner < 0 || blockedByEnemy.has(partner)) return { cell, tile };
+    return { cell: partner, tile: floor.tiles[partner]! };
+  };
 
   const encode = (cell: number, parity: 0 | 1, mask: number, flips: number): number =>
     ((flips * masks + mask) * 2 + parity) * cells + cell;
@@ -124,19 +132,36 @@ export function solveFloor(floor: FloorState, budget: number, blockEnemies = tru
         if (tile.type === 'gate' && tile.parity !== nextParity) continue;
         if (blockedByEnemy.has(nextCell)) continue;
 
+        const landing = resolveLanding(nextCell, tile, nextParity);
         let nextMask = mask;
-        const bit = shardBitAt.get(nextCell);
+        const bit = shardBitAt.get(landing.cell);
         if (bit !== undefined) nextMask |= 1 << bit;
 
-        const stepCost = tile.type === 'static' && tile.parity === nextParity ? 1 : 0;
-        relax(state, nextCell, nextParity, nextMask, flipsLeft, stepCost, cost, d, queue, nextFrontier);
+        const stepCost = landing.tile.type === 'static' && landing.tile.parity === nextParity ? 1 : 0;
+        relax(state, landing.cell, nextParity, nextMask, flipsLeft, stepCost, cost, d, queue, nextFrontier);
       }
 
       // Wait in place: flips parity, spends one flip token, and a matching static tile still hurts.
+      // Waiting on an entry portal can open it too, so apply the same landing resolution.
       if (flipsLeft > 0) {
         const here = floor.tiles[cell]!;
-        const waitCost = here.type === 'static' && here.parity === nextParity ? 1 : 0;
-        relax(state, cell, nextParity, mask, flipsLeft - 1, waitCost, cost, 4, queue, nextFrontier);
+        const landing = resolveLanding(cell, here, nextParity);
+        let waitMask = mask;
+        const waitBit = shardBitAt.get(landing.cell);
+        if (waitBit !== undefined) waitMask |= 1 << waitBit;
+        const waitCost = landing.tile.type === 'static' && landing.tile.parity === nextParity ? 1 : 0;
+        relax(
+          state,
+          landing.cell,
+          nextParity,
+          waitMask,
+          flipsLeft - 1,
+          waitCost,
+          cost,
+          4,
+          queue,
+          nextFrontier,
+        );
       }
     }
 

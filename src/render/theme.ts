@@ -10,6 +10,8 @@ export const COLORS = {
   dangerRgb: '255, 77, 122',
   exit: '#c9ff5e',
   exitRgb: '201, 255, 94',
+  portal: '#b48cff',
+  portalRgb: '180, 140, 255',
   text: '#eaf2ff',
   muted: '#8595b4',
   dim: '#3d4b66',

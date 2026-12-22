@@ -2,7 +2,9 @@ export type Parity = 0 | 1;
 export type Mode = 'daily' | 'free';
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export type Action = Direction | 'wait';
-export type TileType = 'void' | 'wall' | 'floor' | 'gate' | 'static' | 'capacitor' | 'exit';
+export type TileType = 'void' | 'wall' | 'floor' | 'gate' | 'static' | 'capacitor' | 'portal' | 'exit';
+
+export type PortalRole = 'entry' | 'exit';
 
 export interface Pos {
   x: number;
@@ -13,6 +15,10 @@ export interface Tile {
   type: TileType;
   parity?: Parity;
   spent?: boolean;
+  /** Portal tiles only: entry teleports when parity matches, exit is the paired landing. */
+  role?: PortalRole;
+  /** Portal tiles only: 1-based pair id shared by an entry and its exit. */
+  pairId?: number;
 }
 
 export type ItemKind = 'shard' | 'mote';
@@ -113,6 +119,7 @@ export type BlockReason = 'wall' | 'gate' | 'enemy' | 'flips';
 
 export type GameEvent =
   | { type: 'move'; from: Pos; to: Pos; parity: Parity }
+  | { type: 'teleport'; from: Pos; to: Pos; parity: Parity; pairId: number }
   | { type: 'wait'; parity: Parity }
   | { type: 'blocked'; reason: BlockReason; dir?: Direction }
   | { type: 'shard'; pos: Pos; value: number; remaining: number }

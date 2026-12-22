@@ -1,7 +1,7 @@
 import { MODULE_IDS } from './modules';
 import type { Action, ModuleId, RunState } from './types';
 
-const TILE_TYPES = new Set(['void', 'wall', 'floor', 'gate', 'static', 'capacitor', 'exit']);
+const TILE_TYPES = new Set(['void', 'wall', 'floor', 'gate', 'static', 'capacitor', 'portal', 'exit']);
 const MODULE_SET = new Set<string>(MODULE_IDS);
 const ACTION_SET = new Set<string>(['up', 'down', 'left', 'right', 'wait']);
 const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -123,6 +123,13 @@ export function normalizeRunState(raw: unknown): RunState | null {
     if (!isRecord(tile) || typeof tile.type !== 'string' || !TILE_TYPES.has(tile.type)) return null;
     if (tile.parity !== undefined && !isParity(tile.parity)) return null;
     if (tile.spent !== undefined && typeof tile.spent !== 'boolean') return null;
+    if (tile.type === 'portal') {
+      if (tile.role !== 'entry' && tile.role !== 'exit') return null;
+      if (!isInt(tile.pairId) || tile.pairId < 1 || tile.pairId > 99) return null;
+      if (tile.role === 'entry' && tile.parity === undefined) return null;
+    } else if (tile.role !== undefined || tile.pairId !== undefined) {
+      return null;
+    }
   }
   const tileTypeAt = (x: number, y: number): string =>
     (floor.tiles as Record<string, unknown>[])[y * width + x]!.type as string;

@@ -26,6 +26,11 @@ const TILE_GLYPHS: Record<'gate' | 'static' | 'capacitor', readonly [string, str
   capacitor: ['c', 'd'],
 };
 
+const PORTAL_GLYPHS: Record<number, readonly [string, string]> = {
+  1: ['2', '3'],
+  2: ['4', '5'],
+};
+
 export interface FloorViewOptions {
   seed: number;
   floorNumber: number;
@@ -41,6 +46,10 @@ function tileGlyph(tile: Tile): string {
   if (tile.type === 'void') return ' ';
   if (tile.type === 'exit') return 'E';
   if (tile.type === 'floor') return '.';
+  if (tile.type === 'portal') {
+    const pair: readonly [string, string] = PORTAL_GLYPHS[tile.pairId ?? 1] ?? ['?', '?'];
+    return tile.role === 'exit' ? pair[1] : pair[0];
+  }
   return glyphForParity(TILE_GLYPHS[tile.type], tile.parity);
 }
 
@@ -92,6 +101,7 @@ export function renderFloorView(options: FloorViewOptions): string {
   const waits = solve.path.filter((action) => action === 'wait').length;
   const moves = solve.path.length - waits;
   const shards = countItems(floor, 'shard');
+  const portalPairs = floor.tiles.filter((tile) => tile.type === 'portal' && tile.role === 'entry').length;
 
   const lines = [
     `PARITY//01 · 楼层预览 · 扇区 ${String(floorNumber).padStart(2, '0')}`,
@@ -101,8 +111,9 @@ export function renderFloorView(options: FloorViewOptions): string {
     renderFloorAscii(floor),
     '',
     '图例：S 起点 · E 出口 · . 地面 · # 墙 · 0/1 闸门 · a 校验位 · m 数据核',
-    '      x/y 干扰区 · c/d 电容格 · g/h 故障体 · s/t 哨兵 · p/q 分裂体（x、c、g、s、p 为形态 0，y、d、h、t、q 为形态 1）',
-    `统计：闸门 ${countTiles(floor, 'gate')} · 干扰区 ${countTiles(floor, 'static')} · 电容格 ${countTiles(floor, 'capacitor')} · 校验位 ${shards} · 数据核 ${countItems(floor, 'mote')} · 故障体 ${countEnemies(floor, 'glitch')} · 哨兵 ${countEnemies(floor, 'sentinel')} · 分裂体 ${countEnemies(floor, 'splitter')}`,
+    '      x/y 干扰区 · c/d 电容格 · g/h 故障体 · s/t 哨兵 · p/q 分裂体（前者形态 0，后者形态 1）',
+    '      2→3、4→5 传送门（入口 → 配对出口；入口按自身形态号开启）',
+    `统计：闸门 ${countTiles(floor, 'gate')} · 干扰区 ${countTiles(floor, 'static')} · 电容格 ${countTiles(floor, 'capacitor')} · 传送门 ${portalPairs} 对 · 校验位 ${shards} · 数据核 ${countItems(floor, 'mote')} · 故障体 ${countEnemies(floor, 'glitch')} · 哨兵 ${countEnemies(floor, 'sentinel')} · 分裂体 ${countEnemies(floor, 'splitter')}`,
     '',
     solve.solved
       ? `可解性：可解（最小失血 ${solve.minHpLoss} / ${budget} · 路径 ${solve.path.length} 步：移动 ${moves} · 原地翻转 ${waits}）`

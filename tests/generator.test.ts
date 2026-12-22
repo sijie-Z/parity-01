@@ -15,6 +15,10 @@ describe('floor generator', () => {
     expect(floorParams(1).sentinels).toBe(0);
     expect(floorParams(1).splitters).toBe(0);
     expect(floorParams(1).shards).toBe(1);
+    expect(floorParams(1).portals).toBe(0);
+    expect(floorParams(2).portals).toBe(1);
+    expect(floorParams(5).portals).toBe(1);
+    expect(floorParams(6).portals).toBe(2);
     expect(floorParams(3).sentinels).toBe(0);
     expect(floorParams(4).sentinels).toBe(1);
     expect(floorParams(6).size).toBe(11);
@@ -61,10 +65,43 @@ describe('floor generator', () => {
         expect(player.flips).toBe(BALANCE.startFlips);
 
         for (const tile of tiles) {
-          if (tile.type === 'gate' || tile.type === 'static' || tile.type === 'capacitor') {
+          if (
+            tile.type === 'gate' ||
+            tile.type === 'static' ||
+            tile.type === 'capacitor' ||
+            (tile.type === 'portal' && tile.role === 'entry')
+          ) {
             expect([0, 1]).toContain(tile.parity);
           }
+          if (tile.type === 'portal' && tile.role === 'exit') expect(tile.parity).toBeUndefined();
           if (tile.type === 'capacitor') expect(tile.spent).toBe(false);
+        }
+
+        const portals: { role: string; pairId: number; parity?: number; x: number; y: number }[] = [];
+        for (let y = 0; y < height; y += 1) {
+          for (let x = 0; x < width; x += 1) {
+            const tile = tiles[y * width + x]!;
+            if (tile.type !== 'portal') {
+              expect(tile.role).toBeUndefined();
+              expect(tile.pairId).toBeUndefined();
+              continue;
+            }
+            expect(['entry', 'exit']).toContain(tile.role);
+            expect(tile.pairId).toBeGreaterThanOrEqual(1);
+            portals.push({ role: tile.role!, pairId: tile.pairId!, parity: tile.parity, x, y });
+          }
+        }
+        const entries = portals.filter((portal) => portal.role === 'entry');
+        const exits = portals.filter((portal) => portal.role === 'exit');
+        expect(entries).toHaveLength(params.portals);
+        expect(exits).toHaveLength(params.portals);
+        for (const entry of entries) {
+          expect([0, 1]).toContain(entry.parity);
+          const partner = exits.filter((door) => door.pairId === entry.pairId);
+          expect(partner).toHaveLength(1);
+          expect(manhattan(entry, partner[0]!)).toBeGreaterThanOrEqual(2);
+          expect(manhattan(entry, player.pos)).toBeGreaterThanOrEqual(2);
+          expect(manhattan(partner[0]!, exit)).toBeGreaterThanOrEqual(2);
         }
 
         const shards = floor.items.filter((item) => item.kind === 'shard');
@@ -111,8 +148,12 @@ describe('floor generator', () => {
         const params = floorParams(floorNumber);
         const gates = floor.tiles.filter((tile) => tile.type === 'gate').length;
         const statics = floor.tiles.filter((tile) => tile.type === 'static').length;
+        const portalEntries = floor.tiles.filter((tile) => tile.type === 'portal' && tile.role === 'entry');
+        const portalExits = floor.tiles.filter((tile) => tile.type === 'portal' && tile.role === 'exit');
         const shards = floor.items.filter((item) => item.kind === 'shard').length;
         expect(gates, `seed ${seed} floor ${floorNumber} gates`).toBe(params.gates);
+        expect(portalEntries.length, `seed ${seed} floor ${floorNumber} portals`).toBe(params.portals);
+        expect(portalExits.length, `seed ${seed} floor ${floorNumber} portal exits`).toBe(params.portals);
         expect(floor.capacitorsTotal, `seed ${seed} floor ${floorNumber} caps`).toBe(params.capacitors);
         expect(statics, `seed ${seed} floor ${floorNumber} statics`).toBeGreaterThanOrEqual(
           params.hazardPatches,
@@ -136,9 +177,13 @@ describe('floor generator', () => {
         const floor = generateFloor(seed * 7919, floorNumber);
         const params = floorParams(floorNumber);
         const count = (kind: string): number => floor.enemies.filter((enemy) => enemy.kind === kind).length;
+        const portalPairs = floor.tiles.filter(
+          (tile) => tile.type === 'portal' && tile.role === 'entry',
+        ).length;
         expect(count('glitch'), `seed ${seed} floor ${floorNumber} glitches`).toBe(params.enemies);
         expect(count('sentinel'), `seed ${seed} floor ${floorNumber} sentinels`).toBe(params.sentinels);
         expect(count('splitter'), `seed ${seed} floor ${floorNumber} splitters`).toBe(params.splitters);
+        expect(portalPairs, `seed ${seed} floor ${floorNumber} portals`).toBe(params.portals);
         expect(solveFloor(floor, BALANCE.generator.maxSolveHpLoss).solved).toBe(true);
       }
     }

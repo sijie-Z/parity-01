@@ -40,7 +40,7 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（148 项）
+npm test               # 仅单元测试（160 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
 npm run test:e2e       # Playwright E2E（14 项；需先 build，首次 npx playwright install chromium）
@@ -99,3 +99,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-21：B4 操作记录与回放 —— `RunState` 新增 `actions: Action[]` 与 `modulePicks: (ModuleId | null)[]`（`applyAction` / `advanceFloor` 自动记录，`normalizeRunState` 兼容旧快照）；新增纯函数 `core/replay.ts`（`replayRun` / `formatReplayFrame`）；结算页「重放本局」进入只读回放视图（棋盘下方 `#replay-bar`：步数计数、步骤说明、进度滑块、上一步 / 播放-暂停 / 下一步 / 退出回放，键盘 `← →`、`Space`、`Enter`、`Esc`）；单元测试 142 项、E2E 14 项（每日通关与失败结算含回放断言）。
 - 2026-12-21：D3 楼层可视化脚本 —— 新增 `core/floor-view.ts`（`renderFloorAscii` / `formatPath` / `renderFloorView`）与 `scripts/floor-view.ts`，`npm run floor -- --seed 123 --floor 4` 输出 ASCII 地图、图例、统计与静态可解性（最小失血 / 步数 / 方向序列）；`--seed` 支持数字或种子码，`--floor` 1–999；单元测试 148 项。
 - 2026-12-22：C2 色弱友好图案编码 —— 棋盘上闸门 / 干扰区 / 电容格 / 故障体增加与颜色无关的形态轮廓编码（0 偏圆、1 偏棱：圆形与切角闸门、`/` 与 `\` 斜纹、圆形与菱形电容、圆环与尖刺星故障体）；侧栏与帮助页图例改为并排展示 0 / 1 形状样本并加「形状编码」说明；`play.html` 159.4 KB；单元测试 148 项、E2E 14 项。
+- 2026-12-22：A4 相位传送门 —— 新增成对单向 `portal` 图块（`role: 'entry' | 'exit'`、`pairId`，入口带开启形态 `parity`）：落入后新形态与入口同号即传送到配对出口格（`teleport` 事件、形态不变、不额外耗步），错号停在入口格、原地翻转凑成同号也能开启，出口被敌人占据时取消；第 2–5 层 1 对、第 6 层起 2 对（第 1 层不变）；求解器落点改写但不增状态维度；入口 0 圆 / 1 棱 + 旋转涡弧、出口紫色虚线环 + 向外箭头 + 配对圆点，传送提示虚线、粒子与 `teleport` 音效；`npm run floor` 新增 `2→3`/`4→5` 与传送门统计、`npm run report` 新增传送门列；`play.html` 165.5 KB；单元测试 160 项、E2E 14 项。

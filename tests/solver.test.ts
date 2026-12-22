@@ -41,4 +41,37 @@ describe('solver', () => {
     expect(result.solved).toBe(true);
     expect(result.path.filter((action) => action === 'wait')).toHaveLength(4);
   });
+
+  it('teleports through an active entry, including after waiting to match its parity', () => {
+    // Only the portal connects the two halves: the parity-0 entry sits in a wall pocket.
+    const floor = makeFloor(['#######', '#S2#3E#', '#######']);
+    const result = solveFloor(floor, 0);
+    expect(result.solved).toBe(true);
+    expect(result.minHpLoss).toBe(0);
+    expect(result.path).toEqual(['right', 'wait', 'right']);
+  });
+
+  it('opens immediately when the landing parity matches the entry', () => {
+    const floor = makeFloor(['#######', '#S2#3E#', '#######']);
+    floor.tiles[1 * 7 + 2] = { ...floor.tiles[1 * 7 + 2]!, parity: 1 };
+    const result = solveFloor(floor, 0);
+    expect(result.solved).toBe(true);
+    expect(result.path).toEqual(['right', 'right']);
+  });
+
+  it('cancels a portal whose exit is blocked by an enemy, matching the static model', () => {
+    const floor = makeFloor(['#######', '#S2#3E#', '#######']);
+    floor.tiles[1 * 7 + 2] = { ...floor.tiles[1 * 7 + 2]!, parity: 1 };
+    floor.enemies.push({ id: 9000, kind: 'splitter', pos: { x: 4, y: 1 }, parity: 0 });
+    expect(solveFloor(floor, 0, true).solved).toBe(false);
+    expect(solveFloor(floor, 0, false).solved).toBe(true);
+  });
+
+  it('treats an entry without a paired exit as ordinary floor', () => {
+    const floor = makeFloor(['######', '#S2.E#', '######']);
+    floor.tiles[1 * 6 + 2] = { ...floor.tiles[1 * 6 + 2]!, parity: 1 };
+    const result = solveFloor(floor, 0);
+    expect(result.solved).toBe(true);
+    expect(result.path).toEqual(['right', 'right', 'right']);
+  });
 });
