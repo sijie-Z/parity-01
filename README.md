@@ -69,6 +69,10 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 >
 > **形状编码（不依赖颜色）**：形态 0 偏圆——圆形闸门舱门、`/` 斜纹干扰区、圆形电容格、圆环体故障体、圆形传送门入口；形态 1 偏棱——切角方棱闸门、`\` 斜纹干扰区、菱形电容格、旋转尖刺星故障体、切角传送门入口。侧栏与帮助页图例并排展示两种形态。
 
+### 扇区主题与氛围
+
+每 3 个扇区切换一组强调色与背景纹理，为自由模式的深层推进增加节奏：1–3 层 **深空 SPACE**（点阵）、4–6 层 **紫晶 VIOLET**（斜纹）、7–9 层 **翡翠 EMERALD**（菱形网格）、10 层起 **熔金 COPPER**（同心环），之后循环。棋盘边框角标、墙面、地板染色与页面氛围光随主题变化，**0 / 1 / 危险 / 出口 / 传送门的语义色始终保持不变**。界面叠有轻微 CRT 扫描线与暗角、玻璃面板高光与主题强调条；棋盘全部由 Canvas 程序化绘制（霓虹辉光、角标、纹理、扫描线），没有任何图片素材。
+
 ### 强化模块
 
 每清除一个扇区（每日模式最后第 6 扇区除外），在进入下一扇区前会按 `种子 + 扇区号` 确定性地给出三个模块，**三选一**，整局持续生效，同类模块可以叠加。已装配模块会显示在侧栏「本局记录」、结算页与复制战绩文本中。
@@ -165,7 +169,7 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（160 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（163 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
@@ -175,7 +179,7 @@ npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持
 npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor）
 ```
 
-生产构建体积：常规资源 JS 约 88.9 KB（gzip 27.6 KB）+ CSS 约 43.1 KB（gzip 9.4 KB）；同一次构建内联出的单文件 `play.html` 约 165.5 KB（gzip 45.3 KB）。无运行时依赖、无外部字体或图片请求。
+生产构建体积：常规资源 JS 约 90.1 KB（gzip 27.8 KB）+ CSS 约 43.7 KB（gzip 9.5 KB）；同一次构建内联出的单文件 `play.html` 约 171 KB（gzip 46.4 KB）。无运行时依赖、无外部字体或图片请求。
 
 ### 平衡模拟报告
 
@@ -203,6 +207,7 @@ src/
     replay.ts      操作日志的只读逐帧重放与步骤文案
     simulate.ts    平衡模拟与报告渲染（确定性种子 × 楼层）
     floor-view.ts  ASCII 楼层预览与可解性输出（npm run floor）
+    sector-theme.ts 扇区主题色板与背景纹理（每 3 层切换）
     progress.ts    存档数据模型与结算合并
   render/          Canvas 2D 渲染
     renderer.ts    棋盘、实体、提示、粒子与震屏
@@ -217,7 +222,7 @@ src/
   audio/sfx.ts     WebAudio 实时合成的音效（无音频资源）
   save/storage.ts  localStorage 读写与容错（存档 + 续玩快照）
   styles.css       视觉系统与响应式布局
-tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩、评级、续玩、回放、模拟、楼层预览）
+tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩、评级、续玩、回放、模拟、楼层预览、扇区主题）
 e2e/               Playwright E2E（桌面全流程与回放 + 移动端触控）
   helpers.ts       基于核心规则的确定性动作规划器（通关 / 失败路径）
 scripts/           balance-report.ts（npm run report）、floor-view.ts（npm run floor）、make-standalone.mjs（内联单文件构建）

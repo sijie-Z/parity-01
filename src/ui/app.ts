@@ -8,6 +8,7 @@ import { formatReplayFrame, replayRun, type ReplayFrame } from '../core/replay';
 import { isResumable } from '../core/resume';
 import { parseSeedCode, randomSeed, seedToCode } from '../core/rng';
 import { advanceFloor, applyAction, createRun, flip } from '../core/rules';
+import { sectorThemeFor } from '../core/sector-theme';
 import type { Action, GameEvent, Mode, ModuleId, RunState } from '../core/types';
 import { AmbientBackground } from '../render/ambient';
 import { Renderer } from '../render/renderer';
@@ -66,6 +67,7 @@ export class App {
 
   private readonly gameMode = byId('game-mode');
   private readonly gameSector = byId('game-sector');
+  private readonly gameTheme = byId('game-theme');
   private readonly hudScore = byId('hud-score');
   private readonly hudIntegrity = byId('hud-integrity');
   private readonly hudFlips = byId('hud-flips');
@@ -696,6 +698,9 @@ export class App {
     this.gameSector.textContent = daily
       ? `扇区 ${pad2(state.floorNumber)} / ${pad2(state.targetFloors ?? BALANCE.dailyFloors)}`
       : `扇区 ${pad2(state.floorNumber)}`;
+    const theme = sectorThemeFor(state.floorNumber);
+    this.gameTheme.textContent = `${theme.name} · ${theme.code}`;
+    document.body.dataset.sectorTheme = theme.id;
     this.hudScore.textContent = formatScore(state.score);
 
     this.hudIntegrity.replaceChildren();
@@ -1060,6 +1065,7 @@ export class App {
     this.state = null;
     this.resultRecorded = false;
     this.resultNewBest = false;
+    delete document.body.dataset.sectorTheme;
     this.renderer.stop();
     this.hideClearOverlay();
     this.hideHint();
@@ -1073,7 +1079,8 @@ export class App {
     const state = this.state;
     if (!state) return;
     const progress = state.targetFloors !== null ? ` / ${pad2(state.targetFloors)}` : '';
-    this.floorBanner.textContent = `SECTOR ${pad2(state.floorNumber)}${progress}`;
+    const theme = sectorThemeFor(state.floorNumber);
+    this.floorBanner.textContent = `SECTOR ${pad2(state.floorNumber)}${progress} · ${theme.code}`;
     this.floorBanner.classList.remove('show');
     void this.floorBanner.offsetWidth;
     this.floorBanner.classList.add('show');
