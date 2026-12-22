@@ -106,6 +106,24 @@ export function makeFloor(rows: string[], options: FloorOptions = {}): FloorStat
           tiles[cell] = { type: 'floor' };
           enemies.push({ id: enemyId++, kind: 'splitter', pos, parity: 1 });
           break;
+        case 'L':
+          tiles[cell] = { type: 'plate', linkId: 1, pressed: false };
+          break;
+        case 'M':
+          tiles[cell] = { type: 'plate', linkId: 2, pressed: false };
+          break;
+        case 'K':
+          tiles[cell] = { type: 'shutter', linkId: 1, open: false };
+          break;
+        case 'N':
+          tiles[cell] = { type: 'shutter', linkId: 2, open: false };
+          break;
+        case 'k':
+          tiles[cell] = { type: 'shutter', linkId: 1, open: true };
+          break;
+        case 'n':
+          tiles[cell] = { type: 'shutter', linkId: 2, open: true };
+          break;
         case '2':
           tiles[cell] = { type: 'portal', role: 'entry', pairId: 1, parity: 0 };
           break;

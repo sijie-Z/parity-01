@@ -24,6 +24,7 @@ export interface FloorSimulationRow {
   avgStatics: number;
   avgCapacitors: number;
   avgPortals: number;
+  avgPlates: number;
   avgGlitches: number;
   avgSentinels: number;
   avgSplitters: number;
@@ -72,6 +73,7 @@ function looksLikeFallback(floor: FloorState, floorNumber: number): boolean {
     params.enemies > 0 ||
     params.sentinels > 0 ||
     params.splitters > 0 ||
+    params.plates > 0 ||
     params.motes > 1;
   return emptyRoom && expectsStructures;
 }
@@ -99,6 +101,7 @@ export function runBalanceSimulation(options: SimulationOptions): SimulationRepo
       statics: 0,
       capacitors: 0,
       portals: 0,
+      plates: 0,
       glitches: 0,
       sentinels: 0,
       splitters: 0,
@@ -119,6 +122,7 @@ export function runBalanceSimulation(options: SimulationOptions): SimulationRepo
       totals.statics += floor.tiles.filter((tile) => tile.type === 'static').length;
       totals.capacitors += floor.tiles.filter((tile) => tile.type === 'capacitor').length;
       totals.portals += floor.tiles.filter((tile) => tile.type === 'portal' && tile.role === 'entry').length;
+      totals.plates += floor.tiles.filter((tile) => tile.type === 'plate').length;
       totals.glitches += floor.enemies.filter((enemy) => enemy.kind === 'glitch').length;
       totals.sentinels += floor.enemies.filter((enemy) => enemy.kind === 'sentinel').length;
       totals.splitters += floor.enemies.filter((enemy) => enemy.kind === 'splitter').length;
@@ -151,6 +155,7 @@ export function runBalanceSimulation(options: SimulationOptions): SimulationRepo
       avgStatics: totals.statics / seeds,
       avgCapacitors: totals.capacitors / seeds,
       avgPortals: totals.portals / seeds,
+      avgPlates: totals.plates / seeds,
       avgGlitches: totals.glitches / seeds,
       avgSentinels: totals.sentinels / seeds,
       avgSplitters: totals.splitters / seeds,
@@ -208,12 +213,12 @@ export function renderBalanceReport(report: SimulationReport): string {
   lines.push('## 每层平均指标');
   lines.push('');
   lines.push(
-    '| 层 | 尺寸 | 内墙 | 闸门 | 干扰格 | 电容 | 传送门 | 故障体 | 哨兵 | 分裂体 | 校验位 | 数据核 | 失血样本占比 | 平均失血 | 平均步数 | 平均翻转 |',
+    '| 层 | 尺寸 | 内墙 | 闸门 | 干扰格 | 电容 | 传送门 | 压力板 | 故障体 | 哨兵 | 分裂体 | 校验位 | 数据核 | 失血样本占比 | 平均失血 | 平均步数 | 平均翻转 |',
   );
-  lines.push('|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
+  lines.push('|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
   for (const row of report.rows) {
     lines.push(
-      `| ${row.floor} | ${floorSizeFor(row.floor)} | ${f1(row.avgInteriorWalls)} | ${f1(row.avgGates)} | ${f1(row.avgStatics)} | ${f1(row.avgCapacitors)} | ${f1(row.avgPortals)} | ${f1(row.avgGlitches)} | ${f1(row.avgSentinels)} | ${f1(row.avgSplitters)} | ${f1(row.avgShards)} | ${f1(row.avgMotes)} | ${pct(row.hpLossCount / row.samples)} | ${f2(row.avgHpLoss)} | ${f1(row.avgSteps)} | ${f1(row.avgWaits)} |`,
+      `| ${row.floor} | ${floorSizeFor(row.floor)} | ${f1(row.avgInteriorWalls)} | ${f1(row.avgGates)} | ${f1(row.avgStatics)} | ${f1(row.avgCapacitors)} | ${f1(row.avgPortals)} | ${f1(row.avgPlates)} | ${f1(row.avgGlitches)} | ${f1(row.avgSentinels)} | ${f1(row.avgSplitters)} | ${f1(row.avgShards)} | ${f1(row.avgMotes)} | ${pct(row.hpLossCount / row.samples)} | ${f2(row.avgHpLoss)} | ${f1(row.avgSteps)} | ${f1(row.avgWaits)} |`,
     );
   }
   lines.push('');

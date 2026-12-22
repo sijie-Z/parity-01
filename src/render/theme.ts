@@ -12,6 +12,8 @@ export const COLORS = {
   exitRgb: '201, 255, 94',
   portal: '#b48cff',
   portalRgb: '180, 140, 255',
+  linked: '#9fc2ff',
+  linkedRgb: '159, 194, 255',
   text: '#eaf2ff',
   muted: '#8595b4',
   dim: '#3d4b66',

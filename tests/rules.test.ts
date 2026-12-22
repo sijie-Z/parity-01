@@ -876,6 +876,140 @@ describe('phase portals', () => {
   });
 });
 
+describe('pressure plates and linked shutters', () => {
+  it('blocks movement and sight through a closed shutter', () => {
+    const floor = makeFloor(['######', '#SK.E#', '######']);
+    const state = makeRun(floor);
+    expect(previewMove(floor, 'right')).toMatchObject({ valid: false, reason: 'shutter' });
+    const blocked = applyAction(state, 'right');
+    expect(blocked.state).toBe(state);
+    expect(blocked.events).toEqual([{ type: 'blocked', reason: 'shutter', dir: 'right' }]);
+    expect(state.steps).toBe(0);
+
+    const corridor = makeFloor(['#######', '#S.K.E#', '#######']);
+    expect(hasLineOfSight(corridor, { x: 1, y: 1 }, { x: 5, y: 1 })).toBe(false);
+  });
+
+  it('presses a plate once and opens every shutter sharing its link id', () => {
+    const floor = makeFloor(['#########', '#SLK.MN.#', '#.K...E.#', '#########']);
+    const step = applyAction(makeRun(floor), 'right');
+    expect(step.state.floor.player.pos).toEqual({ x: 2, y: 1 });
+    expect(step.state.floor.tiles[1 * 9 + 2]).toMatchObject({ type: 'plate', pressed: true });
+    expect(step.state.floor.tiles[1 * 9 + 3]).toMatchObject({ type: 'shutter', linkId: 1, open: true });
+    expect(step.state.floor.tiles[2 * 9 + 2]).toMatchObject({ type: 'shutter', linkId: 1, open: true });
+    expect(step.state.floor.tiles[1 * 9 + 6]).toMatchObject({ type: 'shutter', linkId: 2, open: false });
+    expect(step.events).toContainEqual({
+      type: 'platePressed',
+      pos: { x: 2, y: 1 },
+      linkId: 1,
+      opened: [
+        { x: 3, y: 1 },
+        { x: 2, y: 2 },
+      ],
+    });
+
+    const through = applyAction(step.state, 'right');
+    expect(through.state.floor.player.pos).toEqual({ x: 3, y: 1 });
+    expect(through.events.some((event) => event.type === 'platePressed')).toBe(false);
+
+    const back = applyAction(through.state, 'left');
+    expect(back.state.floor.player.pos).toEqual({ x: 2, y: 1 });
+    expect(back.state.floor.tiles[1 * 9 + 2]).toMatchObject({ pressed: true });
+    expect(back.events.some((event) => event.type === 'platePressed')).toBe(false);
+  });
+
+  it('exposes plate presses and link ids in move previews', () => {
+    const floor = makeFloor(['#######', '#SLK.E#', '#######']);
+    expect(previewMove(floor, 'right')).toMatchObject({
+      valid: true,
+      pressesPlate: true,
+      opensLinkId: 1,
+    });
+    const pressed = applyAction(makeRun(floor), 'right').state;
+    expect(previewMove(pressed.floor, 'right')).toMatchObject({
+      valid: true,
+      pressesPlate: false,
+    });
+    expect(previewMove(pressed.floor, 'right').opensLinkId).toBeUndefined();
+
+    const back = applyAction(pressed, 'left');
+    expect(back.state.floor.player.pos).toEqual({ x: 1, y: 1 });
+    const previewPressedPlate = previewMove(back.state.floor, 'right');
+    expect(previewPressedPlate).toMatchObject({ valid: true, pressesPlate: false });
+    expect(previewPressedPlate.opensLinkId).toBeUndefined();
+  });
+
+  it('presses an unpressed plate when waiting on it', () => {
+    const floor = makeFloor(['#######', '#S.K.E#', '#######']);
+    floor.tiles[1 * 7 + 1] = { type: 'plate', linkId: 1, pressed: false };
+    const waited = applyAction(makeRun(floor), 'wait');
+    expect(waited.state.floor.tiles[1 * 7 + 1]).toMatchObject({ type: 'plate', pressed: true });
+    expect(waited.state.floor.tiles[1 * 7 + 3]).toMatchObject({ type: 'shutter', open: true });
+    expect(waited.events).toContainEqual({
+      type: 'platePressed',
+      pos: { x: 1, y: 1 },
+      linkId: 1,
+      opened: [{ x: 3, y: 1 }],
+    });
+    const again = applyAction(waited.state, 'wait');
+    expect(again.events.some((event) => event.type === 'platePressed')).toBe(false);
+  });
+
+  it('reports an empty opening list when a plate has no linked shutters', () => {
+    const floor = makeFloor(['########', '#SL.N.E#', '########']);
+    const result = applyAction(makeRun(floor), 'right');
+    expect(result.state.floor.tiles[1 * 8 + 2]).toMatchObject({ type: 'plate', pressed: true });
+    expect(result.state.floor.tiles[1 * 8 + 4]).toMatchObject({
+      type: 'shutter',
+      linkId: 2,
+      open: false,
+    });
+    expect(result.events).toContainEqual({
+      type: 'platePressed',
+      pos: { x: 2, y: 1 },
+      linkId: 1,
+      opened: [],
+    });
+  });
+
+  it('blocks sentinel sight through a closed shutter and fires through an open one', () => {
+    const closed = makeFloor(['#######', '#t.K.S#', '#######']);
+    expect(hasLineOfSight(closed, { x: 1, y: 1 }, { x: 5, y: 1 })).toBe(false);
+    const open = makeFloor(['#######', '#t.k.S#', '#######']);
+    expect(hasLineOfSight(open, { x: 1, y: 1 }, { x: 5, y: 1 })).toBe(true);
+
+    const blocked = applyAction(makeRun(closed), 'wait');
+    expect(blocked.events.some((event) => event.type === 'hurt' && event.source === 'sentinel')).toBe(false);
+    const hit = applyAction(makeRun(open), 'wait');
+    expect(hit.events).toContainEqual({
+      type: 'hurt',
+      pos: { x: 5, y: 1 },
+      amount: 1,
+      source: 'sentinel',
+      remaining: 3,
+    });
+  });
+
+  it('blocks glitches with a closed shutter and lets them pass an open one', () => {
+    const closed = makeFloor(['#######', '#S.K.g#', '#######']);
+    const stuck = applyAction(makeRun(closed), 'wait');
+    expect(stuck.state.floor.enemies[0]!.pos).toEqual({ x: 5, y: 1 });
+
+    const open = makeFloor(['#######', '#S.k.g#', '#######']);
+    const moved = applyAction(makeRun(open), 'wait');
+    expect(moved.state.floor.enemies[0]!.pos).toEqual({ x: 4, y: 1 });
+  });
+
+  it('never lets splitter children spawn onto linked shutters', () => {
+    const floor = makeFloor(['#####', '#.K.#', '#.q.#', '#.S.#', '#####']);
+    const result = applyAction(makeRun(floor), 'up');
+    expect(result.state.floor.enemies).toEqual([
+      { id: 3001, kind: 'glitch', pos: { x: 3, y: 2 }, parity: 0 },
+      { id: 3002, kind: 'glitch', pos: { x: 2, y: 3 }, parity: 1 },
+    ]);
+  });
+});
+
 describe('daily run creation', () => {
   it('creates a playable daily run with shared counters', () => {
     const run: RunState = createRun({ mode: 'daily', dayKey: '2026-12-19' });

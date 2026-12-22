@@ -1,7 +1,18 @@
 import { MODULE_IDS } from './modules';
 import type { Action, ModuleId, RunState } from './types';
 
-const TILE_TYPES = new Set(['void', 'wall', 'floor', 'gate', 'static', 'capacitor', 'portal', 'exit']);
+const TILE_TYPES = new Set([
+  'void',
+  'wall',
+  'floor',
+  'gate',
+  'static',
+  'capacitor',
+  'portal',
+  'plate',
+  'shutter',
+  'exit',
+]);
 const MODULE_SET = new Set<string>(MODULE_IDS);
 const ACTION_SET = new Set<string>(['up', 'down', 'left', 'right', 'wait']);
 const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -128,6 +139,17 @@ export function normalizeRunState(raw: unknown): RunState | null {
       if (!isInt(tile.pairId) || tile.pairId < 1 || tile.pairId > 99) return null;
       if (tile.role === 'entry' && tile.parity === undefined) return null;
     } else if (tile.role !== undefined || tile.pairId !== undefined) {
+      return null;
+    }
+    if (tile.type === 'plate') {
+      if (!isInt(tile.linkId) || tile.linkId < 1 || tile.linkId > 99) return null;
+      if (tile.pressed !== undefined && typeof tile.pressed !== 'boolean') return null;
+      if (tile.open !== undefined) return null;
+    } else if (tile.type === 'shutter') {
+      if (!isInt(tile.linkId) || tile.linkId < 1 || tile.linkId > 99) return null;
+      if (tile.open !== undefined && typeof tile.open !== 'boolean') return null;
+      if (tile.pressed !== undefined) return null;
+    } else if (tile.linkId !== undefined || tile.pressed !== undefined || tile.open !== undefined) {
       return null;
     }
   }

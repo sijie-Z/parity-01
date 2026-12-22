@@ -74,4 +74,48 @@ describe('solver', () => {
     expect(result.solved).toBe(true);
     expect(result.path).toEqual(['right', 'right', 'right']);
   });
+
+  it('opens a linked shutter by stepping on its pressure plate first', () => {
+    const floor = makeFloor(['#######', '#SLK.E#', '#######']);
+    const result = solveFloor(floor, 0);
+    expect(result.solved).toBe(true);
+    expect(result.path).toEqual(['right', 'right', 'right', 'right']);
+
+    const sealed = makeFloor(['#######', '#S.K.E#', '#######']);
+    expect(solveFloor(sealed, 0).solved).toBe(false);
+  });
+
+  it('takes a detour to reach a plate that unlocks the only corridor', () => {
+    const floor = makeFloor(['#######', '#S.K.E#', '#.#.#.#', '#.L.#.#', '#######']);
+    const result = solveFloor(floor, 0);
+    expect(result.solved).toBe(true);
+    expect(result.path.length).toBeGreaterThan(4);
+
+    const noPlate = makeFloor(['#######', '#S.K.E#', '#.#.#.#', '#...#.#', '#######']);
+    expect(solveFloor(noPlate, 0).solved).toBe(false);
+  });
+
+  it('keeps two plate links independent and requires both plates when both block the way', () => {
+    const both = makeFloor(['###########', '#SLK.MN..E#', '###########']);
+    const result = solveFloor(both, 0);
+    expect(result.solved).toBe(true);
+    expect(result.path).toEqual(Array.from({ length: 8 }, () => 'right'));
+
+    const missingPlate = makeFloor(['##########', '#SLK..N.E#', '##########']);
+    expect(solveFloor(missingPlate, 0).solved).toBe(false);
+  });
+
+  it('respects shutters that start open or plates that start pressed', () => {
+    const openShutter = makeFloor(['#######', '#S.k.E#', '#######']);
+    const openResult = solveFloor(openShutter, 0);
+    expect(openResult.solved).toBe(true);
+    expect(openResult.path).toEqual(['right', 'right', 'right', 'right']);
+
+    const pressedPlate = makeFloor(['#######', '#SLK.E#', '#######']);
+    pressedPlate.tiles[1 * 7 + 2] = { type: 'plate', linkId: 1, pressed: true };
+    pressedPlate.tiles[1 * 7 + 3] = { type: 'shutter', linkId: 1, open: false };
+    const pressedResult = solveFloor(pressedPlate, 0);
+    expect(pressedResult.solved).toBe(true);
+    expect(pressedResult.path).toEqual(['right', 'right', 'right', 'right']);
+  });
 });
