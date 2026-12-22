@@ -7,6 +7,7 @@ import { applyRunResult, defaultSave } from '../src/core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../src/core/rating';
 import { parseSeedCode } from '../src/core/rng';
 import { createRun } from '../src/core/rules';
+import { TRIALS } from '../src/core/trials';
 import {
   buildDailyPlan,
   FIXED_DAY_KEY,
@@ -32,6 +33,62 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#seed-input')).toHaveValue('');
     await expect(page.locator('#screen-game')).toBeHidden();
     await expect(page.locator('#touch-controls')).toBeHidden();
+  });
+
+  test('plays a handcrafted trial and records best steps and flips', async ({ page }) => {
+    const trial = TRIALS[0]!;
+    const run = createRun({ mode: 'trial', trialId: trial.id });
+    const actions = planFloorClear(run);
+    expect(actions).not.toBeNull();
+    const expectedSteps = actions!.length;
+    const expectedFlips = actions!.filter((action) => action === 'wait').length;
+
+    await page.goto('/');
+    const cards = page.locator('#trials-list .trial-card');
+    await expect(cards).toHaveCount(5);
+    const card = page.locator(`.trial-card[data-trial="${trial.id}"]`);
+    await expect(card).toContainText('双闸初试');
+    await expect(card).toContainText('尚未通过');
+    await card.locator('.trial-btn').click();
+
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('试炼模式');
+    await expect(page.locator('#game-sector')).toHaveText('试炼 01 · 双闸初试');
+    await expect(page.locator('#game-theme')).toHaveText('深空 · SPACE');
+    await pressActions(page, actions!);
+
+    await expect(page.locator('#clear-overlay')).toBeVisible();
+    await expect(page.locator('#clear-kicker')).toHaveText('TRIAL CLEAR');
+    await expect(page.locator('#clear-title')).toHaveText('试炼完成');
+    await expect(page.locator('#btn-next-label')).toHaveText('查看结算');
+    await page.click('#btn-next-floor');
+
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#result-kicker')).toHaveText('TRIAL 01 · 双闸初试');
+    await expect(page.locator('#result-title')).toHaveText('试炼通过');
+    await expect(page.locator('#result-rating')).toBeHidden();
+    await expect(page.locator('#result-trial')).toBeVisible();
+    await expect(page.locator('#trial-steps')).toHaveText(String(expectedSteps));
+    await expect(page.locator('#trial-flips')).toHaveText(String(expectedFlips));
+    await expect(page.locator('#trial-best-steps')).toHaveText(String(expectedSteps));
+    await expect(page.locator('#trial-best-flips')).toHaveText(String(expectedFlips));
+    await expect(page.locator('#trial-best-steps-new')).toBeVisible();
+    await expect(page.locator('#trial-best-flips-new')).toBeVisible();
+    await expect(page.locator('#result-seed')).toBeHidden();
+    await expect(page.locator('#result-modules')).toBeHidden();
+    await expect(page.locator('#btn-replay')).toHaveText('再试一次');
+
+    const save = await readSave(page);
+    expect(save?.progress.trials[trial.id]).toEqual({
+      bestSteps: expectedSteps,
+      bestFlips: expectedFlips,
+    });
+
+    await page.click('#btn-back');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(card).toHaveAttribute('data-cleared', 'true');
+    await expect(card).toContainText(`最少步数 ${expectedSteps} · 最少翻转 ${expectedFlips}`);
+    await expect(card.locator('.trial-btn')).toHaveText('再次挑战');
   });
 
   test('clears the full daily run via real keyboard input and persists the streak', async ({ page }) => {

@@ -343,6 +343,7 @@ export interface StoredSave {
     totalRuns: number;
     totalWins: number;
     totalKills: number;
+    trials: Record<string, { bestSteps: number; bestFlips: number }>;
     achievements: string[];
   };
 }

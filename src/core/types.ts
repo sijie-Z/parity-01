@@ -1,5 +1,7 @@
+import type { TrialId } from './trials';
+
 export type Parity = 0 | 1;
-export type Mode = 'daily' | 'free';
+export type Mode = 'daily' | 'free' | 'trial';
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export type Action = Direction | 'wait';
 export type TileType =
@@ -100,6 +102,8 @@ export interface RunState {
   mode: Mode;
   seed: number;
   dayKey: string | null;
+  /** Handcrafted trial id for trial runs; null for daily and free runs. */
+  trialId: TrialId | null;
   floorNumber: number;
   targetFloors: number | null;
   floor: FloorState;

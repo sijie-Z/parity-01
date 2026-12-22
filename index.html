@@ -157,6 +157,17 @@
               </details>
             </section>
 
+            <section class="trials" aria-labelledby="trials-title">
+              <div class="trials-head">
+                <div>
+                  <p class="mode-kicker">TRIALS</p>
+                  <h2 id="trials-title">试炼模式</h2>
+                </div>
+                <p class="trials-note">5 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转</p>
+              </div>
+              <ol id="trials-list" class="trials-list" aria-label="试炼关卡"></ol>
+            </section>
+
             <footer class="title-foot">
               <span>v0.4.0 · MIT License</span>
               <span class="sep">/</span>
@@ -436,6 +447,27 @@
             </div>
 
             <div id="result-achievements" class="result-achievements" hidden></div>
+
+            <div id="result-trial" class="result-trial" hidden>
+              <div class="trial-stat">
+                <span>本次步数</span>
+                <b id="trial-steps">0</b>
+              </div>
+              <div class="trial-stat">
+                <span>本次翻转</span>
+                <b id="trial-flips">0</b>
+              </div>
+              <div class="trial-stat">
+                <span>最少步数</span>
+                <b id="trial-best-steps">—</b>
+                <i id="trial-best-steps-new" class="trial-new" hidden>新纪录</i>
+              </div>
+              <div class="trial-stat">
+                <span>最少翻转</span>
+                <b id="trial-best-flips">—</b>
+                <i id="trial-best-flips-new" class="trial-new" hidden>新纪录</i>
+              </div>
+            </div>
 
             <div class="result-score">
               <span>最终得分</span>

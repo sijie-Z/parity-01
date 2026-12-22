@@ -183,6 +183,7 @@ export function makeRun(floor: FloorState, overrides: Partial<RunState> = {}): R
     mode: 'free',
     seed: 123456,
     dayKey: null,
+    trialId: null,
     floorNumber: floor.index,
     targetFloors: null,
     floor,

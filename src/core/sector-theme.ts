@@ -92,3 +92,7 @@ export function sectorThemeIndex(floorNumber: number): number {
 export function sectorThemeFor(floorNumber: number): SectorTheme {
   return SECTOR_THEMES[sectorThemeIndex(floorNumber)]!;
 }
+
+export function sectorThemeById(id: SectorThemeId): SectorTheme {
+  return SECTOR_THEMES.find((theme) => theme.id === id) ?? SECTOR_THEMES[0]!;
+}

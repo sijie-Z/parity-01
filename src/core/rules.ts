@@ -13,6 +13,7 @@ import {
   startFlipsFor,
 } from './modules';
 import { randomSeed } from './rng';
+import { buildTrialFloor, isTrialId, trialById, TRIALS, type TrialId } from './trials';
 import type {
   Action,
   BlockReason,
@@ -121,18 +122,23 @@ export interface CreateRunOptions {
   mode: Mode;
   seed?: number;
   dayKey?: string | null;
+  trialId?: TrialId;
 }
 
 export function createRun(options: CreateRunOptions): RunState {
   const mode = options.mode;
+  const trial =
+    mode === 'trial' ? trialById(isTrialId(options.trialId) ? options.trialId : TRIALS[0]!.id) : null;
   const dayKey = mode === 'daily' ? (options.dayKey ?? localDayKey()) : null;
-  const seed = mode === 'daily' ? seedForDay(dayKey!) : (options.seed ?? randomSeed()) >>> 0;
-  const floor = generateFloor(seed, 1);
+  const seed =
+    mode === 'daily' ? seedForDay(dayKey!) : trial ? trial.seed : (options.seed ?? randomSeed()) >>> 0;
+  const floor = trial ? buildTrialFloor(trial) : generateFloor(seed, 1);
   return {
     version: 1,
     mode,
     seed,
     dayKey,
+    trialId: trial ? trial.id : null,
     floorNumber: 1,
     targetFloors: targetFloorsFor(mode),
     floor,

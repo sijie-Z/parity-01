@@ -40,10 +40,10 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（189 项）
+npm test               # 仅单元测试（202 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（14 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（15 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
 npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor 或 --help）
 npm run size           # 构建体积预算检查（先 build；支持 --budget <文件> 或 --help）
@@ -105,3 +105,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-22：D5 性能与体积预算 —— 新增 `core/size-budget.ts`（`evaluateSizeBudget` / `formatSizeReport` / `formatBytes`）、`scripts/size-check.ts` 与 `scripts/size-budget.json`；`npm run size` 检查 JS / CSS / `play.html` 的原始与 gzip 大小（预算 110/34、52/12、200/56 KB，当前均在 82% 以下或附近），超限退出码 1；CI `build` 检查自动运行 `npm run size`；单元测试 168 项。
 - 2026-12-22：B5 成就系统 —— 新增 `core/achievements.ts`（8 项成就：初次稳定 / 一尘不染 / 零翻转 / 故障克星 / 七日不断 / 深潜者 / S 级回路 / 钢铁回路）与 `earnedAchievements`；`Progress` 新增 `bestFreeFloor` / `totalKills` / `achievements`（`normalizeSave` 白名单过滤去重并兼容旧存档）；标题页可折叠成就卡片 `#achievements`、结算页新解锁徽章 `#result-achievements`；`play.html` 178.2 KB；单元测试 176 项、E2E 14 项。
 - 2026-12-22：A5 压力板 / 联动闸门 —— 新增 `plate` 与 `shutter` 图块（`linkId` / `pressed` / `open`）：落入压力板（含原地翻转）永久开启同编号全部联动闸门；关闭时挡玩家 / 故障体 / 哨兵视线；第 3–5 层 1 组、第 6 层起 2 组；求解器状态加入联动位掩码；`platePressed` 事件与 `plate` 音效，联动色 `#9fc2ff`；`npm run floor` 新字符 `L/M/K/N/k/n`、`npm run report` 压力板列；`play.html` 186.0 KB；单元测试 189 项、E2E 14 项。
+- 2026-12-23：E2 试炼模式 —— 新增 `core/trials.ts`：5 张手作小地图（双闸初试 / 干扰回廊 / 相位跃迁 / 联动闸室 / 零一终局）与地图 DSL 解析器；`Mode` 新增 `'trial'`、`RunState.trialId`；`Progress.trials` 记录 `bestSteps` / `bestFlips`（`normalizeSave` 兼容旧存档）；标题页 5 卡片试炼入口、`#result-trial` 结算块与「新纪录」，续玩 / 回放 / 分享 / 成就适配；体积预算上调至 120/38、56/12、220/62 KB（`play.html` 198.8 KB）；单元测试 202 项、E2E 15 项。

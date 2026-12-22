@@ -2,6 +2,37 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-23 · E2 试炼模式（手作关卡） — 5 张固定小地图与本地最佳
+
+### 做了什么
+
+- **试炼核心 `src/core/trials.ts`**：定义 `TRIALS`（5 张手作小地图，各自带 `TrialId`、索引、名称、简介、固定种子、扇区主题与字符地图）——双闸初试 7×7（两扇闸门 + 一次翻转）、干扰回廊 7×7（干扰区 / 电容 / 校验位与故障体）、相位跃迁 7×7（传送门连跳）、联动闸室 9×9（压力板 + 联动闸门 + 校验位）、零一终局 9×9（综合机关 + 哨兵）；`buildTrialFloor(trial)` 地图 DSL 解析器支持全部图块字符（`S E # . 0 1 x y c d a m g h s t p q 2 3 4 5 L M K N k n`），校验尺寸、行宽、未知字符、起点 / 出口与至少一枚校验位；`trialFlipsUsed(state)` 统计本层消耗的原地翻转；`runTheme(state)` 为试炼返回试炼主题、其余模式走 `sectorThemeFor(floorNumber)`；`isTrialId` / `trialById` 查询辅助。
+- **模式与规则**：`Mode` 新增 `'trial'`、`RunState` 新增 `trialId: TrialId | null`；`targetFloorsFor('trial') === 1`；`createRun({ mode: 'trial', trialId })` 用试炼种子与 `buildTrialFloor` 直接建局（单层目标、无强化模块），非法 `trialId` 回退第一张。
+- **进度与存档**：`Progress.trials: Partial<Record<TrialId, TrialRecord>>`（`{ bestSteps, bestFlips }`），`applyRunResult` 仅试炼通关时按最小值更新；`normalizeSave` 按已知 `TrialId` 白名单逐项校验并兼容旧存档；`defaultSave` 增加 `trials: {}`。
+- **续玩 / 回放 / 分享 / 成就**：`normalizeRunState` 接受 `trial` 模式（`trialId` 合法、`dayKey` 为 `null`、`targetFloors === 1`），旧快照缺 `trialId` 补 `null`；`isResumable` 试炼与自由模式始终可续；`replayRun` 传入 `trialId`，`formatReplayFrame` 为试炼输出「起点 · 试炼」「试炼完成」「试炼通过 · 结算」「试炼中断」；`buildShareText` 为试炼输出专属 3 行文案；`earnedAchievements` 的 `first-stable` 仅限每日通关（试炼通关不解锁），通用清层 / 击破类成就照常计入。
+- **界面（`ui/app.ts` / `index.html` / `styles.css`）**：标题页底部新增「试炼模式」区域（`#trials-list`，5 张 `.trial-card`：`TRIAL 0N` + 名称、简介、本地最佳步数 / 翻转或「尚未通过」、开始试炼 / 再次挑战，已通关带 `data-cleared`）；新增 `beginRun` 统一开局、`startTrial(trialId)`；HUD 显示「试炼模式」胶囊（`.is-trial`）与 `试炼 0N · 名称`，棋盘 `aria-label` 为试炼名；清层面板 `TRIAL CLEAR · 试炼完成`；结算页新增 `#result-trial`（本次 / 最佳步数与翻转，刷新最佳加 `is-new` 与「新纪录」），隐藏评级、种子与模块区，主按钮「再试一次」；渲染器与 HUD 主题改用 `runTheme(state)`；移动端压缩顶栏间距与主题标签字号，修复 390px 下试炼标题溢出。
+- **体积预算**：因试炼内容导致 JS / 单文件逼近原预算上限，在 `scripts/size-budget.json` 显式上调为 JS 120 / 38 KB、CSS 56 / 12 KB、单文件 `play.html` 220 / 62 KB（保留约 10% 余量）。
+- **测试与文档**：新增 `tests/trials.test.ts` 12 项（元数据、全部图块解析与非法地图、建局、主题与翻转统计、5 关真实可通关、回放 / 分享、最佳成绩合并与归一化、续玩校验、成就边界）；更新 `tests/helpers.ts` / `progress.test.ts` / `storage.test.ts` / `sector-theme.test.ts`；E2E 新增试炼通关并记录最佳成绩的桌面用例（15 项）；README、`ARCHITECTURE.md`、`ROADMAP.md`、`CHANGELOG.md`、`CLAUDE.md` 同步。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 E2：给游戏补一组不依赖随机生成、可反复刷最优解的手作关卡，既适合新玩家分步认识机关，也给老玩家「最少步数 / 最少翻转」的挑战目标。5 张图分别对应闸门、干扰区 / 电容 / 故障体、传送门、压力板联动与综合机制，难度递进。
+- 试炼作为独立 `Mode` 而不是自由种子特例：单层目标、无模块、主题可单独指定，进度记录与分享 / 回放 / 续玩校验都有清晰的模式分支；`buildTrialFloor` 复用同一套规则状态，手作地图也要通过真实 `applyAction` 规划验证可通关。
+- `runTheme(state)` 把「当前主题」从纯层号查找提升为状态驱动，避免渲染器与 UI 在试炼里各自判断；`trialFlipsUsed` 用初始翻转数减剩余翻转数，简单且不额外记录状态。
+- 体积预算显式上调而不是压缩试炼内容：试炼新增的 5 张地图、解析器与卡片/结算 UI 属于真实功能增量；上调后三项仍保持约 10% 余量，继续由 CI 的 `build` 检查守门。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；18 个测试文件 / **202 项**单元测试全绿；覆盖率语句 94.01%、分支 89.68%、函数 96.23%、行 97.05%（`core/trials.ts` 语句 / 函数 / 行 100%、分支 97.95%）。
+- `npm run build && npm run size`：`play.html` 198.8 KB（gzip 53.3 KB）；体积预算 3/3 通过——JS 109.1 / 33.1 KB（91% / 87%）、CSS 49.9 / 10.3 KB（89% / 86%）、单文件 198.8 / 53.3 KB（90% / 86%），累计 gzip 96.7 KB。
+- `npm run test:e2e`：**15 项**全部通过（47.8s）；新增试炼用例用规划器打通「双闸初试」，核对 5 张卡片、HUD「试炼模式」「试炼 01 · 双闸初试」、`TRIAL CLEAR · 试炼完成`、结算 `#result-trial` 本次 / 最佳成绩与「新纪录」、种子与模块行隐藏、「再试一次」、存档 `progress.trials.gates` 与返回标题后的 `data-cleared` / 最佳文案 / 「再次挑战」；原每日 6 层、回放、存档、日历、设置与离线单文件用例全部保持通过。
+- 浏览器实测（开发服务器）：1280×800 标题页试炼区 5 卡片无横向溢出（scrollWidth 1270 / 1280）；点击「双闸初试」进入试炼，HUD 显示「试炼模式」「试炼 01 · 双闸初试」「深空 · SPACE」，按真实动作序列 9 步 / 1 次翻转通关，弹出 `TRIAL CLEAR · 试炼完成`；结算页显示 `TRIAL 01 · 双闸初试`、「试炼通过」、本次 / 最佳 9 步 1 翻转与「新纪录」、得分 550，种子与模块区隐藏，按钮为「再试一次 / 重放本局 / 复制战绩 / 返回标题」；返回标题后卡片显示「最少步数 9 · 最少翻转 1」与「再次挑战」，存档 `progress.trials.gates = { bestSteps: 9, bestFlips: 1 }`；试炼 05「零一终局」紫晶主题棋盘渲染正常；390×844 标题页试炼卡片两列无横向溢出（scrollWidth 390，卡片宽 162px），试炼 05 游戏顶栏在样式微调后无溢出（主题标签右缘 345）；控制台无报错。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**E3** 可选环境音 → **C3** 英文界面（i18n）→ **A6** 手作教学层 → **C4** PWA / 离线可玩 → **D6** 升级 TypeScript 7。
+- 当前 `Unreleased` 包含 B4、D3、C2、A4、E1、D5、B5、A5、E2 共 9 项；v0.4.0 已发布，当前内容量足以切 `release/v0.5.0`，建议下次或近期择机发布。
+
 ## 2026-12-22 · A5 一次性压力板与联动闸门 — 踩下开关，永久开路
 
 ### 做了什么

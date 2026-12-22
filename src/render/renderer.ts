@@ -1,6 +1,7 @@
 import { CARDINALS, DIR_VECTORS, idx, manhattan } from '../core/grid';
 import { flip, hasLineOfSight, previewMove } from '../core/rules';
-import { sectorThemeFor, type SectorTheme } from '../core/sector-theme';
+import type { SectorTheme } from '../core/sector-theme';
+import { runTheme } from '../core/trials';
 import type { Enemy, FloorState, GameEvent, Item, Parity, Pos, RunState, Tile } from '../core/types';
 import { ParticleSystem } from './particles';
 import { COLORS, FONT_DISPLAY, FONT_MONO, parityAlpha, parityColor } from './theme';
@@ -514,7 +515,7 @@ export class Renderer {
     const boardH = floor.height * g.cell;
     const nextParity = flip(floor.player.parity);
     const framePad = Math.max(6, g.cell * 0.22);
-    const theme = sectorThemeFor(state.floorNumber);
+    const theme = runTheme(state);
 
     // Frame plate tinted by the sector palette, with accent corner braces.
     const plateX = boardX - framePad;

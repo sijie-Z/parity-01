@@ -1,11 +1,17 @@
 import { earnedAchievements, isAchievementId, type AchievementId } from './achievements';
 import { nextStreak } from './daily';
+import { isTrialId, trialFlipsUsed, type TrialId } from './trials';
 import type { RunState } from './types';
 
 export interface Settings {
   sound: boolean;
   reducedMotion: boolean;
   highContrast: boolean;
+}
+
+export interface TrialRecord {
+  bestSteps: number;
+  bestFlips: number;
 }
 
 export interface Progress {
@@ -17,6 +23,7 @@ export interface Progress {
   totalRuns: number;
   totalWins: number;
   totalKills: number;
+  trials: Partial<Record<TrialId, TrialRecord>>;
   achievements: AchievementId[];
 }
 
@@ -39,6 +46,7 @@ export function defaultSave(): SaveData {
       totalRuns: 0,
       totalWins: 0,
       totalKills: 0,
+      trials: {},
       achievements: [],
     },
   };
@@ -69,6 +77,16 @@ export function applyRunResult(save: SaveData, state: RunState): SaveData {
   } else if (state.mode === 'free') {
     next.progress.bestFree = Math.max(next.progress.bestFree, state.score);
     next.progress.bestFreeFloor = Math.max(next.progress.bestFreeFloor, state.floorNumber);
+  } else if (state.mode === 'trial' && state.phase === 'won' && state.trialId && isTrialId(state.trialId)) {
+    const steps = Math.max(0, Math.floor(state.steps));
+    const flips = trialFlipsUsed(state);
+    const previous = next.progress.trials[state.trialId];
+    next.progress.trials[state.trialId] = previous
+      ? {
+          bestSteps: Math.min(previous.bestSteps, steps),
+          bestFlips: Math.min(previous.bestFlips, flips),
+        }
+      : { bestSteps: steps, bestFlips: flips };
   }
 
   const owned = new Set<AchievementId>(next.progress.achievements);
@@ -120,6 +138,23 @@ export function normalizeSave(raw: unknown): SaveData {
     }
   }
 
+  const trialsRaw = isRecord(progress.trials) ? progress.trials : {};
+  const trials: Partial<Record<TrialId, TrialRecord>> = {};
+  for (const [key, value] of Object.entries(trialsRaw)) {
+    if (!isTrialId(key) || !isRecord(value)) continue;
+    const { bestSteps, bestFlips } = value;
+    if (
+      typeof bestSteps === 'number' &&
+      Number.isInteger(bestSteps) &&
+      bestSteps >= 0 &&
+      typeof bestFlips === 'number' &&
+      Number.isInteger(bestFlips) &&
+      bestFlips >= 0
+    ) {
+      trials[key] = { bestSteps, bestFlips };
+    }
+  }
+
   return {
     version: 1,
     settings: {
@@ -136,6 +171,7 @@ export function normalizeSave(raw: unknown): SaveData {
       totalRuns: Math.floor(nonNegativeNumber(progress.totalRuns, 0)),
       totalWins: Math.floor(nonNegativeNumber(progress.totalWins, 0)),
       totalKills: Math.floor(nonNegativeNumber(progress.totalKills, 0)),
+      trials,
       achievements,
     },
   };

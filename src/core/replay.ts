@@ -33,6 +33,7 @@ export function replayRun(source: RunState): ReplayFrame[] {
     mode: source.mode,
     seed: source.seed,
     dayKey: source.mode === 'daily' ? source.dayKey : null,
+    trialId: source.mode === 'trial' ? (source.trialId ?? undefined) : undefined,
   });
   const frames: ReplayFrame[] = [{ kind: 'start', action: null, module: null, state: current, events: [] }];
 
@@ -64,18 +65,19 @@ export function replayRun(source: RunState): ReplayFrame[] {
 
 /** Short Chinese caption for a replay frame, used by the replay control bar. */
 export function formatReplayFrame(frame: ReplayFrame): string {
+  const trial = frame.state.mode === 'trial';
   if (frame.kind === 'start') {
-    return `起点 · 扇区 ${pad2(frame.state.floorNumber)}`;
+    return trial ? '起点 · 试炼' : `起点 · 扇区 ${pad2(frame.state.floorNumber)}`;
   }
   if (frame.kind === 'advance') {
-    if (frame.state.phase === 'won') return '回路稳定 · 结算';
+    if (frame.state.phase === 'won') return trial ? '试炼通过 · 结算' : '回路稳定 · 结算';
     const module = frame.module ? ` · 装配${MODULES[frame.module].name}` : '';
     return `进入扇区 ${pad2(frame.state.floorNumber)}${module}`;
   }
   const action = ACTION_LABELS[frame.action ?? 'wait'];
-  if (frame.state.phase === 'gameOver') return `${action} · 信号中断`;
+  if (frame.state.phase === 'gameOver') return `${action} · ${trial ? '试炼中断' : '信号中断'}`;
   if (frame.state.phase === 'floorClear') {
-    return `${action} · 扇区 ${pad2(frame.state.floorNumber)} 清除`;
+    return trial ? `${action} · 试炼完成` : `${action} · 扇区 ${pad2(frame.state.floorNumber)} 清除`;
   }
   return `${action} · 扇区 ${pad2(frame.state.floorNumber)}`;
 }
