@@ -1,6 +1,6 @@
 # 架构设计
 
-> 适用版本：v0.4.0（2026-12-21） + Unreleased（B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题）
+> 适用版本：v0.4.0（2026-12-21） + Unreleased（B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算）
 
 ## 1. 目标与约束
 
@@ -182,6 +182,7 @@ flowchart LR
 - 同一份内联 HTML 写入三处：`dist/index.html`（GitHub Pages / 静态托管 / Release zip）、`dist/play.html` 与仓库根目录 `play.html`（直接双击离线运行）。根目录 `play.html` 标记为 `linguist-generated` 且被 Prettier 忽略，由每次 `npm run build` 覆盖更新。
 - 根目录 `index.html` 是 Vite 源码入口（`<script type="module" src="/src/main.ts">`），在 `file://` 下浏览器会以 CORS 拦截模块脚本与样式；因此它包含一段 `id="file-redirect"` 的内联脚本：当 `location.protocol === 'file:'` 时跳转到 `./play.html`。单文件产物会移除该脚本，避免自我跳转循环。
 - `file://` 下 Chromium 仍允许 `localStorage`，续玩与存档可用；`navigator.clipboard` 不可用时 `copyText` 自动回退到 `execCommand('copy')`。
+- **体积预算**：`core/size-budget.ts` 提供纯函数 `evaluateSizeBudget` / `formatSizeReport` / `formatBytes`；`scripts/size-check.ts`（`npm run size`，可选 `--budget <文件>`）读取 `dist/assets/*.js`、`*.css` 与 `dist/play.html` 的原始 / gzip 大小，对照 `scripts/size-budget.json` 的预算（JS 110 / 34 KB、CSS 52 / 12 KB、单文件 200 / 56 KB），输出含占比的表格，超限时列出差值并以退出码 1 结束。CI 的 `build` 检查在 `npm run build` 后运行 `npm run size`，预算超限会阻断合并。
 
 ## 7. UI 状态机与输入
 
@@ -255,8 +256,9 @@ flowchart LR
 - `tests/simulate.test.ts`：确定性、早期楼层 100% 可解且 0 兜底、按层平均配置（闸门 / 传送门 / 故障体 / 哨兵 / 分裂体 / 校验位）与深层分裂体均值、参数钳制、Markdown 报告结构（含传送门列）与行数（describe 级超时 30s）。
 - `tests/floor-view.test.ts`：全部地图字符渲染（含 `2/3/4/5` 传送门）、`void` 与已收集物品、路径箭头格式、4 层预览的确定性与统计、10 层 13×13 与分裂体 / 传送门数量、预算不足时的不可解输出。
 - `tests/sector-theme.test.ts`：每 3 层切换主题与 4 档循环（1–12 层及 13/16/19/22 层）、非法层数（0 / 负数 / NaN / Infinity / 小数）钳制、四组色板与纹理互异且 `accent` 与 `accentRgb` 一致。
+- `tests/size-budget.test.ts`：字节格式化、全部通过时的统计与报告文案、原始与 gzip 同时超限时逐项差值、仅 gzip 超限、缺失 / 重复测量与非法预算限值的报错。
 
-当前共 **163 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（E1 后实测语句 92.71%、分支 88.80%、函数 95.28%、行 96.24%）。
+当前共 **168 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（D5 后实测语句 92.98%、分支 88.94%、函数 95.67%、行 96.39%）。
 
 ### E2E（Playwright）
 
@@ -266,7 +268,7 @@ flowchart LR
 - `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层，核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、HUD 主题标签（第 1–3 层「深空 · SPACE」、第 4–6 层「紫晶 · VIOLET」及对应 `data-sector-theme`）、结算分数/步数/完整度/模块/评级徽章与每层芯片、`localStorage` 连胜与最佳分、复制战绩、返回标题与日历「完成 1 天」/ 今日格子；并在结算后进入「重放本局」：校验回放视图（模式胶囊、步数计数、起点 / 清层 / 模块装配 / 通关文案）、按钮与 `← →` 步进、`Space` 自动播放与暂停、拖动滑块到末帧后 HUD 分数 / 步数 / 模块与真实终局一致，退出回放后不留下 `parity01.run.v1` 且存档字节不变。另外覆盖标题页 14 天日历（预置 `dailyBest` → 默认折叠、摘要、14 格、完成 / 未完成 / 今天 / 窗口外日期与 aria-label）、自定义种子校验、自由模式开局与退出确认、完整度归零结算（含失败局回放：步数计数与退出回放）、帮助页状态保持、音效开关持久化、设置面板（三项开关即时生效、`body` 类名与棋盘对比度、存档写入、刷新后保持、关闭与恢复默认），以及续玩流程（行动中刷新 → 标题「继续上局」→ 恢复 HUD 与形态 → 确认退出后清除快照；清层后刷新 → 恢复清层面板 → 选择模块进入下一层）；并通过 `file://` 直接打开 `dist/play.html` 验证单文件离线版（样式已加载、可开局移动 / 翻转、控制台零报错），再打开根目录 `index.html` 验证自动跳转到 `play.html`。
 - `e2e/game.mobile.spec.ts`：验证无横向溢出（含展开 14 天日历后 14 格可见）、NEXT 卡片位于棋盘上方，方向键、点按棋盘、翻转按钮与滑动输入的组合，以及翻转次数耗尽后的禁用状态与退出弹窗。
 
-CI（`.github/workflows/ci.yml`）把 `lint`（格式 + ESLint + 类型）、`unit`（覆盖率）、`build`、`e2e` 拆成 4 个必需检查；`e2e` 复用 `build` 上传的 `dist` 工件，失败时上传 Playwright 报告。本地对应命令：`npm run check`、`npm run build`、`npm run test:e2e`。
+CI（`.github/workflows/ci.yml`）把 `lint`（格式 + ESLint + 类型）、`unit`（覆盖率）、`build`（构建后运行 `npm run size` 做体积预算检查）、`e2e` 拆成 4 个必需检查；`e2e` 复用 `build` 上传的 `dist` 工件，失败时上传 Playwright 报告。本地对应命令：`npm run check`、`npm run build`、`npm run test:e2e`。
 
 ## 11. 扩展指南
 

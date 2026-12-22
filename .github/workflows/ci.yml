@@ -63,6 +63,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: npm run size
       - name: Upload production build
         uses: actions/upload-artifact@v7
         with:

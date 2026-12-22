@@ -128,8 +128,9 @@
   - 纯函数 `core/floor-view.ts`（`renderFloorAscii` / `formatPath` / `renderFloorView`）调用 `generateFloor` 与 `solveFloor`，输出可解性、最小失血、路径步数（移动 / 原地翻转）与方向序列；字符沿用测试地图 DSL。`tests/floor-view.test.ts` 6 项，单元测试共 148 项。
 - [x] **D4 发布在线试玩**（2026-12-19 完成）
   - 仓库 <https://github.com/sijie-Z/parity-01>；GitHub Actions 方式部署 Pages：<https://sijie-z.github.io/parity-01/>；CI 与 Deploy 工作流通过，线上桌面 / 移动端冒烟通过。
-- [ ] **D5 性能与体积预算**
-  - 记录构建体积基线（当前 JS gzip ≈ 19 KB、CSS gzip ≈ 7 KB）；新增 `npm run size` 检查，超出预算时提醒。
+- [x] **D5 性能与体积预算**（2026-12-22 完成）
+  - 新增纯函数 `src/core/size-budget.ts`（`evaluateSizeBudget` / `formatSizeReport` / `formatBytes`）、CLI `scripts/size-check.ts` 与预算配置 `scripts/size-budget.json`：`npm run size`（支持 `--budget <文件>` 临时覆盖）检查 `dist/assets/*.js`、`*.css` 与 `dist/play.html` 的原始 / gzip 大小，逐项显示占比，超出时列出差值并以退出码 1 结束。
+  - 预算基线：JS 110 KB / gzip 34 KB、CSS 52 KB / 12 KB、单文件 `play.html` 200 KB / gzip 56 KB；当前三项为 90.1 / 27.9 KB（82% / 82%）、43.7 / 9.5 KB（84% / 79%）、170.6 / 46.7 KB（85% / 83%），全部在预算内。CI `build` 检查在构建后自动运行 `npm run size`，超限即阻断合并；`tests/size-budget.test.ts` 5 项，单元测试共 168 项。
 - [ ] **D6 升级 TypeScript 7**
   - 等待 `typescript-eslint` 发布支持 TypeScript 7 的版本后，将 `typescript` 升到 7.x、移除 `.github/dependabot.yml` 中的 TypeScript semver-major ignore，并复跑 `npm run check`、`npm run build`、`npm run test:e2e`。
 
@@ -145,11 +146,11 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **D5** 性能与体积预算 —— `npm run size` 检查构建产物是否超出预算（当前 `play.html` 170.6 KB / gzip 46.4 KB）
-2. **B5** 成就系统 —— 本地成就列表、解锁提示与存档字段归一化
-3. **A5** 压力板 / 联动闸门 —— 踩下压力板后切换同编号闸门，扩展求解器状态
-4. **E2** 试炼模式（手作关卡）—— 5 张固定小地图与本地最佳记录
-5. **E3** 可选环境音 —— 低频 pad 或节拍，默认关闭，与音效开关分离
+1. **B5** 成就系统 —— 本地成就列表、解锁提示与存档字段归一化
+2. **A5** 压力板 / 联动闸门 —— 踩下压力板后切换同编号闸门，扩展求解器状态
+3. **E2** 试炼模式（手作关卡）—— 5 张固定小地图与本地最佳记录
+4. **E3** 可选环境音 —— 低频 pad 或节拍，默认关闭，与音效开关分离
+5. **C3** 英文界面（i18n）—— 抽出 `src/content/strings.ts`，顶栏切换语言并同步 `<html lang>`
 
 ## 明确不做
 

@@ -6,6 +6,9 @@
 
 ### Added
 
+- **构建体积预算（路线图 D5）**：新增 `src/core/size-budget.ts`（`evaluateSizeBudget` / `formatSizeReport` / `formatBytes`）、CLI `scripts/size-check.ts` 与预算配置 `scripts/size-budget.json`。`npm run size`（支持 `--budget <文件>` 临时覆盖）测量 `dist/assets/*.js`、`*.css` 与 `dist/play.html` 的原始大小与 gzip 大小，按预算逐项显示占比，超出时列出差值并以退出码 1 结束；CI 的 `build` 检查在 `npm run build` 后自动运行 `npm run size`，超限会阻断合并。
+- **体积基线**：JS 90.1 KB / gzip 27.9 KB（预算 110 / 34 KB，82% / 82%）、CSS 43.7 KB / gzip 9.5 KB（预算 52 / 12 KB，84% / 79%）、单文件 `play.html` 170.6 KB / gzip 46.7 KB（预算 200 / 56 KB，85% / 83%）；累计 gzip 84.1 KB。
+- **测试**：新增 `tests/size-budget.test.ts` 5 项（字节格式化、通过摘要、原始与 gzip 双超限、仅 gzip 超限、缺失 / 重复测量与非法预算报错）；单元测试共 **168 项**。
 - **扇区主题变体与视觉打磨（路线图 E1）**：新增 `src/core/sector-theme.ts`，每 3 层循环切换 4 组扇区主题——深空 SPACE（点阵）、紫晶 VIOLET（斜纹）、翡翠 EMERALD（菱形网格）、熔金 COPPER（同心环）。棋盘帧板渐变、四角强调色角标、主题色氛围辉光与背景纹理、墙面 / 地板染色随主题变化，0 / 1 / 危险 / 出口 / 传送门语义色保持不变。
 - **主题联动 UI**：游戏 HUD 新增主题标签（`#game-theme`，如「紫晶 · VIOLET」），进场横幅追加主题代码；`body[data-sector-theme]` 驱动 `--theme-accent`，用于页面氛围光（`body::before`）、棋盘外框描边与辉光、主题标签、横幅与侧栏面板标题强调条；标题页恢复默认深空蓝。全页背景新增轻微 CRT 扫描线纹理（`body::after`），自由模式卡片补齐顶边渐饰线，面板增加内高光与投影。
 - **测试**：新增 `tests/sector-theme.test.ts` 3 项（每 3 层切换与 4 档循环、非法层数钳制、色板互异与 RGB 一致性）；单元测试共 **163 项**；E2E 每日通关用例补充第 1–3 层「深空 · SPACE」→ 第 4–6 层「紫晶 · VIOLET」及 `data-sector-theme` 断言（共 14 项）。
