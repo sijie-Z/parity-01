@@ -5,6 +5,7 @@ import type { RunState } from './types';
 
 export interface Settings {
   sound: boolean;
+  ambient: boolean;
   reducedMotion: boolean;
   highContrast: boolean;
 }
@@ -36,7 +37,7 @@ export interface SaveData {
 export function defaultSave(): SaveData {
   return {
     version: 1,
-    settings: { sound: true, reducedMotion: false, highContrast: false },
+    settings: { sound: true, ambient: false, reducedMotion: false, highContrast: false },
     progress: {
       bestFree: 0,
       bestFreeFloor: 0,
@@ -159,6 +160,7 @@ export function normalizeSave(raw: unknown): SaveData {
     version: 1,
     settings: {
       sound: typeof settings.sound === 'boolean' ? settings.sound : true,
+      ambient: typeof settings.ambient === 'boolean' ? settings.ambient : false,
       reducedMotion: typeof settings.reducedMotion === 'boolean' ? settings.reducedMotion : false,
       highContrast: typeof settings.highContrast === 'boolean' ? settings.highContrast : false,
     },

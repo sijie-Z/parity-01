@@ -562,18 +562,21 @@ test.describe('PARITY//01 desktop flows', () => {
     expect((await readSave(page))?.settings.sound).toBe(true);
   });
 
-  test('applies and persists display settings from the settings dialog', async ({ page }) => {
+  test('applies and persists audio and display settings from the settings dialog', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('#settings-dialog')).not.toBeVisible();
     await page.click('#settings-btn');
     await expect(page.locator('#settings-dialog')).toBeVisible();
     await expect(page.locator('#setting-sound')).toBeChecked();
+    await expect(page.locator('#setting-ambient')).not.toBeChecked();
     await expect(page.locator('#setting-reduced-motion')).not.toBeChecked();
     await expect(page.locator('#setting-high-contrast')).not.toBeChecked();
 
+    await page.locator('#setting-ambient-label').click();
     await page.locator('#setting-reduced-motion-label').click();
     await page.locator('#setting-high-contrast-label').click();
     await page.locator('#setting-sound-label').click();
+    await expect(page.locator('#setting-ambient')).toBeChecked();
     await expect(page.locator('#setting-reduced-motion')).toBeChecked();
     await expect(page.locator('#setting-high-contrast')).toBeChecked();
     await expect(page.locator('#setting-sound')).not.toBeChecked();
@@ -582,6 +585,7 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#sound-btn')).toHaveText('音效 关');
     expect((await readSave(page))?.settings).toEqual({
       sound: false,
+      ambient: true,
       reducedMotion: true,
       highContrast: true,
     });
@@ -596,10 +600,12 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('body')).toHaveClass(/high-contrast/);
     await expect(page.locator('#sound-btn')).toHaveText('音效 关');
     await page.click('#settings-btn');
+    await expect(page.locator('#setting-ambient')).toBeChecked();
     await expect(page.locator('#setting-reduced-motion')).toBeChecked();
     await expect(page.locator('#setting-high-contrast')).toBeChecked();
     await expect(page.locator('#setting-sound')).not.toBeChecked();
 
+    await page.locator('#setting-ambient-label').click();
     await page.locator('#setting-reduced-motion-label').click();
     await page.locator('#setting-high-contrast-label').click();
     await page.locator('#setting-sound-label').click();
@@ -610,6 +616,7 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#settings-dialog')).not.toBeVisible();
     expect((await readSave(page))?.settings).toEqual({
       sound: true,
+      ambient: false,
       reducedMotion: false,
       highContrast: false,
     });

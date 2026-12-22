@@ -20,7 +20,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 ## 直接游玩（免安装）
 
-- **本地离线**：直接双击仓库根目录的 **`play.html`**；或下载 [最新 Release](https://github.com/sijie-Z/parity-01/releases/latest) 的 zip 解压后双击 `index.html`（或 `play.html`）。它是自包含的单文件构建（JS、CSS、图标全部内联，约 155 KB），不联网也能完整游玩，进度保存在浏览器 `localStorage`。
+- **本地离线**：直接双击仓库根目录的 **`play.html`**；或下载 [最新 Release](https://github.com/sijie-Z/parity-01/releases/latest) 的 zip 解压后双击 `index.html`（或 `play.html`）。它是自包含的单文件构建（JS、CSS、图标全部内联，约 202 KB），不联网也能完整游玩，进度保存在浏览器 `localStorage`。
 - **在线**：打开 <https://sijie-z.github.io/parity-01/>。
 - **注意**：根目录的 `index.html` 是 Vite 开发入口（源码入口），直接双击时会自动跳转到 `play.html`；不要在未构建的情况下只复制 `index.html` 到别处。离线分发请用 `play.html`、`dist/` 或 Release 附件。
 
@@ -140,13 +140,14 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 ### 设置
 
-顶栏「设置」打开设置面板，三项开关立即生效并随存档保存（`settings`）：
+顶栏「设置」打开设置面板，四项开关立即生效并随存档保存（`settings`）：
 
 - **音效**：移动、收集、击破与受击的 WebAudio 合成提示音；与顶栏「音效 开 / 关」按钮双向同步。
+- **环境音**：低频 WebAudio 合成氛围音垫，**默认关闭**；与音效开关相互独立（关闭音效不影响环境音），首次交互手势后才创建音频上下文并淡入，随后随扇区 / 试炼主题（深空 / 紫晶 / 翡翠 / 熔金）平滑切换和弦；关闭时淡出并挂起音频上下文。
 - **减少动态效果**：关闭震屏、环境背景漂移与界面过渡；系统 `prefers-reduced-motion` 始终生效。
 - **高对比配色**：加深背景、提亮文字 / 形态色 / 边框，并增强棋盘对比度。
 
-旧存档缺少新字段时由 `normalizeSave` 自动补默认值（音效开，其余关）。
+旧存档缺少新字段时由 `normalizeSave` 自动补默认值（音效开，环境音、减少动态效果与高对比均关）。
 
 ### 成就
 
@@ -192,7 +193,7 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（202 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（205 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
@@ -203,7 +204,7 @@ npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持
 npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor）
 ```
 
-生产构建体积：常规资源 JS 约 109.1 KB（gzip 33.1 KB）+ CSS 约 49.9 KB（gzip 10.3 KB）；同一次构建内联出的单文件 `play.html` 约 198.8 KB（gzip 53.3 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
+生产构建体积：常规资源 JS 约 111.6 KB（gzip 33.9 KB）+ CSS 49.9 KB（gzip 10.3 KB）；同一次构建内联出的单文件 `play.html` 约 201.8 KB（gzip 54.1 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
 
 ### 平衡模拟报告
 
@@ -215,7 +216,7 @@ npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第
 
 ### 构建体积预算
 
-`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 120 KB / gzip 38 KB、CSS 56 KB / 12 KB、单文件 `play.html` 220 KB / 62 KB（当前分别约占 91% / 89% / 90% 与 87% / 86% / 86%）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
+`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 120 KB / gzip 38 KB、CSS 56 KB / 12 KB、单文件 `play.html` 220 KB / 62 KB（当前分别约占 93% / 89% / 92% 与 89% / 86% / 87%）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
 
 ## 项目结构
 
@@ -250,10 +251,11 @@ src/
     input.ts       键盘 / 触屏方向键 / 滑动与点按
     share.ts       战绩文本与剪贴板
     dom.ts         DOM 小工具
+  audio/ambient-music.ts  环境音合成器（独立音频上下文、低频 pad 与按主题切换的和弦）
   audio/sfx.ts     WebAudio 实时合成的音效（无音频资源）
   save/storage.ts  localStorage 读写与容错（存档 + 续玩快照）
   styles.css       视觉系统与响应式布局
-tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩、评级、续玩、回放、模拟、楼层预览、扇区主题、体积预算、成就、试炼）
+tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩、评级、续玩、回放、模拟、楼层预览、扇区主题、体积预算、成就、试炼、环境音）
 e2e/               Playwright E2E（桌面全流程与回放 + 移动端触控）
   helpers.ts       基于核心规则的确定性动作规划器（通关 / 失败路径）
 scripts/           balance-report.ts（npm run report）、floor-view.ts（npm run floor）、size-check.ts + size-budget.json（npm run size）、make-standalone.mjs（内联单文件构建）

@@ -1,3 +1,4 @@
+import { AmbientMusic } from '../audio/ambient-music';
 import { Sfx } from '../audio/sfx';
 import { ACHIEVEMENTS, achievementById, type AchievementId } from '../core/achievements';
 import { BALANCE } from '../core/balance';
@@ -43,6 +44,7 @@ export class App {
   private replay: ReplaySession | null = null;
 
   private readonly sfx = new Sfx();
+  private readonly music = new AmbientMusic();
   private readonly ambient: AmbientBackground;
   private readonly renderer: Renderer;
 
@@ -60,6 +62,7 @@ export class App {
   private readonly settingsDialog = byId<HTMLDialogElement>('settings-dialog');
   private readonly settingInputs: Record<keyof Settings, HTMLInputElement> = {
     sound: byId<HTMLInputElement>('setting-sound'),
+    ambient: byId<HTMLInputElement>('setting-ambient'),
     reducedMotion: byId<HTMLInputElement>('setting-reduced-motion'),
     highContrast: byId<HTMLInputElement>('setting-high-contrast'),
   };
@@ -152,13 +155,13 @@ export class App {
     }
 
     byId<HTMLButtonElement>('btn-daily').addEventListener('click', () => {
-      this.sfx.unlock();
+      this.unlockAudio();
       this.sfx.play('click');
       this.startRun('daily');
     });
 
     byId<HTMLButtonElement>('btn-resume').addEventListener('click', () => {
-      this.sfx.unlock();
+      this.unlockAudio();
       this.sfx.play('click');
       this.resumeRun();
     });
@@ -173,7 +176,7 @@ export class App {
       const button = target?.closest<HTMLButtonElement>('[data-trial]');
       const id = button?.dataset.trial;
       if (!id || !isTrialId(id)) return;
-      this.sfx.unlock();
+      this.unlockAudio();
       this.sfx.play('click');
       this.startTrial(id);
     });
@@ -202,7 +205,7 @@ export class App {
 
     byId<HTMLButtonElement>('help-back-btn').addEventListener('click', () => this.closeHelp());
     byId<HTMLButtonElement>('help-start-btn').addEventListener('click', () => {
-      this.sfx.unlock();
+      this.unlockAudio();
       this.startRun('daily');
     });
 
@@ -233,7 +236,7 @@ export class App {
         onEscape: () => this.handleEscape(),
         onTap: () => this.handleTap(),
         onActivity: () => {
-          this.sfx.unlock();
+          this.unlockAudio();
         },
         isGameplayActive: () =>
           this.screen === 'game' && (this.replay !== null || this.state?.phase === 'playing'),
@@ -287,6 +290,11 @@ export class App {
     }
   }
 
+  private unlockAudio(): void {
+    this.sfx.unlock();
+    this.music.unlock();
+  }
+
   private toggleSound(): void {
     const next = !this.save.settings.sound;
     this.updateSetting('sound', next);
@@ -294,8 +302,9 @@ export class App {
   }
 
   private applySettings(): void {
-    const { sound, reducedMotion, highContrast } = this.save.settings;
+    const { sound, ambient, reducedMotion, highContrast } = this.save.settings;
     this.sfx.setEnabled(sound);
+    this.music.setEnabled(ambient);
     document.body.classList.toggle('reduce-motion', reducedMotion);
     document.body.classList.toggle('high-contrast', highContrast);
     this.ambient.setForcedReducedMotion(reducedMotion);
@@ -318,8 +327,11 @@ export class App {
     persistSave(this.save);
     this.applySettings();
     if (key === 'sound' && value) {
-      this.sfx.unlock();
+      this.unlockAudio();
       this.sfx.play('click');
+    }
+    if (key === 'ambient' && value) {
+      this.unlockAudio();
     }
   }
 
@@ -549,7 +561,7 @@ export class App {
       }
       seed = parsed;
     }
-    this.sfx.unlock();
+    this.unlockAudio();
     this.sfx.play('click');
     this.startRun('free', seed);
   }
@@ -825,6 +837,7 @@ export class App {
     const theme = runTheme(state);
     this.gameTheme.textContent = `${theme.name} · ${theme.code}`;
     document.body.dataset.sectorTheme = theme.id;
+    this.music.setTheme(theme.id);
     this.hudScore.textContent = formatScore(state.score);
 
     this.hudIntegrity.replaceChildren();
@@ -1043,7 +1056,7 @@ export class App {
   private startReplay(): void {
     const state = this.state;
     if (!state || this.screen !== 'result') return;
-    this.sfx.unlock();
+    this.unlockAudio();
     this.sfx.play('click');
     this.clearTimers();
     this.stopReplay();
@@ -1256,6 +1269,7 @@ export class App {
     this.newAchievements = [];
     this.trialBestFlags = null;
     delete document.body.dataset.sectorTheme;
+    this.music.setTheme('space');
     this.renderer.stop();
     this.hideClearOverlay();
     this.hideHint();

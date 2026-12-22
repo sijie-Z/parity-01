@@ -2,6 +2,34 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-23 · E3 可选环境音 — 低频 WebAudio pad，默认关闭
+
+### 做了什么
+
+- **环境音合成器 `src/audio/ambient-music.ts`**：新增 `AmbientMusic` 与纯函数 `ambientChord(theme)` / 常量 `AMBIENT_MASTER_GAIN = 0.05`、`AMBIENT_VOICE_GAINS = [0.55, 0.36, 0.28, 0.14]`。四组扇区主题各有独立低频四音和弦（深空 A1/E2/A2/E3、紫晶 B♭1/F2/B♭2/F3、翡翠 G1/D2/G2/D3、熔金 C2/G2/C3/G3），未知主题回退深空。
+- **音色与生命周期**：使用**独立的 `AudioContext` 与主增益**（与 `Sfx` 完全分离，音效开关不影响环境音）；首次手势 `unlock()` 且仅当 `ambient` 已开启时创建上下文，搭建 420 Hz 低通滤波器、0.045 Hz / ±110 Hz 慢速扫频 LFO 与 4 个声部（正弦 / 三角主振荡器 + 一架失谐 ±5 音分的正弦副振荡器，汇入低通），主增益由 0 用 `setTargetAtTime` 淡入；`setEnabled(false)` 淡出并在 600ms 后挂起上下文，再次开启恢复并淡入；`setTheme` 以 0.8s 时间常数平滑滑向新和弦。所有 WebAudio 调用包在 try/catch 中，音频失败不影响游戏。
+- **设置与存档**：`Settings` 新增 `ambient: boolean`，`defaultSave` 默认 `false`；`normalizeSave` 校验布尔值（非布尔 / 旧存档回退 `false`）；设置面板 `#settings-dialog` 在「音效」下新增「环境音」开关行（`#setting-ambient` / `#setting-ambient-label`），说明「默认关闭；与音效开关独立，首次操作后淡入」。
+- **App 接入**：新增 `App.music = new AmbientMusic()` 与 `unlockAudio()`（同时调用 `sfx.unlock()` 与 `music.unlock()`），替换所有原 `sfx.unlock()` 调用点（按钮点击、`onActivity` 首次手势、设置项变更）；`applySettings` 同步 `music.setEnabled(ambient)`；`updateSetting` 开启环境音时调用 `unlockAudio()`；`updateGameUi` 调用 `music.setTheme(runTheme(state).id)`（试炼使用试炼主题），`showTitle` 恢复 `space`。
+- **测试与文档**：新增 `tests/ambient-music.test.ts` 3 项（四组主题和弦长度 / 升序 / 频段 / 互异、未知主题回退、低音量与声部增益递减）；更新 `tests/progress.test.ts` 与 `tests/storage.test.ts` 的 `settings` 断言（含 `ambient` 默认值、合法值与非法值回退、读写往返）；桌面 E2E 设置面板用例扩展为四项开关（验证环境音默认关闭、与音效独立开启、保存与刷新保持、恢复默认）。README、`ARCHITECTURE.md`、`ROADMAP.md`、`CHANGELOG.md`、`CLAUDE.md` 同步。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 E3：为长时间解谜提供可选的氛围层，但默认关闭、不打扰只想听提示音的玩家；因此环境音必须独立于音效开关（独立 `AudioContext`，互不静音），且遵守浏览器自动播放策略——`ambient` 保存为开启时也要等到首次手势才创建上下文并淡入。
+- 用「一个和弦 + 慢 LFO + 失谐副振荡器」而非节拍：回合制解谜节奏由玩家决定，固定节拍容易与操作脱节；低频 pad 更耐听且资源占用低（8 个振荡器 + 1 个 LFO，全部为 WebAudio 原生节点，无定时器循环）。
+- 和弦复用现有 `SectorThemeId`（`runTheme(state)` 已统一试炼与扇区主题），每层切换主题时平滑滑音，不新增额外配置状态；`ambient` 字段只加在 `Settings`，不改 `RunState`，旧存档与续玩快照无需迁移。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；19 个测试文件 / **205 项**单元测试全绿；覆盖率语句 94.01%、分支 89.7%、函数 96.23%、行 97.05%。
+- `npm run build && npm run size`：`play.html` 201.8 KB（gzip 54.1 KB）；体积预算 3/3 通过——JS 111.6 / 33.9 KB（93% / 89%）、CSS 49.9 / 10.3 KB（89% / 86%）、单文件 201.8 / 54.1 KB（92% / 87%），累计 gzip 98.3 KB。
+- `npm run test:e2e`：**15 项**全部通过（41.7s）；设置面板用例验证环境音默认未勾选、开启后与关闭的音效共存（`{ sound: false, ambient: true, ... }`）、刷新后保持开启、关闭并恢复默认；其余每日 6 层、试炼、回放、离线单文件等用例保持通过。
+- 浏览器实测（开发服务器，检查 `window.__parityApp.music`）：桌面 1280×800 设置面板 4 行（高 544px，top 128 / bottom 672）；默认 `ambient=false`、无 AudioContext；勾选环境音后 `ctx.state = running`、4 声部、主增益从 0 淡入至 0.0493→0.05；随后关闭音效，`sfx.enabled=false` 而环境音仍 `running`；进入「零一终局」试炼（紫晶主题）后 `music.theme = violet`，声部频率在 1.6s 内滑向 `58.2 / 87.21 / 116.41 / 174.41`；关闭环境音后 900ms 内 `ctx.state = suspended`、增益 0.0003；保存 `ambient=true, sound=false` 刷新后，手势前 `ctx=null`（未自动播放），点击后创建上下文并淡入至 0.0499，`sfxEnabled` 保持 false。390×844 设置面板 354×561px（top 141 / bottom 703），无横向溢出（`scrollWidth = 390`），四行与开关显示正常；控制台无报错。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**C3** 英文界面（i18n）→ **A6** 手作教学层 → **C4** PWA / 离线可玩 → **D6** 升级 TypeScript 7。
+- 当前 `Unreleased` 包含 B4、D3、C2、A4、E1、D5、B5、A5、E2、E3 共 10 项；v0.4.0 已发布，体量已足够，建议近期切 `release/v0.5.0`。
+
 ## 2026-12-23 · E2 试炼模式（手作关卡） — 5 张固定小地图与本地最佳
 
 ### 做了什么
