@@ -2,6 +2,35 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-22 · D5 性能与体积预算 — `npm run size` 守护构建体积
+
+### 做了什么
+
+- **预算评估核心 `src/core/size-budget.ts`**：`evaluateSizeBudget(measurements, budgets)` 按预算配置顺序生成逐项结果（原始 / gzip 是否达标、超限差值所需字段、累计大小），对缺失测量、重复 id、非法限值抛出明确错误；`formatSizeReport(report)` 输出带显示宽度对齐的中文表格（条目 / 原始 / gzip / 结果与占比），超限时列出每项超出明细，末尾给出「N/M 项通过 · 累计 gzip」；`formatBytes` 以 B 或保留一位小数的 KB 格式化。
+- **预算配置 `scripts/size-budget.json`**：JS 资源 110 KB 原始 / 34 KB gzip、CSS 资源 52 KB / 12 KB、单文件 `play.html` 200 KB / 56 KB（约为当前体积的 1.15–1.2 倍余量，可拦截引入大依赖或无意内联素材导致的膨胀）。
+- **CLI `scripts/size-check.ts` + `npm run size`**：读取 `dist/assets/*.js`（合并多文件）、`dist/assets/*.css` 与 `dist/play.html`，用 `node:zlib` 的 `gzipSync` 计算 gzip 大小；支持 `--budget <文件>` 临时套用其他预算与 `-h/--help`；缺 `dist/`、缺产物、未知参数、预算文件不可读或内容非法均清晰报错并以退出码 1 结束；任意一项超出预算时输出明细并以退出码 1 结束。
+- **CI 联动**：`.github/workflows/ci.yml` 的 `build` 检查在 `npm run build` 之后新增 `npm run size`，超出预算会直接让必需检查 `build` 失败而阻断合并；`package.json` 新增 `size` 脚本。
+- **测试与文档**：新增 `tests/size-budget.test.ts` 5 项（字节格式化、全部通过摘要、原始与 gzip 同时超限、仅 gzip 超限、缺失 / 重复 / 非法预算报错）；README 新增「构建体积预算」小节并更新体积与项目结构；`ARCHITECTURE.md` 构建章节与测试说明同步；ROADMAP 勾选 D5 并更新推荐顺序；CHANGELOG `[Unreleased]` 追加条目；`CLAUDE.md` 更新命令与测试计数。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 D5：项目一路新增功能与美术后，`play.html` 已从首发时的约 90 KB 增长到 170.6 KB；需要一个可重复、可进 CI 的体积守门员，防止某次改动无意引入大依赖、重复打包或内联大素材。
+- 同时约束「原始大小 + gzip 大小」：原始大小防止把巨型未压缩文本藏进单文件，gzip 大小更接近真实网络传输成本；单文件 `play.html` 单独设预算，因为它才是离线分发与 Release 附件的主体。
+- 纯函数放在 `core/`（`evaluateSizeBudget` / `formatSizeReport`）便于单测与覆盖率门槛，CLI 脚本只负责文件 IO、参数解析与退出码，与 `floor-view.ts` / `balance-report.ts` 的分工保持一致；`--budget` 覆盖参数让评审或实验性改动可以临时用更严格预算验证而不改仓库配置。
+- 把 `npm run size` 接入 CI 的 `build` 任务而不只是文档里的本地命令：超预算时退出码 1 会失败必需检查，真正起到闸门作用。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；16 个测试文件 / **168 项**单元测试全绿；覆盖率语句 92.98%、分支 88.94%、函数 95.67%、行 96.39%（`core/size-budget.ts` 语句 / 函数 / 行 100%、分支 93.33%）。
+- `npm run build && npm run size`：构建成功，`Standalone single-file build ready: dist/index.html, dist/play.html, play.html (170.6 KB)`；体积预算 **3/3 项通过**——JS 90.1 KB / gzip 27.9 KB（82% / 82%）、CSS 43.7 KB / gzip 9.5 KB（84% / 79%）、单文件 `play.html` 170.6 KB / gzip 46.7 KB（85% / 83%），累计 gzip 84.1 KB。
+- CLI 实测：`--help` 正常；用 `.scratch/tight-budget.json` 把 JS 与单文件限值压到 1000 B 时，正确列出 4 条超限明细并以退出码 1 结束（1/3 项通过）；未知参数、缺少 `--budget` 取值、预算文件不存在均退出码 1；`play.html` 构建后无差异，确认本次改动不影响浏览器产物。
+- 本项无界面 / 交互改动，未在本地重跑 E2E（CI 仍会运行 14 项，并新增 `build` 任务中的 `npm run size`）。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**B5** 成就系统 → **A5** 压力板 / 联动闸门 → **E2** 试炼模式 → **E3** 可选环境音 → **C3** 英文界面（i18n）。
+- 当前 `Unreleased` 包含 B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算；v0.4.0 已发布，后续可择机切 `release/v0.5.0`。
+
 ## 2026-12-22 · E1 扇区主题变体与视觉打磨 — 每 3 层换一片「主机区域」
 
 ### 做了什么

@@ -169,17 +169,18 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（163 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（168 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
 npm run build          # 类型检查 + 生产构建
+npm run size           # 构建体积预算检查（需先 build；可选 --budget <文件>）
 npm run test:e2e       # 14 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持 --seeds / --floors / --base-seed / --out）
 npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor）
 ```
 
-生产构建体积：常规资源 JS 约 90.1 KB（gzip 27.8 KB）+ CSS 约 43.7 KB（gzip 9.5 KB）；同一次构建内联出的单文件 `play.html` 约 171 KB（gzip 46.4 KB）。无运行时依赖、无外部字体或图片请求。
+生产构建体积：常规资源 JS 约 90.1 KB（gzip 27.9 KB）+ CSS 约 43.7 KB（gzip 9.5 KB）；同一次构建内联出的单文件 `play.html` 约 170.6 KB（gzip 46.7 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
 
 ### 平衡模拟报告
 
@@ -188,6 +189,10 @@ npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第
 ### 楼层预览脚本
 
 `npm run floor -- --seed 123 --floor 4` 调用 `core/floor-view.ts` 与 CLI `scripts/floor-view.ts`，在终端打印指定种子的 ASCII 楼层地图（字符与测试地图 DSL 一致，含 `2→3`、`4→5` 传送门配对）、图例、图块与敌人统计，以及 `solveFloor` 的可解性结果（最小失血、路径步数与方向序列）。`--seed` 支持非负 32 位整数或 1–7 位 36 进制种子码（`000003F` 等价于 `123`），`--floor` 为 1–999 的整数；两者默认均为 1。输出完全确定，方便设计评审、数值调试，或把地图直接复制进测试。
+
+### 构建体积预算
+
+`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 110 KB / gzip 34 KB、CSS 52 KB / 12 KB、单文件 `play.html` 200 KB / 56 KB（当前分别约占 82% / 84% / 85% 与 82% / 79% / 83%）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
 
 ## 项目结构
 
@@ -208,6 +213,7 @@ src/
     simulate.ts    平衡模拟与报告渲染（确定性种子 × 楼层）
     floor-view.ts  ASCII 楼层预览与可解性输出（npm run floor）
     sector-theme.ts 扇区主题色板与背景纹理（每 3 层切换）
+    size-budget.ts 构建体积预算评估与报告（npm run size）
     progress.ts    存档数据模型与结算合并
   render/          Canvas 2D 渲染
     renderer.ts    棋盘、实体、提示、粒子与震屏
@@ -222,10 +228,10 @@ src/
   audio/sfx.ts     WebAudio 实时合成的音效（无音频资源）
   save/storage.ts  localStorage 读写与容错（存档 + 续玩快照）
   styles.css       视觉系统与响应式布局
-tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩、评级、续玩、回放、模拟、楼层预览、扇区主题）
+tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、每日、进度、RNG、存档、战绩、评级、续玩、回放、模拟、楼层预览、扇区主题、体积预算）
 e2e/               Playwright E2E（桌面全流程与回放 + 移动端触控）
   helpers.ts       基于核心规则的确定性动作规划器（通关 / 失败路径）
-scripts/           balance-report.ts（npm run report）、floor-view.ts（npm run floor）、make-standalone.mjs（内联单文件构建）
+scripts/           balance-report.ts（npm run report）、floor-view.ts（npm run floor）、size-check.ts + size-budget.json（npm run size）、make-standalone.mjs（内联单文件构建）
 play.html          由 npm run build 生成的单文件离线版（直接双击即可游玩；已标记 generated）
 .github/           CI / CodeQL / Release / Pages / Labeler 工作流、Dependabot、Issue 与 PR 模板
 docs/              架构、Git Flow、路线图、开发日志、截图

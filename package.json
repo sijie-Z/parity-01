@@ -19,6 +19,7 @@
     "test:e2e": "playwright test",
     "report": "tsx scripts/balance-report.ts",
     "floor": "tsx scripts/floor-view.ts",
+    "size": "tsx scripts/size-check.ts",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage"
   },
   "engines": {
