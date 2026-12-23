@@ -1,3 +1,4 @@
+import { localized, t, type Language } from '../content/strings';
 import { BALANCE } from '../core/balance';
 import { formatModuleList } from '../core/modules';
 import { dailyRating, floorRatings } from '../core/rating';
@@ -10,36 +11,69 @@ export function clearedFloors(state: RunState): number {
   return Math.max(0, state.floorNumber - 1);
 }
 
-export function buildShareText(state: RunState): string {
+export function buildShareText(state: RunState, lang: Language = 'zh'): string {
   const integrity = Math.max(0, state.floor.player.integrity);
+  const maxIntegrity = state.floor.player.maxIntegrity;
   if (state.mode === 'trial') {
     const trial = trialById(state.trialId ?? TRIALS[0]!.id);
     const flipsUsed = Math.max(0, BALANCE.startFlips - state.floor.player.flips);
     return [
-      `PARITY//01 · 试炼 ${String(trial.index).padStart(2, '0')} · ${trial.name}`,
-      `${state.phase === 'won' ? '试炼通过' : '试炼中断'} · 步数 ${state.steps} · 原地翻转 ${flipsUsed}`,
-      `校验位 ${state.shardsCollected}/${state.shardsAvailable} · 数据核 ${state.motesCollected}/${state.motesAvailable} · 完整度 ${integrity}/${state.floor.player.maxIntegrity}`,
+      t(lang, 'share.trialHeader', {
+        index: String(trial.index).padStart(2, '0'),
+        name: localized(lang, trial.name, trial.nameEn),
+      }),
+      t(lang, 'share.trialStatus', {
+        outcome: t(lang, state.phase === 'won' ? 'result.title.trialWin' : 'result.title.trialLoss'),
+        steps: state.steps,
+        flips: flipsUsed,
+      }),
+      t(lang, 'share.trialStats', {
+        shards: state.shardsCollected,
+        shardsTotal: state.shardsAvailable,
+        motes: state.motesCollected,
+        motesTotal: state.motesAvailable,
+        integrity,
+        max: maxIntegrity,
+      }),
     ].join('\n');
   }
   const daily = state.mode === 'daily';
-  const modeLine = daily ? `PARITY//01 · 每日回路 ${state.dayKey ?? ''}`.trim() : `PARITY//01 · 自由回路`;
-  const outcome = state.phase === 'won' ? '回路稳定' : '信号中断';
+  const modeLine = daily
+    ? t(lang, 'share.dailyHeader', { day: state.dayKey ?? '' }).trim()
+    : t(lang, 'share.freeHeader');
+  const outcome = t(lang, state.phase === 'won' ? 'result.title.win' : 'result.title.loss');
   const cleared = clearedFloors(state);
   const floorProgress = state.targetFloors !== null ? `${cleared}/${state.targetFloors}` : `${cleared}`;
   const rating = dailyRating(state);
   const lines = [
     modeLine,
-    `${outcome} · 得分 ${state.score}${rating ? ` · 评级 ${rating.grade}` : ''}`,
-    `扇区 ${floorProgress} · 校验位 ${state.shardsCollected}/${state.shardsAvailable} · 数据核 ${state.motesCollected}/${state.motesAvailable}`,
-    `击破 ${state.kills} · 步数 ${state.steps} · 完整度 ${integrity}/${state.floor.player.maxIntegrity} · 种子 ${seedToCode(state.seed)}`,
+    rating
+      ? t(lang, 'share.outcomeGraded', { outcome, score: state.score, grade: rating.grade })
+      : t(lang, 'share.outcome', { outcome, score: state.score }),
+    t(lang, 'share.progress', {
+      floors: floorProgress,
+      shards: state.shardsCollected,
+      shardsTotal: state.shardsAvailable,
+      motes: state.motesCollected,
+      motesTotal: state.motesAvailable,
+    }),
+    t(lang, 'share.combat', {
+      kills: state.kills,
+      steps: state.steps,
+      integrity,
+      max: maxIntegrity,
+      seed: seedToCode(state.seed),
+    }),
   ];
   if (rating) {
     const grades = floorRatings(state);
     if (grades.length > 0) {
-      lines.push(`每层评价 ${grades.map((item) => item.grade).join(' · ')}`);
+      lines.push(t(lang, 'share.floorGrades', { grades: grades.map((item) => item.grade).join(' · ') }));
     }
   }
-  if (state.modules.length > 0) lines.push(`模块：${formatModuleList(state.modules)}`);
+  if (state.modules.length > 0) {
+    lines.push(t(lang, 'share.modules', { modules: formatModuleList(state.modules, lang) }));
+  }
   return lines.join('\n');
 }
 

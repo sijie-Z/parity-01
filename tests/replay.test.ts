@@ -236,6 +236,76 @@ describe('formatReplayFrame', { timeout: 30_000 }, () => {
         events: [],
       }),
     ).toBe('回路稳定 · 结算');
+
+    expect(formatReplayFrame(start, 'en')).toBe('Start · Sector 01');
+    expect(
+      formatReplayFrame({ kind: 'action', action: 'up', module: null, state: base, events: [] }, 'en'),
+    ).toBe('Move up · Sector 01');
+    expect(
+      formatReplayFrame(
+        {
+          kind: 'action',
+          action: 'right',
+          module: null,
+          state: { ...base, phase: 'floorClear' },
+          events: [],
+        },
+        'en',
+      ),
+    ).toBe('Move right · Sector 01 cleared');
+    expect(
+      formatReplayFrame(
+        { kind: 'action', action: 'wait', module: null, state: { ...base, phase: 'gameOver' }, events: [] },
+        'en',
+      ),
+    ).toBe('Flip in place · Signal lost');
+    expect(
+      formatReplayFrame(
+        { kind: 'advance', action: null, module: 'pulse', state: nextFloor, events: [] },
+        'en',
+      ),
+    ).toBe('Enter sector 02 · Pulse Capacitor equipped');
+    expect(
+      formatReplayFrame(
+        { kind: 'advance', action: null, module: null, state: { ...base, phase: 'won' }, events: [] },
+        'en',
+      ),
+    ).toBe('Run stable · Results');
+
+    const trialBase: RunState = { ...base, mode: 'trial', trialId: 'gates' };
+    expect(
+      formatReplayFrame({ kind: 'start', action: null, module: null, state: trialBase, events: [] }, 'en'),
+    ).toBe('Start · Trial');
+    expect(
+      formatReplayFrame(
+        {
+          kind: 'action',
+          action: 'wait',
+          module: null,
+          state: { ...trialBase, phase: 'floorClear' },
+          events: [],
+        },
+        'en',
+      ),
+    ).toBe('Flip in place · Trial cleared');
+    expect(
+      formatReplayFrame(
+        {
+          kind: 'action',
+          action: 'wait',
+          module: null,
+          state: { ...trialBase, phase: 'gameOver' },
+          events: [],
+        },
+        'en',
+      ),
+    ).toBe('Flip in place · Trial aborted');
+    expect(
+      formatReplayFrame(
+        { kind: 'advance', action: null, module: null, state: { ...trialBase, phase: 'won' }, events: [] },
+        'en',
+      ),
+    ).toBe('Trial cleared · Results');
   });
 
   it('labels real frames from a replay', () => {

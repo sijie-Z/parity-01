@@ -40,10 +40,10 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（213 项）
+npm test               # 仅单元测试（214 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（17 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（18 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
 npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor 或 --help）
 npm run size           # 构建体积预算检查（先 build；支持 --budget <文件> 或 --help）
@@ -110,3 +110,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-23：A6 手作教学层 —— 新增 `core/tutorial.ts`（每日 / 自由模式前 2 扇区固定 9×9 教学图「闸门与干扰区」「翻转与故障体」）与共用 `core/floor-map.ts` 地图 DSL 解析器；`createRun` / `advanceFloor` 经 `buildFloorFor` 取层，第 3 扇区起沿用种子生成器；教学层横幅 `TUTORIAL 01/02 · 名称`；帮助页同步说明；`play.html` 202.9 KB；单元测试 211 项、E2E 15 项。
 - 2026-12-23：E4 视觉系统重做 —— 重写 `styles.css`：38 种零散字号收敛为 9 级 token，暖炭底 + 扁平表面 + 细线 + 暖纸色主按钮的“终端操作手册”风格；移除玻璃模糊 / 渐变 / 发光 / CRT 扫描线 / 描边背景字 / 胶囊按钮，停用 `ambient.ts` 的后台动画并统一画布字体；扇区主题仅保留外框 / 标签 / 标题竖条强调色；刷新 `docs/screenshots/`；CSS 44.4 KB、JS 141.3 KB、`play.html` 234.1 KB；单元测试 213 项、E2E 16 项。
 - 2026-12-23：E5 视觉再设计 —— 用户反馈 E4 仍偏模板化：改为冷调浅纸底 `#EAECE4` + 网格 + 墨黑 2px 边框 + 蓝 / 橙双强调色 + 纸色主按钮 + 硬边阴影的“印刷海报 / 操作手册”风格；中文标题用宋体、Bahnschrift 留给字标数字；隐藏装饰眉题与按钮箭头；标题页新增**实时演示棋盘**（第二 `Renderer` + `solveFloor` 路径循环演示试炼 01，可一键进入，减少动态下静态）；纸面语义色改深墨值，暗色 NEXT 面板保留亮色；E2E 新增实时演示用例（17 项）；CSS 45.9 KB、JS 143.4 KB、`play.html` 238.3 KB；刷新截图与背景色断言；单元测试 213 项。
+- 2026-12-24：C3 第 3 步（C3 完成）—— 结算页静态 + 动态文案、回放控制条与 `formatReplayFrame(frame, lang)`、`formatGradeDetail(rating, lang)`、`buildShareText(state, lang)`、`Renderer.setLanguage` 八种浮字全部双语；结算页 / 回放中切语言即时刷新；标题页预览步进触发粒子浮字；新增约 120 个文案键；单元测试 214 项、E2E 18 项（英文试炼结算 / 复制 / 回放用例）；`play.html` 248.0 KB（预算 3/3 通过）。

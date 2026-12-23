@@ -64,5 +64,14 @@ describe('i18n strings', () => {
       }),
     ).toBe('Module 2: Pulse Capacitor, +1 flip per sector');
     expect(t('en', 'game.next.flipsLeft', { flips: 2 })).toBe('Flips left this sector: 2');
+    expect(t('zh', 'replay.counter', { index: 2, total: 10 })).toBe('第 2 / 10 步');
+    expect(t('en', 'replay.counter', { index: 2, total: 10 })).toBe('Step 2 / 10');
+    expect(t('en', 'result.sub.dailyWin', { streak: 3, best: '1,640' })).toBe(
+      "Daily Run complete · streak 3 days · today's best 1,640",
+    );
+    expect(t('zh', 'rating.detail', { integrity: 2, collection: 1, pace: 0, par: 154 })).toBe(
+      '完整度 +2/2 · 数据核 +1/1 · 步数 +0/1（≤154 步）',
+    );
+    expect(t('en', 'fx.split')).toBe('Split');
   });
 });
