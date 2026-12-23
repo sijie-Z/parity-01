@@ -30,6 +30,14 @@ const STRINGS = {
   'title.rule3': { zh: '集齐校验位，解锁出口', en: 'Collect all shards to unlock the exit' },
 
   'title.modesAria': { zh: '选择模式', en: 'Choose a mode' },
+  'title.preview.aria': { zh: '实时演示', en: 'Live preview' },
+  'title.preview.canvasAria': {
+    zh: '试炼「双闸初试」实时演示棋盘',
+    en: 'Live demo board of the Twin Gates trial',
+  },
+  'title.preview.live': { zh: '实时演示', en: 'Live demo' },
+  'title.preview.caption': { zh: '试炼 01 · 双闸初试', en: 'Trial 01 · Twin Gates' },
+  'title.preview.try': { zh: '试玩这一关', en: 'Play this trial' },
   'title.resume.title': { zh: '继续上局', en: 'Continue run' },
   'title.resume.button': { zh: '继续游戏', en: 'Resume game' },
   'title.resume.daily': { zh: '每日回路', en: 'Daily Run' },

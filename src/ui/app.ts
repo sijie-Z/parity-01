@@ -11,6 +11,7 @@ import { formatReplayFrame, replayRun, type ReplayFrame } from '../core/replay';
 import { isResumable } from '../core/resume';
 import { parseSeedCode, randomSeed, seedToCode } from '../core/rng';
 import { advanceFloor, applyAction, createRun, flip } from '../core/rules';
+import { solveFloor } from '../core/solver';
 import { isTrialId, runTheme, TRIALS, trialById, trialFlipsUsed, type TrialId } from '../core/trials';
 import { tutorialForFloor } from '../core/tutorial';
 import type { Action, GameEvent, ModuleId, RunState } from '../core/types';
@@ -50,6 +51,7 @@ export class App {
   private readonly sfx = new Sfx();
   private readonly music = new AmbientMusic();
   private readonly renderer: Renderer;
+  private readonly previewRenderer: Renderer;
 
   private readonly screens: Record<Screen, HTMLElement> = {
     title: byId('screen-title'),
@@ -132,6 +134,11 @@ export class App {
   private hintTimer = 0;
   private toastTimer = 0;
   private copyTimer = 0;
+  private previewTimer = 0;
+  private previewState: RunState | null = null;
+  private previewPath: Action[] = [];
+  private previewIndex = 0;
+  private previewActive = false;
   private choosingModule = false;
 
   constructor() {
@@ -141,11 +148,13 @@ export class App {
       typeof navigator !== 'undefined' ? (navigator.languages ?? [navigator.language]) : [],
     );
     this.renderer = new Renderer(byId<HTMLCanvasElement>('board'));
+    this.previewRenderer = new Renderer(byId<HTMLCanvasElement>('hero-board-canvas'));
     this.applySettings();
     this.bindEvents();
     this.applyLanguage();
     this.renderTitle();
     this.showScreen('title');
+    this.startPreview();
   }
 
   // ---------------------------------------------------------------- events
@@ -173,6 +182,12 @@ export class App {
       this.unlockAudio();
       this.sfx.play('click');
       this.resumeRun();
+    });
+
+    byId<HTMLButtonElement>('hero-try').addEventListener('click', () => {
+      this.unlockAudio();
+      this.sfx.play('click');
+      this.startTrial('gates');
     });
 
     byId<HTMLFormElement>('seed-form').addEventListener('submit', (event) => {
@@ -349,6 +364,7 @@ export class App {
     document.body.classList.toggle('reduce-motion', reducedMotion);
     document.body.classList.toggle('high-contrast', highContrast);
     this.renderer.setForcedReducedMotion(reducedMotion);
+    this.previewRenderer.setForcedReducedMotion(reducedMotion);
     this.updateSoundButton();
   }
 
@@ -373,6 +389,9 @@ export class App {
     if (key === 'ambient' && value) {
       this.unlockAudio();
     }
+    if (key === 'reducedMotion' && this.screen === 'title') {
+      this.startPreview();
+    }
   }
 
   private updateSoundButton(): void {
@@ -384,6 +403,7 @@ export class App {
 
   private showScreen(screen: Screen): void {
     this.screen = screen;
+    if (screen !== 'title') this.stopPreview();
     document.body.dataset.screen = screen;
     for (const name of Object.keys(this.screens) as Screen[]) {
       this.screens[name].hidden = name !== screen;
@@ -395,6 +415,62 @@ export class App {
   private blurActive(): void {
     const active = document.activeElement;
     if (active instanceof HTMLElement) active.blur();
+  }
+
+  // ---------------------------------------------------------------- preview
+
+  private startPreview(): void {
+    this.stopPreview();
+    this.previewActive = true;
+    const initial = createRun({ mode: 'trial', trialId: 'gates' });
+    this.previewState = initial;
+    this.previewPath = solveFloor(initial.floor, BALANCE.generator.maxSolveHpLoss).path;
+    this.previewIndex = 0;
+    this.previewRenderer.setForcedReducedMotion(this.save.settings.reducedMotion);
+    this.previewRenderer.attach(initial);
+    if (this.save.settings.reducedMotion) return;
+    if (
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    this.previewTimer = window.setTimeout(() => this.stepPreview(), 900);
+  }
+
+  private stepPreview(): void {
+    const state = this.previewState;
+    if (!this.previewActive || !state) return;
+    if (state.phase !== 'playing' || this.previewIndex >= this.previewPath.length) {
+      this.restartPreview();
+      return;
+    }
+    const action = this.previewPath[this.previewIndex]!;
+    this.previewIndex += 1;
+    const { state: next } = applyAction(state, action);
+    this.previewState = next;
+    this.previewRenderer.update(next);
+    const delay = next.phase === 'floorClear' ? 1900 : action === 'wait' ? 760 : 620;
+    this.previewTimer = window.setTimeout(() => {
+      if (next.phase === 'floorClear') this.restartPreview();
+      else this.stepPreview();
+    }, delay);
+  }
+
+  private restartPreview(): void {
+    if (!this.previewActive) return;
+    const initial = createRun({ mode: 'trial', trialId: 'gates' });
+    this.previewState = initial;
+    this.previewIndex = 0;
+    this.previewRenderer.attach(initial);
+    this.previewTimer = window.setTimeout(() => this.stepPreview(), 900);
+  }
+
+  private stopPreview(): void {
+    this.previewActive = false;
+    window.clearTimeout(this.previewTimer);
+    this.previewTimer = 0;
+    this.previewRenderer.stop();
   }
 
   // ----------------------------------------------------------------- title
@@ -1407,6 +1483,7 @@ export class App {
     this.clearHurt();
     this.renderTitle();
     this.showScreen('title');
+    this.startPreview();
     this.blurActive();
   }
 

@@ -35,6 +35,21 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#touch-controls')).toBeHidden();
   });
 
+  test('starts the live demo trial from the title preview', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#hero-board-canvas')).toBeVisible();
+    await expect(page.locator('.hero-live')).toHaveText('实时演示');
+    await expect(page.locator('.hero-cap')).toContainText('试炼 01 · 双闸初试');
+    const box = await page.locator('#hero-board-canvas').boundingBox();
+    expect(box && box.width > 200 && box.height > 200).toBe(true);
+    await page.click('#hero-try');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('试炼模式');
+    await expect(page.locator('#game-sector')).toHaveText('试炼 01 · 双闸初试');
+    await expect(page.locator('#hud-steps')).toHaveText('0');
+    await expect(page.locator('#hud-flips')).toHaveText('3');
+  });
+
   test('plays a handcrafted trial and records best steps and flips', async ({ page }) => {
     const trial = TRIALS[0]!;
     const run = createRun({ mode: 'trial', trialId: trial.id });
@@ -424,7 +439,7 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#screen-title')).toBeVisible();
     await expect(page.locator('#btn-daily-label')).toHaveText('开始今日回路');
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
-      'rgb(18, 20, 16)',
+      'rgb(234, 236, 228)',
     );
 
     await page.click('#btn-daily');

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#05080f" />
+    <meta name="theme-color" content="#eaece4" />
     <meta
       name="description"
       content="PARITY//01 零一回路：每一步都在 0 与 1 之间翻转的轻量回合制 Roguelike 解谜游戏。每日回路与自由模式。"
@@ -50,13 +50,7 @@
         <!-- ============================== TITLE ============================== -->
         <section id="screen-title" class="screen title-screen" aria-labelledby="title-heading">
           <div class="title-inner">
-            <div class="title-bg" aria-hidden="true">
-              <span class="ghost-bit z">0</span>
-              <span class="ghost-bit o">1</span>
-            </div>
-
             <section class="hero">
-              <p class="eyebrow"><span class="pulse-dot"></span> TURN-BASED MICRO-ROGUELIKE</p>
               <h1 id="title-heading" class="logo" aria-label="PARITY 01">
                 <span class="logo-word">PARITY</span>
                 <span class="logo-num"
@@ -70,10 +64,30 @@
                 看准下一次形态，穿过闸门、避开干扰、击破故障体，带着校验位抵达出口。
               </p>
               <ul class="rule-chips" aria-label="核心规则" data-i18n-aria="title.rulesAria">
-                <li><b>01</b><span data-i18n="title.rule1">行动即翻转</span></li>
-                <li><b>10</b><span data-i18n="title.rule2">落点按新形态结算</span></li>
-                <li><b>11</b><span data-i18n="title.rule3">集齐校验位，解锁出口</span></li>
+                <li><span data-i18n="title.rule1">行动即翻转</span></li>
+                <li><span data-i18n="title.rule2">落点按新形态结算</span></li>
+                <li><span data-i18n="title.rule3">集齐校验位，解锁出口</span></li>
               </ul>
+            </section>
+
+            <section class="hero-stage" aria-label="实时演示" data-i18n-aria="title.preview.aria">
+              <div class="hero-board">
+                <canvas
+                  id="hero-board-canvas"
+                  role="img"
+                  aria-label="试炼「双闸初试」实时演示棋盘"
+                  data-i18n-aria="title.preview.canvasAria"
+                ></canvas>
+                <span class="hero-live" aria-hidden="true"
+                  ><i></i><span data-i18n="title.preview.live">实时演示</span></span
+                >
+              </div>
+              <div class="hero-cap">
+                <span data-i18n="title.preview.caption">试炼 01 · 双闸初试</span>
+                <button id="hero-try" class="hero-try" type="button" data-i18n="title.preview.try">
+                  试玩这一关
+                </button>
+              </div>
             </section>
 
             <section class="modes" aria-label="选择模式" data-i18n-aria="title.modesAria">
