@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
 ### Added
 
 - **PWA 与离线可玩（路线图 C4）**：`public/` 新增 `manifest.webmanifest`（`PARITY//01 · 零一回路`、`short_name: PARITY//01`、相对 `start_url / scope: './'`、`display: standalone`、`background_color / theme_color: #eaece4`、SVG + 192 + 512 + maskable 512 图标）以及全新的 0/1 印刷标 `favicon.svg` 与 `icon-192.png` / `icon-512.png` / `icon-maskable-512.png` / `apple-touch-icon.png`；`index.html` 增加 manifest 与 apple-touch-icon 链接。`scripts/make-sw.mjs` 在单文件构建后扫描 `dist/`（排除 `sw.js`、`play.html` 及单文件模式不再引用的 `assets/`），按内容哈希生成 `parity01-<hash>` 缓存与 8 项预缓存列表（`./`、`index.html`、manifest、图标）的 `dist/sw.js`：install 预缓存并 `skipWaiting`，activate 清理旧缓存并 `clients.claim`，导航请求 network-first 回退缓存 `index.html`，静态资源 cache-first；`npm run build` 追加该步骤。`src/main.ts` 仅在生产环境 http(s) 下注册 `./sw.js`（开发与 `file://` 单文件不注册、失败静默）。新增桌面 E2E「manifest + Service Worker 断网刷新仍可游玩」（E2E 共 **19 项**）；单元测试 214 项通过；`play.html` 248.4 KB（体积预算 3/3 通过）。

@@ -10,7 +10,7 @@
 - **远端**：`origin` → `git@github.com:sijie-Z/parity-01.git`（SSH）；默认分支 `develop`（集成分支），`main` 只放稳定发布版本。
 - **在线地址**：https://sijie-z.github.io/parity-01/ （GitHub Pages，GitHub Actions 部署；推送到 `main` 后由 `deploy.yml` 自动发布）。
 - **仓库**：https://github.com/sijie-Z/parity-01 （public）。
-- **版本**：v0.4.0（2026-12-21 每日记录日历 B2 / 分裂体 A3 / 设置面板 C1；v0.3.1 单文件离线修复；v0.3.0 为模块 / 哨兵 / 评级 / 续玩 / 平衡报告；v0.2.0 工程基线；v0.1.0 首发）。
+- **版本**：v0.5.0（2026-12-24：B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就、A5 压力板、E2 试炼模式、E3 环境音、A6 教学层、C3 中英双语、E4/E5 视觉重做、C4 PWA；v0.4.0 为每日记录日历 B2 / 分裂体 A3 / 设置面板 C1；v0.3.1 单文件离线修复；v0.3.0 模块 / 哨兵 / 评级 / 续玩 / 平衡报告；v0.2.0 工程基线；v0.1.0 首发）。
 - **分支保护**：`main` 与 `develop` 都禁止直接推送，PR 必须通过 `lint` / `unit` / `build` / `e2e` 四个必需检查（严格同步基线）才能合并。
 
 ## 每日迭代流程（默认工作方式，Git Flow）
