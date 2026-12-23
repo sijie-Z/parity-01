@@ -427,6 +427,57 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#hud-modules')).not.toHaveText('未装配');
   });
 
+  test('serves a web app manifest and keeps playing offline through the service worker', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/');
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', './manifest.webmanifest');
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
+      'href',
+      './apple-touch-icon.png',
+    );
+    const manifest = await (await page.request.get('/manifest.webmanifest')).json();
+    expect(manifest.name).toContain('PARITY//01');
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.background_color).toBe('#eaece4');
+    expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
+    for (const icon of manifest.icons) {
+      const response = await page.request.get(new URL(icon.src, page.url()).pathname);
+      expect(response.ok()).toBe(true);
+    }
+
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), undefined, {
+      timeout: 15_000,
+    });
+    const cached = await page.evaluate(async () => {
+      const keys = await caches.keys();
+      const cacheName = keys.find((key) => key.startsWith('parity01-'));
+      if (!cacheName) return [];
+      const cache = await caches.open(cacheName);
+      return (await cache.keys()).map((request) => new URL(request.url).pathname);
+    });
+    expect(cached.some((path) => path.endsWith('/index.html'))).toBe(true);
+    expect(cached.some((path) => path.endsWith('/manifest.webmanifest'))).toBe(true);
+    expect(cached.some((path) => path.endsWith('/icon-192.png'))).toBe(true);
+
+    await context.setOffline(true);
+    try {
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(page.locator('#screen-title')).toBeVisible();
+      await expect(page.locator('#btn-daily')).toBeVisible();
+      await page.click('#btn-daily');
+      await expect(page.locator('#screen-game')).toBeVisible();
+      await page.keyboard.press('ArrowUp');
+      await expect(page.locator('#hud-steps')).toHaveText('1');
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+
   test('runs offline from the single-file build opened via file://', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));

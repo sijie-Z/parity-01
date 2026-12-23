@@ -43,7 +43,7 @@ npm run typecheck      # tsc --noEmit
 npm test               # 仅单元测试（214 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（18 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（19 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
 npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor 或 --help）
 npm run size           # 构建体积预算检查（先 build；支持 --budget <文件> 或 --help）
@@ -75,7 +75,7 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - **文案与代码风格**：Prettier 统一格式（单引号、110 列、尾随逗号），ESLint 零警告；提交前 `npm run format`。测试的固定点：核心覆盖率门槛不可降低，生成器质量测试不可放松。
 - **调试句柄**：`window.__parityApp` 只在 `import.meta.env.DEV` 下挂载；E2E 走生产构建与真实用户输入，不依赖该句柄。
 - **文档同步**：玩法、计分、操作、图块、项目结构变化时同步 README 与 `docs/ARCHITECTURE.md`；必要时更新 `docs/screenshots/` 截图。
-- **单文件离线版**：`npm run build` 会调用 `scripts/make-standalone.mjs` 生成 `dist/index.html`、`dist/play.html` 与根目录 `play.html`（内联 JS/CSS 的单文件离线构建）。修改 `src/`、`index.html`、`styles.css` 后务必重新 `npm run build` 并提交更新后的 `play.html`；不要手工编辑 `play.html`。根目录 `index.html` 仍是 Vite 源码入口，`file://` 下会自动跳转到 `play.html`。
+- **单文件离线版**：`npm run build` 会调用 `scripts/make-standalone.mjs` 生成 `dist/index.html`、`dist/play.html` 与根目录 `play.html`（内联 JS/CSS 的单文件离线构建），随后调用 `scripts/make-sw.mjs` 生成 `dist/sw.js`（PWA 预缓存；`public/` 的 manifest、图标与 favicon 由 Vite 复制到 `dist/`）。修改 `src/`、`index.html`、`styles.css` 后务必重新 `npm run build` 并提交更新后的 `play.html`；不要手工编辑 `play.html` 或 `dist/sw.js`。根目录 `index.html` 仍是 Vite 源码入口，`file://` 下会自动跳转到 `play.html`。
 
 ## 操作纪律
 
@@ -111,3 +111,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-23：E4 视觉系统重做 —— 重写 `styles.css`：38 种零散字号收敛为 9 级 token，暖炭底 + 扁平表面 + 细线 + 暖纸色主按钮的“终端操作手册”风格；移除玻璃模糊 / 渐变 / 发光 / CRT 扫描线 / 描边背景字 / 胶囊按钮，停用 `ambient.ts` 的后台动画并统一画布字体；扇区主题仅保留外框 / 标签 / 标题竖条强调色；刷新 `docs/screenshots/`；CSS 44.4 KB、JS 141.3 KB、`play.html` 234.1 KB；单元测试 213 项、E2E 16 项。
 - 2026-12-23：E5 视觉再设计 —— 用户反馈 E4 仍偏模板化：改为冷调浅纸底 `#EAECE4` + 网格 + 墨黑 2px 边框 + 蓝 / 橙双强调色 + 纸色主按钮 + 硬边阴影的“印刷海报 / 操作手册”风格；中文标题用宋体、Bahnschrift 留给字标数字；隐藏装饰眉题与按钮箭头；标题页新增**实时演示棋盘**（第二 `Renderer` + `solveFloor` 路径循环演示试炼 01，可一键进入，减少动态下静态）；纸面语义色改深墨值，暗色 NEXT 面板保留亮色；E2E 新增实时演示用例（17 项）；CSS 45.9 KB、JS 143.4 KB、`play.html` 238.3 KB；刷新截图与背景色断言；单元测试 213 项。
 - 2026-12-24：C3 第 3 步（C3 完成）—— 结算页静态 + 动态文案、回放控制条与 `formatReplayFrame(frame, lang)`、`formatGradeDetail(rating, lang)`、`buildShareText(state, lang)`、`Renderer.setLanguage` 八种浮字全部双语；结算页 / 回放中切语言即时刷新；标题页预览步进触发粒子浮字；新增约 120 个文案键；单元测试 214 项、E2E 18 项（英文试炼结算 / 复制 / 回放用例）；`play.html` 248.0 KB（预算 3/3 通过）。
+- 2026-12-24：C4 PWA / 离线可玩 —— `public/manifest.webmanifest` + 新 0/1 图标（SVG / 192 / 512 / maskable 512 / apple-touch-icon）；`scripts/make-sw.mjs` 生成 `dist/sw.js`（`parity01-<hash>` 预缓存 8 项、导航 network-first 回退、静态资源 cache-first、旧缓存清理）；`main.ts` 仅生产 http(s) 注册；E2E 新增 manifest + 断网刷新用例（共 19 项）；`play.html` 248.4 KB；单元测试 214 项。

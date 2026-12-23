@@ -2,6 +2,31 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-24 · C4 PWA / 离线可玩 — 安装到桌面与 Service Worker 预缓存
+
+### 做了什么
+
+- **图标与 manifest**：用 Playwright 渲染脚本以新 0/1 印刷标生成 `icon-192.png`、`icon-512.png`、`icon-maskable-512.png`（更大安全边距）、`apple-touch-icon.png`（180），并重绘 `public/favicon.svg`；新增 `public/manifest.webmanifest`（名称 / 简介 / `lang: zh-CN` / 相对 `start_url` 与 `scope: './'` / `display: standalone` / `background_color` 与 `theme_color: #eaece4` / 4 个图标条目）。`index.html` head 增加 `<link rel="manifest">` 与 `<link rel="apple-touch-icon">`（相对路径适配 GitHub Pages 子路径）；Vite 自动把 `public/` 复制到 `dist/`。
+- **Service Worker 生成 `scripts/make-sw.mjs`**：在 `make-standalone` 之后运行，扫描 `dist/`（排除 `sw.js`、`play.html`；当 `dist/index.html` 含 `standalone-build` 标记时也排除不再被引用的 `assets/`），以所有预缓存文件路径 + 内容的 SHA-256 前 10 位生成缓存名 `parity01-<hash>` 与列表 `['./', ...8 files]`（`index.html`、`manifest.webmanifest`、5 个图标）。生成的 `dist/sw.js`：install `cache.addAll` + `skipWaiting()`；activate 删除旧 `parity01-*` 缓存 + `clients.claim()`；fetch 忽略非 GET 与跨源，导航请求 network-first（成功时覆盖缓存 `index.html`，离线回退缓存 `index.html` / `./`），其余静态资源 cache-first 并在在线拿到后写入运行时缓存。`package.json` 的 `build` 追加 `&& node scripts/make-sw.mjs`。
+- **注册（`src/main.ts`）**：`registerServiceWorker()` 仅在 `import.meta.env.PROD`、`'serviceWorker' in navigator` 且协议为 `http:` / `https:` 时，在 `load` 事件后注册 `./sw.js`，失败静默忽略；开发服务器不注册（避免缓存干扰），`file://` 打开单文件也不注册。
+- **测试**：新增桌面 E2E「serves a web app manifest and keeps playing offline through the service worker」——校验 manifest / apple-touch-icon 链接、manifest 关键字段与全部图标可访问、`navigator.serviceWorker.ready` 且 `controller` 接管、`parity01-*` 缓存包含 `index.html` / manifest / 图标，随后 `context.setOffline(true)` 刷新页面仍显示标题页并进入每日第 1 扇区移动一步，最后恢复在线；E2E 共 19 项。
+
+### 为什么这样做
+
+- 路线图推荐顺序第二项 C4：项目已有单文件 `play.html` 可离线，但线上版本没有可安装性与断网刷新能力。加入 manifest + Service Worker 后，桌面 / 移动浏览器可以「安装应用」，首次打开后断网也能继续玩；同时保留单文件 `file://` 离线路径，两者互不依赖。
+- 预缓存列表用 `make-sw` 在构建末尾自动生成而不是手写：`dist/index.html` 是内联单文件，缓存名带内容哈希可在每次发版后自动淘汰旧缓存；只缓存 8 个实际需要的文件（不含冗余 `assets/` 与 `play.html`），离线安装体积最小。
+- 导航走 network-first 保证在线时总能拿到新版本，离线时回退缓存；图标资源 cache-first。仅在 http(s) 生产环境注册，避免 `vite dev` 的 HMR 被 SW 缓存，也避免 `file://` 单文件尝试注册。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **214 项**单元测试全绿；覆盖率语句 94.14%、分支 89.88%、函数 96.41%、行 97.12%。
+- `npm run build && npm run size`：`play.html` 248.4 KB（gzip 67.4 KB）；`dist/sw.js` 生成 8 项预缓存（hash `0323437d2e`）；体积预算 3/3 通过——JS 152.0 / 46.9 KB（95% / 90%）、CSS 45.9 / 9.0 KB（82% / 75%）、单文件 248.4 / 67.4 KB（96% / 91%），累计 gzip 123.3 KB。
+- `npm run test:e2e`：**19 项**全部通过（3.1m）；新 PWA 用例单独运行 4.0s 通过，完整套件确认 manifest / 图标 / SW 缓存与断网刷新均可工作，既有离线单文件、每日 6 层、试炼、回放、语言与移动端用例全部保持通过。
+
+### 下一步
+
+- 路线图只剩 **D6 升级 TypeScript 7**（等待 `typescript-eslint` 支持）；当前 `Unreleased` 已包含 14 项迭代，建议近期从 `develop` 切 `release/v0.5.0` 发版到 `main` 并触发 Release / Pages 更新。
+
 ## 2026-12-24 · C3 英文界面（第 3 步，C3 完成）— 结算页、回放、分享与浮字双语
 
 ### 做了什么
