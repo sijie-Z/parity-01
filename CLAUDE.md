@@ -40,10 +40,10 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（211 项）
+npm test               # 仅单元测试（213 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（15 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（16 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
 npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor 或 --help）
 npm run size           # 构建体积预算检查（先 build；支持 --budget <文件> 或 --help）
@@ -108,3 +108,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-23：E2 试炼模式 —— 新增 `core/trials.ts`：5 张手作小地图（双闸初试 / 干扰回廊 / 相位跃迁 / 联动闸室 / 零一终局）与地图 DSL 解析器；`Mode` 新增 `'trial'`、`RunState.trialId`；`Progress.trials` 记录 `bestSteps` / `bestFlips`（`normalizeSave` 兼容旧存档）；标题页 5 卡片试炼入口、`#result-trial` 结算块与「新纪录」，续玩 / 回放 / 分享 / 成就适配；体积预算上调至 120/38、56/12、220/62 KB（`play.html` 198.8 KB）；单元测试 202 项、E2E 15 项。
 - 2026-12-23：E3 可选环境音 —— 新增 `audio/ambient-music.ts`（`AmbientMusic` 独立 AudioContext 的低频 pad + `ambientChord` 按扇区主题切换和弦）；`Settings.ambient` 默认关闭并兼容旧存档；设置面板新增「环境音」开关（与音效独立）；首次手势后淡入、关闭淡出挂起、随 `runTheme` 平滑换和弦；`play.html` 201.8 KB；单元测试 205 项、E2E 15 项。
 - 2026-12-23：A6 手作教学层 —— 新增 `core/tutorial.ts`（每日 / 自由模式前 2 扇区固定 9×9 教学图「闸门与干扰区」「翻转与故障体」）与共用 `core/floor-map.ts` 地图 DSL 解析器；`createRun` / `advanceFloor` 经 `buildFloorFor` 取层，第 3 扇区起沿用种子生成器；教学层横幅 `TUTORIAL 01/02 · 名称`；帮助页同步说明；`play.html` 202.9 KB；单元测试 211 项、E2E 15 项。
+- 2026-12-23：C3 英文界面第 1 步（进行中）—— 新增 `content/strings.ts`（zh/en 字典、`t()`、`resolveLanguage` 等）与 `ui/i18n.ts`（`data-i18n*` 应用）；`Settings.language`（`auto|zh|en`，默认 `auto` 按浏览器语言）；顶栏 `#lang-btn` 切换并持久化、同步 `<html lang>` / `document.title`；已双语：顶栏、标题页（含日历 / 试炼 / 成就 / 续玩摘要）、帮助页、设置与确认弹窗、音效提示；试炼 / 成就加英文名称字段，`formatMonthDay/formatDayLabel` 支持英文；移动端英文顶栏换行；体积预算上调至 JS 160/52 KB、单文件 260/74 KB（`play.html` 231.2 KB）；单元测试 213 项、E2E 16 项。剩余：游戏内 HUD / 提示 / 清层与模块、结算与分享回放、核心内容名称。

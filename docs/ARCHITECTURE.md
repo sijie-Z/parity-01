@@ -1,6 +1,6 @@
 # 架构设计
 
-> 适用版本：v0.4.0（2026-12-21） + Unreleased（B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就系统、A5 压力板、E2 试炼模式、E3 环境音、A6 手作教学层）
+> 适用版本：v0.4.0（2026-12-21） + Unreleased（B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就系统、A5 压力板、E2 试炼模式、E3 环境音、A6 手作教学层、C3 多语言第 1 步）
 
 ## 1. 目标与约束
 
@@ -61,6 +61,7 @@ flowchart LR
 - `core/floor-map.ts`：试炼与教学层共用的 ASCII 地图 DSL 解析器 `buildFloorFromMap(map, { label, index })`，支持全部图块字符（`S/E/#/.`、`0/1`、`x/y`、`c/d`、`a/m`、`g/h`、`s/t`、`p/q`、`2/3/4/5`、`L/M/K/N/k/n`），并校验行宽一致、最小尺寸、未知字符与至少一枚校验位。`core/tutorial.ts`：每日与自由模式前 2 个扇区的固定教学图 `TUTORIAL_FLOORS`（第 1 扇区「闸门与干扰区」、第 2 扇区「翻转与故障体」）、`tutorialForFloor(n)` 与 `tutorialFloorFor(n)`（第 1–2 层每次构建一份全新的 `FloorState` 并把 `index` 设为层号，其余层返回 `null`）。
 - `core/trials.ts`：试炼模式内容与纯函数——`TRIALS` 定义 5 张手作小地图（`gates` 双闸初试、`hazards` 干扰回廊、`portal` 相位跃迁、`shutter` 联动闸室、`final` 零一终局），每张含名称、简介、固定种子、扇区主题与字符地图；`buildTrialFloor(trial)` 调用 `buildFloorFromMap` 解析地图生成 `FloorState`；`trialFlipsUsed(state)` 统计本层消耗的原地翻转次数；`runTheme(state)` 在试炼模式按试炼主题返回扇区主题，其余模式按 `sectorThemeFor(floorNumber)`。`createRun({ mode: 'trial', trialId })` 直接构建手作楼层（单层目标、无强化模块）。
 - `ModuleId = 'stabilizer' | 'pulse' | 'greedy' | 'hunter' | 'buffer'`；模块元数据、确定性三选一与效果计算集中在 `core/modules.ts`。
+- `content/strings.ts`：纯数据与纯函数的多语言模块（不依赖 DOM）——`Language = 'zh' | 'en'`、`LanguagePreference = 'auto' | Language`、`STRINGS` 字典（约 100 个键，按页面 / 功能分组）与 `t(lang, key, vars?)`（`{name}` 占位符插值）；`resolveLanguage(pref, languages)` 在 `auto` 时取浏览器首选语言（`zh*` → `zh`，其余 → `en`，空列表 → `zh`）；`htmlLang`、`nextLanguage`、`localized(lang, zh, en)`、`isLanguagePreference`。`TrialDef` 带 `nameEn / briefEn`、`AchievementDef` 带 `nameEn / descriptionEn`，中文 `name / brief / description` 仍为默认字段（既有调用与测试不变）；`core/daily.ts` 的 `formatMonthDay(dayKey, lang = 'zh')` / `formatDayLabel(dayKey, lang = 'zh')` 在英文下输出 `Dec` / `Dec 19`。**C3 第 1 步范围**：顶栏、标题页（含动态日历 / 试炼 / 成就 / 续玩摘要）、帮助页、设置与退出确认弹窗、音效开关提示；游戏内 HUD / 提示 / 清层与模块面板、结算页、分享 / 回放文案及核心模块 / 评级 / 教学名称仍固定中文，待 C3 第 2–3 步迁移。
 - `Grade = 'S' | 'A' | 'B' | 'C'`；每日评级、每层评价与步数预算集中在 `core/rating.ts`（纯函数，不依赖 UI）。
 - `core/resume.ts`：`normalizeRunState(raw)` 对 JSON 解析后的整局快照做逐字段校验（版本、模式与日期 / 试炼编号、计数、模块、楼层记录、操作日志 `actions` 与 `modulePicks`、棋盘尺寸与图块、玩家、敌人、物品、出口、阶段必须是 `playing | floorClear`），返回 `RunState` 或 `null`；旧快照缺少 `actions` / `modulePicks` 时补为空数组，缺少 `trialId` 时补 `null`；`trial` 模式要求 `trialId` 为合法 `TrialId`、`dayKey` 为 `null` 且 `targetFloors === 1`，`daily` 模式要求 `trialId` 为 `null`。`isResumable(state, today)` 判定可续条件（自由模式与试炼始终可续，每日模式仅当天，且未结束）。
 - `core/replay.ts`：`replayRun(source)` 只读重建整局——从 `source.mode / seed / dayKey / trialId` 调 `createRun`，按 `source.actions` 依次 `applyAction`，每当状态进入 `floorClear` 就按 `source.modulePicks[floorNumber - 1]` 调 `advanceFloor`（结束所有动作后继续推进终层直到 `won`），返回 `ReplayFrame[]`（`kind: 'start' | 'action' | 'advance'`、`action`、`module`、`state`、`events`）；被记录但已无法执行的动作会被跳过，结束后多余的动作被忽略。`formatReplayFrame(frame)` 输出回放控制条使用的中文步骤说明（试炼有专用文案：起点 · 试炼 / 试炼完成 / 试炼通过 · 结算 / 试炼中断）。全过程不修改源状态、不读写存档。
@@ -188,7 +189,7 @@ flowchart LR
 - 同一份内联 HTML 写入三处：`dist/index.html`（GitHub Pages / 静态托管 / Release zip）、`dist/play.html` 与仓库根目录 `play.html`（直接双击离线运行）。根目录 `play.html` 标记为 `linguist-generated` 且被 Prettier 忽略，由每次 `npm run build` 覆盖更新。
 - 根目录 `index.html` 是 Vite 源码入口（`<script type="module" src="/src/main.ts">`），在 `file://` 下浏览器会以 CORS 拦截模块脚本与样式；因此它包含一段 `id="file-redirect"` 的内联脚本：当 `location.protocol === 'file:'` 时跳转到 `./play.html`。单文件产物会移除该脚本，避免自我跳转循环。
 - `file://` 下 Chromium 仍允许 `localStorage`，续玩与存档可用；`navigator.clipboard` 不可用时 `copyText` 自动回退到 `execCommand('copy')`。
-- **体积预算**：`core/size-budget.ts` 提供纯函数 `evaluateSizeBudget` / `formatSizeReport` / `formatBytes`；`scripts/size-check.ts`（`npm run size`，可选 `--budget <文件>`）读取 `dist/assets/*.js`、`*.css` 与 `dist/play.html` 的原始 / gzip 大小，对照 `scripts/size-budget.json` 的预算（JS 120 / 38 KB、CSS 56 / 12 KB、单文件 220 / 62 KB），输出含占比的表格，超限时列出差值并以退出码 1 结束。CI 的 `build` 检查在 `npm run build` 后运行 `npm run size`，预算超限会阻断合并。
+- **体积预算**：`core/size-budget.ts` 提供纯函数 `evaluateSizeBudget` / `formatSizeReport` / `formatBytes`；`scripts/size-check.ts`（`npm run size`，可选 `--budget <文件>`）读取 `dist/assets/*.js`、`*.css` 与 `dist/play.html` 的原始 / gzip 大小，对照 `scripts/size-budget.json` 的预算（JS 160 / 52 KB、CSS 56 / 12 KB、单文件 260 / 74 KB；C3 第 1 步双语字典后上调），输出含占比的表格，超限时列出差值并以退出码 1 结束。CI 的 `build` 检查在 `npm run build` 后运行 `npm run size`，预算超限会阻断合并。
 
 ## 7. UI 状态机与输入
 
@@ -204,6 +205,7 @@ flowchart LR
 - **回放**：结算页「重放本局」（`#btn-watch-replay`）调用 `replayRun(state)` 得到帧序列，`App.replay` 持有 `{ frames, index, playing, timer }`，只读复用棋盘、HUD 与渲染器（不改 `this.state`、不调用 `persistActiveRun`、不写任何存档）。回放视图显示「回放 · 模式」胶囊、`#replay-bar`（步数计数 `#replay-counter`、步骤说明 `#replay-label`、进度滑块 `#replay-scrub`、`#replay-prev` / `#replay-toggle` / `#replay-next` / `#replay-exit`），并隐藏触屏方向键与 `#btn-exit`；`body.replay-active` 会略微缩小桌面棋盘，使控制条在 1280×800 内完整可见。向前逐步时调用 `renderer.update` + `handleEvents` + `sfx.playEvents`，后退或拖动时只切换状态；自动播放每 420ms 一步，末帧停止并把按钮文案换成「重播」（再按从头播放）。键盘：`←` `→` 上一步 / 下一步，`Space` 播放 / 暂停，`Enter` 或点按棋盘下一步，`Esc` / 顶部品牌退出回放并回到结算页；打开帮助或设置会暂停自动播放。
 - **帮助**：记录来源屏幕，关闭后原路返回（游戏进度保持不变）。
 - **设置**：顶栏「设置」打开原生 `<dialog>` 面板，四项开关（音效 `sound`、环境音 `ambient`、减少动态效果 `reducedMotion`、高对比配色 `highContrast`）改动后立即写入存档并调用 `App.applySettings()`：同步 `Sfx`、`AmbientMusic`、`body.reduce-motion` / `body.high-contrast` 类、`AmbientBackground` 与 `Renderer` 的强制减少动态状态；顶栏「音效 开 / 关」按钮与其共享同一份 `settings.sound`。`App.unlockAudio()` 在首次用户手势（`installInput` 的 `onActivity`、各按钮点击、开启环境音时）同时调用 `sfx.unlock()` 与 `music.unlock()`；`music.unlock()` 仅在 `ambient` 已开启时创建音频上下文并淡入，因此默认关闭时不会产生 AudioContext。对话框打开时全局键盘输入暂停，`Esc` 原生关闭。
+- **语言（C3 第 1 步）**：`App` 以 `resolveLanguage(save.settings.language, navigator.languages)` 得到当前语言；`applyLanguage()` 同步 `<html lang>`（`zh-CN` / `en`）、`document.title`、`applyI18n(document, lang)`（`ui/i18n.ts` 遍历 `data-i18n` / `data-i18n-html` / `data-i18n-aria` / `data-i18n-placeholder` / `data-i18n-title`）、`#lang-btn` 文案与 aria-label、`#help-btn` 与音效按钮。顶栏 `#lang-btn` 调用 `toggleLanguage()`：切换 `zh ↔ en`、把明确语言写入 `settings.language` 并持久化、重新应用界面；在标题页时重新 `renderTitle()`（动态日历 / 试炼 / 成就 / 续玩摘要随语言重建），在帮助页时静态文案即时更新。游戏与结算界面动态文案暂未接入语言切换（见 `content/strings.ts` 说明）。Playwright 默认 `locale: 'zh-CN'` 保持既有中文断言，另以 `locale: 'en-US'` 验证自动英文与切换持久化。
 - **退出**：游戏中点击品牌、退出按钮或按 `Esc` 打开原生 `<dialog>` 确认；确认后清除续玩快照并返回标题（取消则继续游戏）。
 
 输入层 `ui/input.ts`：
@@ -224,7 +226,7 @@ flowchart LR
 ```ts
 {
   version: 1,
-  settings: { sound: boolean, ambient: boolean, reducedMotion: boolean, highContrast: boolean },
+  settings: { sound: boolean, ambient: boolean, reducedMotion: boolean, highContrast: boolean, language: 'auto' | 'zh' | 'en' },
   progress: {
     bestFree: number,
     bestFreeFloor: number, // 自由回路到达过的最深扇区
@@ -244,7 +246,7 @@ flowchart LR
 - 连胜规则（`core/daily.ts`）：同日重复通关不重复计数；上次完成日是昨天则 +1；否则重置为 1。标题页显示「有效连胜」——上次完成日早于昨天则显示 0。
 - 每日记录日历（`core/daily.ts`）：`dailyCalendar(dailyBest, today, days = 14)` 以 `today` 为最后一天生成 `DailyCalendarCell[]`（`dayKey / month / day / completed / score / isToday`）；`dayKeyFromNumber` / `shiftDayKey` 用 UTC 天数做日期键换算，窗口钳制 1–60 天（非法天数回退 14），只有有限非负分数视为已完成。标题页 `#daily-calendar` 是原生 `<details>`，摘要行 `#daily-calendar-meta` 显示「完成 N 天」或「尚无记录」；展开后 `<ol id="daily-calendar-grid">` 渲染 7×2 小方格，每个 `li.calendar-cell` 带 `data-day`、`data-completed`、`is-today`（`aria-current="date"`）与完整 `aria-label`，`App.renderTitle()` 每次返回标题时重建。
 - 成就系统（`core/achievements.ts`）：`ACHIEVEMENTS` 定义 8 项成就（`first-stable` 初次稳定、`flawless-floor` 一尘不染、`zero-flip-floor` 零翻转、`hunter-20` 故障克星、`streak-7` 七日不断、`deep-free` 深潜者、`grade-s` S 级回路、`iron-run` 钢铁回路），阈值集中在 `BALANCE.achievements`（累计击破 20、连续 7 天、自由第 7 扇区）。`earnedAchievements(progress, state)` 是纯函数：每日通关判定 `state.mode === 'daily' && state.phase === 'won'`（试炼通关不计入 `first-stable`）；无伤 / 钢铁回路读取 `floorLog[].integrityLost`；零翻转按 `floorLog[].steps` 把 `actions` 切成每层片段并检查不含 `wait`（旧快照缺少 actions 时跳过该层）；积累类读取 `totalKills / dailyStreak / bestFreeFloor`；S 级调用 `dailyRating`（非每日返回 `null`）。`App.recordResultIfNeeded` 比较 `applyRunResult` 前后的成就集合得到 `newAchievements`：结算页在评级下方渲染 `#result-achievements` 新解锁徽章，标题页 `#achievements` 折叠卡片由 `renderAchievements` 渲染全部 8 项与解锁数，已解锁项带 `is-unlocked` 与 `data-unlocked="true"`。
-- `normalizeSave` 对未知/损坏数据做逐字段校验与回退；`settings` 的 `sound` / `ambient` / `reducedMotion` / `highContrast` 缺省分别为 `true / false / false / false`（旧存档缺失字段自动补齐，非布尔值回退默认）；`progress` 的 `bestFreeFloor` / `totalKills` 取非负整数，`trials` 仅保留合法 `TrialId` 键与 `{ bestSteps, bestFlips }` 非负整数记录（旧存档缺失时为 `{}`），`achievements` 经 `isAchievementId` 白名单过滤并去重（旧存档缺失时为空数组）；`save/storage.ts` 捕获 `localStorage` 不可用与 JSON 解析错误，始终返回可用存档。
+- `normalizeSave` 对未知/损坏数据做逐字段校验与回退；`settings` 的 `sound` / `ambient` / `reducedMotion` / `highContrast` 缺省分别为 `true / false / false / false`，`language` 缺省 `'auto'`（旧存档缺失字段自动补齐，非布尔值 / 非 `auto|zh|en` 回退默认）；`progress` 的 `bestFreeFloor` / `totalKills` 取非负整数，`trials` 仅保留合法 `TrialId` 键与 `{ bestSteps, bestFlips }` 非负整数记录（旧存档缺失时为 `{}`），`achievements` 经 `isAchievementId` 白名单过滤并去重（旧存档缺失时为空数组）；`save/storage.ts` 捕获 `localStorage` 不可用与 JSON 解析错误，始终返回可用存档。
 
 ### 续玩快照（`parity01.run.v1`）
 
@@ -271,20 +273,22 @@ flowchart LR
 - `tests/floor-view.test.ts`：全部地图字符渲染（含 `2/3/4/5` 传送门与 `L/M/K/N/k/n` 压力板 / 联动闸门）、`void` 与已收集物品、路径箭头格式、4 层预览的确定性与统计、10 层 13×13 与分裂体 / 传送门 / 压力板 / 联动闸门数量、预算不足时的不可解输出。
 - `tests/sector-theme.test.ts`：每 3 层切换主题与 4 档循环（1–12 层及 13/16/19/22 层）、非法层数（0 / 负数 / NaN / Infinity / 小数）钳制、四组色板与纹理互异且 `accent` 与 `accentRgb` 一致。
 - `tests/ambient-music.test.ts`：四组扇区主题各有独立低频和弦（长度与声部增益一致、升序、30–220 Hz）、未知主题回退深空、主增益保持低音量且声部增益由低到高递减。
+- `tests/strings.test.ts`：`resolveLanguage` 对 `auto`（zh-CN / zh-TW / en-US / fr-FR / 空列表）与显式 `zh` / `en` 的选择、`htmlLang` / `nextLanguage` / `localized`、`isLanguagePreference` 白名单、`t()` 占位符插值（中英文数量 / 试炼 / 日历文案）。
 - `tests/size-budget.test.ts`：字节格式化、全部通过时的统计与报告文案、原始与 gzip 同时超限时逐项差值、仅 gzip 超限、缺失 / 重复测量与非法预算限值的报错。
 - `tests/achievements.test.ts`：8 项成就元数据唯一且字段完整、每日通关与 S 评级条件、无伤清层与钢铁回路（逐层受损检查）、按 `floorLog.steps` 切分 `actions` 判定零翻转清层（含旧快照缺 actions）、累计计数器阈值（19/20 击破、6/7 天、6/7 层）、`applyRunResult` 累计计数并幂等追加新成就、连续 7 天每日通关解锁 `streak-7`。
 - `tests/tutorial.test.ts`：两张教学图的元数据与 9×9 结构、每次构建返回全新确定性楼层、第 1 层闸门 + 干扰区（无敌人）与第 2 层闸门 + 干扰区 + 故障体、零失血可解且第 2 层最优路径需要原地翻转、按真实规则与敌人动态均可无伤通关、每日 / 自由模式第 1–2 层被教学图替换且第 3 层起与 `generateFloor(seed, 3)` 一致、试炼模式不受影响。
 - `tests/trials.test.ts`：试炼元数据唯一 / 查询 / 索引（`targetFloorsFor('trial') === 1`）、地图解析的确定性结构、全部图块字符解析与非法地图（过小 / 行宽不一 / 未知字符 / 缺起点 / 缺出口 / 无校验位）报错、`createRun` 试炼字段与非法 `trialId` 回退、`runTheme` 与 `trialFlipsUsed`、5 张试炼按真实规则规划均可通关、试炼回放文案、失败局重放与分享文本、`applyRunResult` 仅通关记录并保留最小步数 / 翻转、`normalizeSave` 对 `trials` 字段白名单过滤与旧存档兼容、试炼续玩快照往返与非法 `mode / trialId / dayKey / targetFloors` 拒绝、旧自由快照缺 `trialId` 兼容、试炼通关不解锁 `first-stable` / `grade-s`。
 
-当前共 **211 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（A6 后实测语句 94.06%、分支 89.68%、函数 96.31%、行 97.08%）。
+当前共 **213 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**`、`src/content/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（C3 第 1 步后实测语句 94.13%、分支 89.85%、函数 96.41%、行 97.11%）。
 
 ### E2E（Playwright）
 
-`e2e/` 对**生产构建**（`vite preview`）运行 15 项测试，分 `desktop`（1280×800）与 `mobile`（390×844，触摸）两个项目：
+`e2e/` 对**生产构建**（`vite preview`）运行 16 项测试，分 `desktop`（1280×800）与 `mobile`（390×844，触摸）两个项目（均固定 `locale: 'zh-CN'`，另有一组 `en-US` 语言用例）：
 
 - `e2e/helpers.ts`：在 Node 侧直接导入纯函数核心，以固定日期的每日种子运行加权 A* 规划器得到整局 6 层的动作序列（以及用于失败流程的 BFS「速死」序列）；`buildDailyPlan(dayKey, pickIndices?)` 同时记录每层三选一候选、按指定位置选择模块并调用 `advanceFloor(state, pick)`。规划器在行动前用 `previewMove` 剪枝、使用精简状态键与启发式（玩家 + 出口 + 剩余校验位的最小生成树下界，边权为考虑墙体 / 闸门 / 压力板联动的松弛最短路），将带模块的整局规划控制在约 1 秒；不依赖浏览器内的 DEV 调试钩子，也不在运行时搜索。`stateKey` 包含 `bufferUsed` 与每块压力板 / 联动闸门的按下 / 开启状态，确保缓冲消耗或联动世界状态不同时不会被错误合并。
 - `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层（前两层为固定教学图，第 3–6 层由当日种子生成），核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、HUD 主题标签（第 1–3 层「深空 · SPACE」、第 4–6 层「紫晶 · VIOLET」及对应 `data-sector-theme`）、结算分数/步数/完整度/模块/评级徽章与每层芯片、新解锁成就徽章（`#result-achievements` 与存档 `achievements` / `totalKills` 对照 `applyRunResult` 预期）、`localStorage` 连胜与最佳分、复制战绩、返回标题与日历「完成 1 天」/ 今日格子，并展开标题页「成就」卡片核对解锁数、项目总数与已解锁 / 未解锁样式；并在结算后进入「重放本局」：校验回放视图（模式胶囊、步数计数、起点 / 清层 / 模块装配 / 通关文案）、按钮与 `← →` 步进、`Space` 自动播放与暂停、拖动滑块到末帧后 HUD 分数 / 步数 / 模块与真实终局一致，退出回放后不留下 `parity01.run.v1` 且存档字节不变；另有一项试炼用例（用规划器打通「双闸初试」，核对 5 张试炼卡片、HUD「试炼模式」/「试炼 01 · 双闸初试」、`TRIAL CLEAR`、结算 `#result-trial` 本次 / 最佳成绩与新纪录、种子与模块隐藏、「再试一次」、存档 `progress.trials.gates` 与返回标题后卡片的 `data-cleared` / 最佳文案 / 「再次挑战」）。另外覆盖标题页 14 天日历（预置旧版存档 `dailyBest` → 默认折叠、摘要、14 格、完成 / 未完成 / 今天 / 窗口外日期与 aria-label，且缺少成就字段时显示 0 / 8）、自定义种子校验、自由模式开局与退出确认、完整度归零结算（含失败局回放：步数计数与退出回放）、帮助页状态保持、音效开关持久化、设置面板（四项开关即时生效、环境音与音效开关互不影响、`body` 类名与棋盘对比度、存档写入、刷新后保持、关闭并恢复默认），以及续玩流程（行动中刷新 → 标题「继续上局」→ 恢复 HUD 与形态 → 确认退出后清除快照；清层后刷新 → 恢复清层面板 → 选择模块进入下一层）；并通过 `file://` 直接打开 `dist/play.html` 验证单文件离线版（样式已加载、可开局移动 / 翻转、控制台零报错），再打开根目录 `index.html` 验证自动跳转到 `play.html`。
 - `e2e/game.mobile.spec.ts`：验证无横向溢出（含展开 14 天日历后 14 格可见）、NEXT 卡片位于棋盘上方，方向键、点按棋盘、翻转按钮与滑动输入的组合，以及翻转次数耗尽后的禁用状态与退出弹窗。
+- `PARITY//01 language`（`e2e/game.desktop.spec.ts`，`locale: 'en-US'`）：非中文浏览器首次打开默认英文（`<html lang="en">`、标题页 / 试炼 / 成就 / 设置弹窗 / 帮助页文案与占位符）、点击 `#lang-btn` 切到中文并持久化 `settings.language = 'zh'`、刷新保持中文；再切回英文持久化 `'en'` 并刷新保持。
 
 CI（`.github/workflows/ci.yml`）把 `lint`（格式 + ESLint + 类型）、`unit`（覆盖率）、`build`（构建后运行 `npm run size` 做体积预算检查）、`e2e` 拆成 4 个必需检查；`e2e` 复用 `build` 上传的 `dist` 工件，失败时上传 Playwright 报告。本地对应命令：`npm run check`、`npm run build`、`npm run test:e2e`。
 

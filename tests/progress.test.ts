@@ -20,7 +20,13 @@ describe('progress model', () => {
   it('starts from a clean default save', () => {
     expect(defaultSave()).toEqual({
       version: 1,
-      settings: { sound: true, ambient: false, reducedMotion: false, highContrast: false },
+      settings: {
+        sound: true,
+        ambient: false,
+        reducedMotion: false,
+        highContrast: false,
+        language: 'auto',
+      },
       progress: {
         bestFree: 0,
         bestFreeFloor: 0,
@@ -123,7 +129,13 @@ describe('progress model', () => {
     });
     expect(normalized).toEqual({
       version: 1,
-      settings: { sound: false, ambient: false, reducedMotion: false, highContrast: false },
+      settings: {
+        sound: false,
+        ambient: false,
+        reducedMotion: false,
+        highContrast: false,
+        language: 'auto',
+      },
       progress: {
         bestFree: 750,
         bestFreeFloor: 0,
@@ -142,33 +154,36 @@ describe('progress model', () => {
     expect(badDay.progress.lastDailyDay).toBeNull();
   });
 
-  it('defaults new settings for legacy saves and rejects non-boolean values', () => {
+  it('defaults new settings for legacy saves and rejects invalid values', () => {
     const legacy = normalizeSave({ version: 1, settings: { sound: false } });
     expect(legacy.settings).toEqual({
       sound: false,
       ambient: false,
       reducedMotion: false,
       highContrast: false,
+      language: 'auto',
     });
 
     const enabled = normalizeSave({
-      settings: { sound: true, ambient: true, reducedMotion: true, highContrast: true },
+      settings: { sound: true, ambient: true, reducedMotion: true, highContrast: true, language: 'en' },
     });
     expect(enabled.settings).toEqual({
       sound: true,
       ambient: true,
       reducedMotion: true,
       highContrast: true,
+      language: 'en',
     });
 
     const invalid = normalizeSave({
-      settings: { sound: 'no', ambient: 'loud', reducedMotion: 'yes', highContrast: 1 },
+      settings: { sound: 'no', ambient: 'loud', reducedMotion: 'yes', highContrast: 1, language: 'fr' },
     });
     expect(invalid.settings).toEqual({
       sound: true,
       ambient: false,
       reducedMotion: false,
       highContrast: false,
+      language: 'auto',
     });
   });
 

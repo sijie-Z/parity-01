@@ -45,10 +45,13 @@ describe('achievements', () => {
     expect(ACHIEVEMENTS).toHaveLength(8);
     expect(new Set(ACHIEVEMENTS.map((item) => item.id)).size).toBe(8);
     expect(new Set(ACHIEVEMENTS.map((item) => item.name)).size).toBe(8);
+    expect(new Set(ACHIEVEMENTS.map((item) => item.nameEn)).size).toBe(8);
     expect(new Set(ACHIEVEMENTS.map((item) => item.glyph)).size).toBe(8);
     for (const item of ACHIEVEMENTS) {
       expect(item.name.length).toBeGreaterThan(0);
       expect(item.description.length).toBeGreaterThan(0);
+      expect(item.nameEn.length).toBeGreaterThan(0);
+      expect(item.descriptionEn.length).toBeGreaterThan(0);
       expect(isAchievementId(item.id)).toBe(true);
       expect(achievementById(item.id)).toBe(item);
     }

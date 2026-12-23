@@ -47,6 +47,7 @@ describe('save storage', () => {
     save.settings.ambient = true;
     save.settings.reducedMotion = true;
     save.settings.highContrast = true;
+    save.settings.language = 'en';
     save.progress.bestFree = 1234;
     save.progress.bestFreeFloor = 8;
     save.progress.dailyStreak = 5;
@@ -80,6 +81,7 @@ describe('save storage', () => {
       ambient: false,
       reducedMotion: false,
       highContrast: false,
+      language: 'auto',
     });
     expect(loaded.progress.bestFree).toBe(800);
     expect(loaded.progress.dailyStreak).toBe(0);

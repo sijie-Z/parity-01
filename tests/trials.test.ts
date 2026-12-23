@@ -43,10 +43,13 @@ describe('trial definitions and floors', () => {
     expect(TRIALS.map((trial) => trial.index)).toEqual([1, 2, 3, 4, 5]);
     expect(new Set(TRIALS.map((trial) => trial.id)).size).toBe(5);
     expect(new Set(TRIALS.map((trial) => trial.name)).size).toBe(5);
+    expect(new Set(TRIALS.map((trial) => trial.nameEn)).size).toBe(5);
     expect(new Set(TRIALS.map((trial) => trial.seed)).size).toBe(5);
     for (const trial of TRIALS) {
       expect(trial.name.length).toBeGreaterThan(0);
       expect(trial.brief.length).toBeGreaterThan(0);
+      expect(trial.nameEn.length).toBeGreaterThan(0);
+      expect(trial.briefEn.length).toBeGreaterThan(0);
       expect(isTrialId(trial.id)).toBe(true);
       expect(trialById(trial.id)).toBe(trial);
     }

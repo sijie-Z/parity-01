@@ -17,7 +17,9 @@ export interface AchievementDef {
   id: AchievementId;
   glyph: string;
   name: string;
+  nameEn: string;
   description: string;
+  descriptionEn: string;
 }
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
@@ -25,49 +27,65 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     id: 'first-stable',
     glyph: '★',
     name: '初次稳定',
+    nameEn: 'First Stable',
     description: `首次通关每日回路全部 ${BALANCE.dailyFloors} 个扇区`,
+    descriptionEn: `Clear all ${BALANCE.dailyFloors} sectors of a Daily Run for the first time`,
   },
   {
     id: 'flawless-floor',
     glyph: '◈',
     name: '一尘不染',
+    nameEn: 'Spotless',
     description: '以零损伤清除一个扇区',
+    descriptionEn: 'Clear a sector without losing any integrity',
   },
   {
     id: 'zero-flip-floor',
     glyph: '↯',
     name: '零翻转',
+    nameEn: 'Zero Flips',
     description: '不消耗原地翻转清除一个扇区',
+    descriptionEn: 'Clear a sector without using an in-place flip',
   },
   {
     id: 'hunter-20',
     glyph: '✦',
     name: '故障克星',
+    nameEn: 'Glitch Hunter',
     description: `累计击破 ${BALANCE.achievements.hunterKills} 个敌人`,
+    descriptionEn: `Destroy ${BALANCE.achievements.hunterKills} enemies in total`,
   },
   {
     id: 'streak-7',
     glyph: '▣',
     name: '七日不断',
+    nameEn: 'Seven-Day Streak',
     description: `每日回路连续完成 ${BALANCE.achievements.streakDays} 天`,
+    descriptionEn: `Complete Daily Runs ${BALANCE.achievements.streakDays} days in a row`,
   },
   {
     id: 'deep-free',
     glyph: '▼',
     name: '深潜者',
+    nameEn: 'Deep Diver',
     description: `在自由回路抵达第 ${BALANCE.achievements.deepFreeFloor} 扇区`,
+    descriptionEn: `Reach sector ${BALANCE.achievements.deepFreeFloor} in a Free Run`,
   },
   {
     id: 'grade-s',
     glyph: '◇',
     name: 'S 级回路',
+    nameEn: 'Grade S Loop',
     description: '在每日回路获得 S 评级',
+    descriptionEn: 'Earn an S grade in a Daily Run',
   },
   {
     id: 'iron-run',
     glyph: '◎',
     name: '钢铁回路',
+    nameEn: 'Iron Run',
     description: `每日回路 ${BALANCE.dailyFloors} 个扇区全部无伤通关`,
+    descriptionEn: `Clear all ${BALANCE.dailyFloors} Daily Run sectors without taking damage`,
   },
 ];
 

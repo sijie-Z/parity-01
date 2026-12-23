@@ -1,4 +1,7 @@
+import type { Language } from '../content/strings';
 import { hashString } from './rng';
+
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function localDayKey(date: Date = new Date()): string {
   const year = date.getFullYear();
@@ -41,14 +44,16 @@ export function activeStreak(lastCompletedDay: string | null, today: string, sto
   return 0;
 }
 
-export function formatMonthDay(dayKey: string): { month: string; day: string } {
+export function formatMonthDay(dayKey: string, lang: Language = 'zh'): { month: string; day: string } {
   const [, month = '01', day = '01'] = dayKey.split('-');
-  return { month: `${Number(month)}月`, day };
+  const monthNumber = Number(month);
+  if (lang === 'en') return { month: EN_MONTHS[monthNumber - 1] ?? month, day };
+  return { month: `${monthNumber}月`, day };
 }
 
-export function formatDayLabel(dayKey: string): string {
-  const { month, day } = formatMonthDay(dayKey);
-  return `${month} ${Number(day)} 日`;
+export function formatDayLabel(dayKey: string, lang: Language = 'zh'): string {
+  const { month, day } = formatMonthDay(dayKey, lang);
+  return lang === 'en' ? `${month} ${Number(day)}` : `${month} ${Number(day)} 日`;
 }
 
 export function dayKeyFromNumber(dayNum: number): string {

@@ -1,5 +1,6 @@
 import { AmbientMusic } from '../audio/ambient-music';
 import { Sfx } from '../audio/sfx';
+import { htmlLang, localized, nextLanguage, resolveLanguage, t, type Language } from '../content/strings';
 import { ACHIEVEMENTS, achievementById, type AchievementId } from '../core/achievements';
 import { BALANCE } from '../core/balance';
 import { activeStreak, dailyCalendar, formatDayLabel, formatMonthDay, localDayKey } from '../core/daily';
@@ -17,11 +18,13 @@ import { AmbientBackground } from '../render/ambient';
 import { Renderer } from '../render/renderer';
 import { clearRun, loadRun, loadSave, persistRun, persistSave } from '../save/storage';
 import { byId, formatScore, pad2 } from './dom';
+import { applyI18n } from './i18n';
 import { installInput } from './input';
 import { buildShareText, clearedFloors, copyText } from './share';
 
 type Screen = 'title' | 'game' | 'result' | 'help';
 type HelpOrigin = 'title' | 'game' | 'result';
+type ToggleSetting = Exclude<keyof Settings, 'language'>;
 
 interface ReplaySession {
   frames: ReplayFrame[];
@@ -35,6 +38,7 @@ const REPLAY_STEP_MS = 420;
 /** Owns screen routing, run lifecycle, persistence, and UI glue. Rules stay in core/. */
 export class App {
   private save: SaveData;
+  private language: Language = 'zh';
   private state: RunState | null = null;
   private screen: Screen = 'title';
   private helpOrigin: HelpOrigin = 'title';
@@ -57,11 +61,12 @@ export class App {
   };
 
   private readonly brandBtn = byId<HTMLButtonElement>('brand-btn');
+  private readonly langBtn = byId<HTMLButtonElement>('lang-btn');
   private readonly soundBtn = byId<HTMLButtonElement>('sound-btn');
   private readonly settingsBtn = byId<HTMLButtonElement>('settings-btn');
   private readonly helpBtn = byId<HTMLButtonElement>('help-btn');
   private readonly settingsDialog = byId<HTMLDialogElement>('settings-dialog');
-  private readonly settingInputs: Record<keyof Settings, HTMLInputElement> = {
+  private readonly settingInputs: Record<ToggleSetting, HTMLInputElement> = {
     sound: byId<HTMLInputElement>('setting-sound'),
     ambient: byId<HTMLInputElement>('setting-ambient'),
     reducedMotion: byId<HTMLInputElement>('setting-reduced-motion'),
@@ -133,10 +138,15 @@ export class App {
 
   constructor() {
     this.save = loadSave();
+    this.language = resolveLanguage(
+      this.save.settings.language,
+      typeof navigator !== 'undefined' ? (navigator.languages ?? [navigator.language]) : [],
+    );
     this.ambient = new AmbientBackground(byId<HTMLCanvasElement>('ambient'));
     this.renderer = new Renderer(byId<HTMLCanvasElement>('board'));
     this.applySettings();
     this.bindEvents();
+    this.applyLanguage();
     this.renderTitle();
     this.showScreen('title');
   }
@@ -145,11 +155,12 @@ export class App {
 
   private bindEvents(): void {
     this.brandBtn.addEventListener('click', () => this.handleBrand());
+    this.langBtn.addEventListener('click', () => this.toggleLanguage());
     this.soundBtn.addEventListener('click', () => this.toggleSound());
     this.settingsBtn.addEventListener('click', () => this.openSettings());
     this.helpBtn.addEventListener('click', () => this.handleHelpButton());
     this.settingsDialog.addEventListener('close', () => this.blurActive());
-    for (const key of Object.keys(this.settingInputs) as (keyof Settings)[]) {
+    for (const key of Object.keys(this.settingInputs) as ToggleSetting[]) {
       this.settingInputs[key].addEventListener('change', () => {
         this.updateSetting(key, this.settingInputs[key].checked);
       });
@@ -296,10 +307,35 @@ export class App {
     this.music.unlock();
   }
 
+  private toggleLanguage(): void {
+    const next = nextLanguage(this.language);
+    this.language = next;
+    if (this.save.settings.language !== next) {
+      this.save = { ...this.save, settings: { ...this.save.settings, language: next } };
+      persistSave(this.save);
+    }
+    this.applyLanguage();
+    if (this.screen === 'title') this.renderTitle();
+  }
+
+  private applyLanguage(): void {
+    const lang = this.language;
+    document.documentElement.lang = htmlLang(lang);
+    document.title = t(lang, 'doc.title');
+    applyI18n(document, lang);
+    this.langBtn.textContent = t(lang, lang === 'zh' ? 'topbar.langToEn' : 'topbar.langToZh');
+    this.langBtn.setAttribute(
+      'aria-label',
+      t(lang, lang === 'zh' ? 'topbar.langAriaToEn' : 'topbar.langAriaToZh'),
+    );
+    this.helpBtn.textContent = t(lang, this.screen === 'help' ? 'topbar.closeHelp' : 'topbar.help');
+    this.updateSoundButton();
+  }
+
   private toggleSound(): void {
     const next = !this.save.settings.sound;
     this.updateSetting('sound', next);
-    this.showToast(next ? '音效已开启' : '音效已关闭');
+    this.showToast(t(this.language, next ? 'toast.soundOn' : 'toast.soundOff'));
   }
 
   private applySettings(): void {
@@ -315,14 +351,14 @@ export class App {
 
   private openSettings(): void {
     this.pauseReplay();
-    for (const key of Object.keys(this.settingInputs) as (keyof Settings)[]) {
+    for (const key of Object.keys(this.settingInputs) as ToggleSetting[]) {
       this.settingInputs[key].checked = this.save.settings[key];
     }
     this.blurActive();
     this.settingsDialog.showModal();
   }
 
-  private updateSetting(key: keyof Settings, value: boolean): void {
+  private updateSetting(key: ToggleSetting, value: boolean): void {
     if (this.save.settings[key] === value) return;
     this.save = { ...this.save, settings: { ...this.save.settings, [key]: value } };
     persistSave(this.save);
@@ -338,7 +374,7 @@ export class App {
 
   private updateSoundButton(): void {
     const on = this.save.settings.sound;
-    this.soundBtn.textContent = on ? '音效 开' : '音效 关';
+    this.soundBtn.textContent = t(this.language, on ? 'topbar.soundOn' : 'topbar.soundOff');
     this.soundBtn.setAttribute('aria-pressed', String(on));
     this.soundBtn.classList.toggle('is-off', !on);
   }
@@ -349,7 +385,7 @@ export class App {
     for (const name of Object.keys(this.screens) as Screen[]) {
       this.screens[name].hidden = name !== screen;
     }
-    this.helpBtn.textContent = screen === 'help' ? '关闭玩法' : '玩法';
+    this.helpBtn.textContent = t(this.language, screen === 'help' ? 'topbar.closeHelp' : 'topbar.help');
     window.scrollTo(0, 0);
   }
 
@@ -362,7 +398,8 @@ export class App {
 
   private renderTitle(): void {
     const today = localDayKey();
-    const badge = formatMonthDay(today);
+    const lang = this.language;
+    const badge = formatMonthDay(today, lang);
     const progress = this.save.progress;
 
     byId('daily-date-month').textContent = badge.month;
@@ -376,7 +413,7 @@ export class App {
 
     const doneToday = progress.lastDailyDay === today;
     byId('daily-state').hidden = !doneToday;
-    byId('btn-daily-label').textContent = doneToday ? '再次挑战今日回路' : '开始今日回路';
+    byId('btn-daily-label').textContent = t(lang, doneToday ? 'title.daily.again' : 'title.daily.start');
 
     byId('free-best').textContent = formatScore(progress.bestFree);
     byId('total-runs').textContent = String(progress.totalRuns);
@@ -391,25 +428,36 @@ export class App {
     if (saved !== null && !resumable) clearRun();
     this.resumeCard.hidden = !resumable;
     if (saved && resumable) {
-      const modeLabel =
-        saved.mode === 'daily'
-          ? '每日回路'
-          : saved.mode === 'trial' && saved.trialId
-            ? `试炼 ${pad2(trialById(saved.trialId).index)} · ${trialById(saved.trialId).name}`
-            : '自由回路';
+      const trial = saved.mode === 'trial' && saved.trialId ? trialById(saved.trialId) : null;
+      const modeLabel = trial
+        ? t(lang, 'title.resume.trial', {
+            index: pad2(trial.index),
+            name: localized(lang, trial.name, trial.nameEn),
+          })
+        : t(lang, saved.mode === 'daily' ? 'title.resume.daily' : 'title.resume.free');
       const sectorLabel =
         saved.targetFloors !== null
-          ? `扇区 ${pad2(saved.floorNumber)} / ${pad2(saved.targetFloors)}`
-          : `扇区 ${pad2(saved.floorNumber)}`;
-      const suffix = saved.phase === 'floorClear' ? ' · 扇区已清除' : '';
-      this.resumeSummary.textContent = `${modeLabel} · ${sectorLabel}${suffix} · 得分 ${formatScore(saved.score)}`;
+          ? t(lang, 'title.resume.sector', {
+              floor: pad2(saved.floorNumber),
+              total: pad2(saved.targetFloors),
+            })
+          : t(lang, 'title.resume.sectorOpen', { floor: pad2(saved.floorNumber) });
+      const suffix = saved.phase === 'floorClear' ? t(lang, 'title.resume.cleared') : '';
+      this.resumeSummary.textContent = t(lang, 'title.resume.summary', {
+        mode: modeLabel,
+        sector: sectorLabel,
+        suffix,
+        score: formatScore(saved.score),
+      });
     }
   }
 
   private renderTrials(progress: Progress): void {
+    const lang = this.language;
     this.trialsList.replaceChildren(
       ...TRIALS.map((trial) => {
         const record = progress.trials[trial.id];
+        const trialName = localized(lang, trial.name, trial.nameEn);
         const item = document.createElement('li');
         item.className = record ? 'trial-card is-cleared' : 'trial-card';
         item.dataset.trial = trial.id;
@@ -420,27 +468,28 @@ export class App {
         no.className = 'trial-no';
         no.textContent = `TRIAL ${pad2(trial.index)}`;
         const name = document.createElement('b');
-        name.textContent = trial.name;
+        name.textContent = trialName;
         head.append(no, name);
         const brief = document.createElement('p');
         brief.className = 'trial-brief';
-        brief.textContent = trial.brief;
+        brief.textContent = localized(lang, trial.brief, trial.briefEn);
         const best = document.createElement('p');
         best.className = record ? 'trial-best' : 'trial-best is-empty';
         best.textContent = record
-          ? `最少步数 ${record.bestSteps} · 最少翻转 ${record.bestFlips}`
-          : '尚未通过 · 暂无记录';
+          ? t(lang, 'title.trials.best', { steps: record.bestSteps, flips: record.bestFlips })
+          : t(lang, 'title.trials.empty');
         best.title = record
-          ? `本地最佳：${record.bestSteps} 步 · ${record.bestFlips} 次原地翻转`
-          : '通过试炼后记录最少步数与最少翻转次数';
+          ? t(lang, 'title.trials.bestTitle', { steps: record.bestSteps, flips: record.bestFlips })
+          : t(lang, 'title.trials.emptyTitle');
         const button = document.createElement('button');
         button.type = 'button';
         button.className = record ? 'btn btn-ghost trial-btn' : 'btn btn-secondary trial-btn';
         button.dataset.trial = trial.id;
-        button.textContent = record ? '再次挑战' : '开始试炼';
+        const action = t(lang, record ? 'title.trials.again' : 'title.trials.start');
+        button.textContent = action;
         button.setAttribute(
           'aria-label',
-          `试炼 ${trial.index}：${trial.name} — ${record ? '再次挑战' : '开始试炼'}`,
+          t(lang, 'title.trials.buttonAria', { index: trial.index, name: trialName, action }),
         );
         item.append(head, brief, best, button);
         return item;
@@ -449,9 +498,13 @@ export class App {
   }
 
   private renderDailyCalendar(today: string, dailyBest: Record<string, number>): void {
+    const lang = this.language;
     const cells = dailyCalendar(dailyBest, today);
     const completedCount = cells.filter((cell) => cell.completed).length;
-    this.dailyCalendarMeta.textContent = completedCount > 0 ? `完成 ${completedCount} 天` : '尚无记录';
+    this.dailyCalendarMeta.textContent =
+      completedCount > 0
+        ? t(lang, 'title.calendar.days', { count: completedCount })
+        : t(lang, 'title.calendar.none');
     this.dailyCalendarGrid.replaceChildren(
       ...cells.map((cell) => {
         const item = document.createElement('li');
@@ -461,9 +514,23 @@ export class App {
         item.dataset.day = cell.dayKey;
         if (cell.completed) item.dataset.completed = 'true';
         if (cell.isToday) item.setAttribute('aria-current', 'date');
-        const valueText = cell.score !== null ? formatScore(cell.score) : cell.isToday ? '待挑战' : '—';
-        const statusText = cell.score !== null ? `${valueText} 分` : cell.isToday ? '今日待挑战' : '未完成';
-        const label = `${formatDayLabel(cell.dayKey)}${cell.isToday ? '（今天）' : ''} · ${statusText}`;
+        const valueText =
+          cell.score !== null
+            ? formatScore(cell.score)
+            : cell.isToday
+              ? t(lang, 'title.calendar.pending')
+              : '—';
+        const statusText =
+          cell.score !== null
+            ? t(lang, 'title.calendar.score', { score: valueText })
+            : cell.isToday
+              ? t(lang, 'title.calendar.todayPending')
+              : t(lang, 'title.calendar.incomplete');
+        const label = t(lang, 'title.calendar.label', {
+          date: formatDayLabel(cell.dayKey, lang),
+          today: cell.isToday ? t(lang, 'title.calendar.todaySuffix') : '',
+          status: statusText,
+        });
         item.setAttribute('aria-label', label);
         item.title = label;
         const date = document.createElement('span');
@@ -479,9 +546,13 @@ export class App {
   }
 
   private renderAchievements(progress: Progress): void {
+    const lang = this.language;
     const unlocked = new Set(progress.achievements);
     const unlockedCount = ACHIEVEMENTS.filter((item) => unlocked.has(item.id)).length;
-    this.achievementsMeta.textContent = `${unlockedCount} / ${ACHIEVEMENTS.length} 已解锁`;
+    this.achievementsMeta.textContent = t(lang, 'title.achievements.meta', {
+      unlocked: unlockedCount,
+      total: ACHIEVEMENTS.length,
+    });
     this.achievementsList.replaceChildren(
       ...ACHIEVEMENTS.map((achievement) => {
         const isUnlocked = unlocked.has(achievement.id);
@@ -489,7 +560,13 @@ export class App {
         item.className = isUnlocked ? 'achievement-item is-unlocked' : 'achievement-item';
         item.dataset.achievement = achievement.id;
         if (isUnlocked) item.dataset.unlocked = 'true';
-        const label = `${isUnlocked ? '已解锁' : '未解锁'}：${achievement.name} — ${achievement.description}`;
+        const nameText = localized(lang, achievement.name, achievement.nameEn);
+        const descText = localized(lang, achievement.description, achievement.descriptionEn);
+        const label = t(lang, 'title.achievements.label', {
+          state: t(lang, isUnlocked ? 'title.achievements.unlocked' : 'title.achievements.locked'),
+          name: nameText,
+          description: descText,
+        });
         item.setAttribute('aria-label', label);
         item.title = label;
         const glyph = document.createElement('span');
@@ -499,9 +576,9 @@ export class App {
         const text = document.createElement('span');
         text.className = 'achievement-text';
         const name = document.createElement('b');
-        name.textContent = achievement.name;
+        name.textContent = nameText;
         const desc = document.createElement('small');
-        desc.textContent = achievement.description;
+        desc.textContent = descText;
         text.append(name, desc);
         item.append(glyph, text);
         return item;
