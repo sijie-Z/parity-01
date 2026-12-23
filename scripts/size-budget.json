@@ -1,5 +1,5 @@
 {
-  "js": { "label": "JS 资源", "maxRawBytes": 122880, "maxGzipBytes": 38912 },
+  "js": { "label": "JS 资源", "maxRawBytes": 163840, "maxGzipBytes": 53248 },
   "css": { "label": "CSS 资源", "maxRawBytes": 57344, "maxGzipBytes": 12288 },
-  "standalone": { "label": "单文件 play.html", "maxRawBytes": 225280, "maxGzipBytes": 63488 }
+  "standalone": { "label": "单文件 play.html", "maxRawBytes": 266240, "maxGzipBytes": 75776 }
 }

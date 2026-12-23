@@ -115,8 +115,10 @@
 - [x] **C2 色弱友好图案编码**（2026-12-22 完成）
   - 闸门、干扰区、电容格、故障体在 0/1 数字与颜色之外增加轮廓 / 纹理差异：形态 0 偏圆（圆形闸门舱门 + 左右闩线、`/` 斜纹 + 圆角框、圆形电池、圆环体），形态 1 偏棱（切角方棱门 + 上下闩线、`\` 斜纹 + 切角框、菱形电池、旋转 8 角尖刺星）；已充能电容空壳保留圆 / 菱轮廓并以斜线标记。
   - 侧栏图例与帮助页图例并排展示 0 / 1 两种形状（`.glyph-pair` + CSS 形状样本），并新增「形状编码」说明；帮助页逐条解释四种元素的形状差异。干扰区条纹对比度提高，低饱和或色觉差异下也能辨认。
-- [ ] **C3 英文界面（i18n）**
-  - 抽出 `src/content/strings.ts`（zh / en），HTML 关键文案改为 `data-i18n` 或由 JS 注入；根据 `navigator.language` 默认选择并允许顶栏切换；`<html lang>` 同步；分 2–3 天完成。
+- [~] **C3 英文界面（i18n）**（2026-12-23 完成第 1 步，共 2–3 步）
+  - **第 1 步（已完成）**：新增 `src/content/strings.ts`（zh / en 字典、`t()` 插值、`resolveLanguage` / `htmlLang` / `nextLanguage` / `localized` / `isLanguagePreference`）与 `src/ui/i18n.ts`（`data-i18n` / `data-i18n-html` / `data-i18n-aria` / `data-i18n-placeholder` / `data-i18n-title`）；`Settings.language: 'auto' | 'zh' | 'en'`（默认 `auto`，按 `navigator.languages` 自动判断，旧存档兼容）；顶栏新增 `#lang-btn` 切换并持久化 `zh` / `en`，同步 `<html lang>`、`document.title`、静态 DOM 与标题页动态内容；`trials` / `achievements` 增加英文名称 / 简介字段，`formatMonthDay` / `formatDayLabel` 支持英文月份。已双语范围：顶栏、标题页（含日历、试炼、成就、继续上局）、帮助页、设置 / 退出确认弹窗、音效提示；移动端英文顶栏自动换行避免溢出。`tests/strings.test.ts` 2 项，单元测试共 213 项、E2E 16 项（新增 `locale: 'en-US'` 语言切换与持久化用例）；体积预算显式上调至 JS 160/52 KB、单文件 260/74 KB。
+  - **第 2 步（待做）**：游戏内界面本地化——`#screen-game` 静态标记、HUD / 提示 / 浮层 / 清层与模块选择 / 横幅文案，模块与教学名称、评级拆解、分享与回放步骤文案。
+  - **第 3 步（待做）**：结算页静态与动态文案、渲染器浮字、教程 / 详情面板，补英文完整流程 E2E 与文档截图，再勾选本条目。
 - [ ] **C4 PWA / 离线可玩**
   - `manifest.webmanifest`、应用图标、Service Worker 预缓存构建产物；断网后仍可打开；补构建校验。
 
@@ -154,7 +156,7 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **C3** 英文界面（i18n）—— 抽出 `src/content/strings.ts`，顶栏切换语言并同步 `<html lang>`（建议拆 2–3 天）
+1. **C3** 英文界面（i18n，第 2 步）—— 游戏内 HUD / 提示 / 模块与核心内容本地化
 2. **C4** PWA / 离线可玩 —— manifest、应用图标与 Service Worker 预缓存
 3. **D6** 升级 TypeScript 7 —— 等待 typescript-eslint 支持后升级并复跑全部检查
 

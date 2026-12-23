@@ -2,6 +2,37 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-23 · C3 英文界面（第 1 步）— i18n 引擎、语言切换与标题 / 帮助 / 弹窗双语
+
+### 做了什么
+
+- **多语言核心 `src/content/strings.ts`**：定义 `Language = 'zh' | 'en'`、`LanguagePreference = 'auto' | Language`，约 100 个文案键的 `STRINGS` 字典（`doc` / `topbar` / `toast` / `title` / `help` / `settings` / `confirm` 分组）；纯函数 `t(lang, key, vars?)`（`{name}` 占位符插值）、`resolveLanguage(preference, languages)`（`auto` 取首选语言：`zh*` → 中文、其余 → 英文、空列表 → 中文）、`htmlLang`（`zh-CN` / `en`）、`nextLanguage`、`localized(lang, zh, en)`、`isLanguagePreference`。
+- **静态 DOM 应用 `src/ui/i18n.ts`**：`applyI18n(root, lang)` 遍历 `data-i18n`（textContent）、`data-i18n-html`（受控静态 HTML，用于含 `<b>` / `<code>` / `<kbd>` 的段落）、`data-i18n-aria`、`data-i18n-placeholder`、`data-i18n-title`。
+- **设置与语言偏好**：`Settings` 新增 `language: 'auto' | 'zh' | 'en'`（默认 `'auto'`，`normalizeSave` 白名单校验并兼容旧存档）；`settings` 循环类型改为 `ToggleSetting = Exclude<keyof Settings, 'language'>`，避免把语言当布尔开关。`App` 构造时用 `navigator.languages` 解析 `auto`；新增顶栏 `#lang-btn`（中文界面显示 `EN`，英文界面显示 `中文`，带本地化 aria-label），`toggleLanguage()` 切换、持久化明确语言并重新 `applyLanguage()`（同步 `<html lang>`、`document.title`、data-i18n 文案、帮助按钮与音效按钮），标题页时重建 `renderTitle()`（日历 / 试炼 / 成就 / 续玩摘要）。
+- **双语范围（第 1 步）**：`index.html` 的顶栏、标题页（英雄区、规则芯片、继续上局、每日 / 自由卡片、日历、成就、试炼、页脚提示）、帮助页全部说明（3 步、11 条棋盘图例、形状编码、两种回路、5 个模块、操作 / 触屏 / 回放）、设置弹窗 4 个开关与关闭按钮、退出确认弹窗；`App.renderTitle / renderTrials / renderDailyCalendar / renderAchievements / toggleSound / updateSoundButton / showScreen` 全部改用 `t()` 与 `localized()`；`TrialDef` 增加 `nameEn / briefEn`、`AchievementDef` 增加 `nameEn / descriptionEn`（中文原字段不变，既有调用与测试兼容）；`formatMonthDay` / `formatDayLabel` 增加 `lang` 参数（英文月份缩写 `Dec` / `Dec 19`，非法月份回退原数字）；标题页动态 aria-label 与日历状态文案本地化。
+- **响应式**：390px 宽度下 4 个按钮在英文下会溢出，`@media (max-width: 600px)` 让 `.topbar` 可换行、`.top-actions` 右对齐，并略收紧移动端品牌 / 按钮字号与间距——中文保持单行（59px），英文自动折成两行（99px），两者 `scrollWidth = 390`。
+- **测试与体积**：新增 `tests/strings.test.ts` 2 项；更新 `tests/progress.test.ts` / `storage.test.ts`（`language` 默认 / 合法 / 非法 / 往返）、`daily.test.ts`（英文月份）、`trials.test.ts` / `achievements.test.ts`（英文字段非空且唯一）；`vite.config.ts` 覆盖率采集纳入 `src/content/**`；Playwright 配置固定 `locale: 'zh-CN'` 保持既有中文断言，并新增 `PARITY//01 language`（`locale: 'en-US'`）用例验证默认英文、切中文持久化、再切英文持久化。因双语字典使 JS / 单文件超出原预算，显式上调 `scripts/size-budget.json` 至 JS 160 / 52 KB、CSS 56 / 12 KB、单文件 260 / 74 KB（为 C3 第 2–3 步留约 10% 余量）。README、`ARCHITECTURE.md`、`ROADMAP.md`（C3 标记 `[~]` 并列出剩余步骤）、`CHANGELOG.md`、`CLAUDE.md` 同步。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 C3，并明确建议分 2–3 天：先把「字典 + 语言偏好 + 静态 / 动态切换机制 + 顶栏入口 + 从标题页可达的全部页面（标题、帮助、设置 / 退出确认）」做成完整可用的垂直切片，游戏内 HUD / 结算 / 核心内容名称在后续步骤沿用同一套机制接入，避免一次性改动过大。
+- `auto` 作为默认偏好而不是在 `normalizeSave` 里读 `navigator`：保持 `core` 纯函数；`resolveLanguage` 由 `App` 调用并可在单测中直接验证。浏览器语言为 `zh*` 时中文，其余语言先用英文兜底；用户手动切换后持久化为明确 `zh` / `en`，不再随系统语言变化。
+- 静态节点用 `data-i18n*` 而不是重写整页模板：保留现有 HTML 结构与可访问性属性；含内联 `<b>` / `<code>` / `<kbd>` 的说明用受控的 `data-i18n-html`，文案来自打包内的静态字典而非用户输入。动态内容通过 `t()` + `localized()`，英文月份放在 `core/daily.ts` 的纯函数参数中，保持确定性。
+- 中英文内容实体（试炼 / 成就）先加并列的英文默认字段而不是把 `name` 改为对象：核心与分享 / 测试对中文字段的既有引用保持不变，UI 按当前语言选择，后续模块 / 教学 / 评级可沿用同一模式。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **213 项**单元测试全绿；覆盖率语句 94.13%、分支 89.85%、函数 96.41%、行 97.11%（`content/strings.ts` 语句 / 函数 / 行 100%、分支 95.45%）。
+- `npm run build && npm run size`：`play.html` 231.2 KB（gzip 64.6 KB）；体积预算 3/3 通过——JS 135.7 / 43.5 KB（85% / 84%）、CSS 50.0 / 10.4 KB（89% / 86%）、单文件 231.2 / 64.6 KB（89% / 87%），累计 gzip 118.4 KB。
+- `npm run test:e2e`：**16 项**全部通过（45.3s）；新增语言用例确认 `en-US` 浏览器首次打开为英文（`<html lang="en">`、Daily Run / Free Run、Twin Gates、`0 / 8 unlocked`、Settings / Ambient audio / Done、Learn the loop in three steps、Start today's run），点击 `#lang-btn` 切到中文并写入 `settings.language = 'zh'`、刷新保持，再切回英文持久化 `'en'` 并刷新保持；其余 15 项中文用例在 `locale: 'zh-CN'` 下全部保持通过。（本地 E2E 因端口 4174 存在其他会话遗留的 Vite preview 触发项目锁，使用 `--bypass-lock` 单独启动 4173 预览后运行，未动遗留进程。）
+- 浏览器实测（开发服务器）：1280×800 中文标题页 / 英文标题页（动态续玩摘要 `Trial 05 · Zero-One Finale · Sector 01 / 01 · Score 0`、试炼 `Twin Gates`、成就 `First Stable`、日历 `No runs yet`、页脚提示、`Sound Off` / `Settings` / `How to play`）；设置弹窗英文 4 行（561px 高）与 `Done`；帮助页英文全部段落 / 图例 / 模块 / 操作、`<code>\</code>` 转义正确、无未翻译键残留；退出确认弹窗 `Abort this run?` / `Keep playing` / `Exit run`；390×844 中文顶栏单行 59px、英文顶栏两行 99px，均无横向溢出（`scrollWidth = 390`），英文帮助页无溢出；控制台无报错。游戏内与结算界面目前仍为中文（已写入文档与路线图剩余步骤）。
+
+### 下一步
+
+- **C3 第 2 步**：本地化 `#screen-game` 静态标记与 `app.ts` 动态文案（HUD 标签、提示 / toast、清层与模块选择、横幅、教学 / 主题名称），并为 `MODULES` / 教学 / 评级拆解 / 分享 / 回放步骤提供英文（沿用 `nameEn` 或 `Localized` 字段）。
+- **C3 第 3 步**：结算页静态与动态文案、渲染器浮字、英文完整流程 E2E 与截图，完成后勾选 C3。
+- 当前 `Unreleased` 包含 B4、D3、C2、A4、E1、D5、B5、A5、E2、E3、A6 与 C3 第 1 步共 12 项；v0.4.0 已发布，建议 C3 收尾后切 `release/v0.5.0`。
+
 ## 2026-12-23 · A6 手作教学层 — 每日 / 自由模式前两扇区固定教学图
 
 ### 做了什么

@@ -20,7 +20,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json-summary', 'html'],
       reportsDirectory: 'coverage',
-      include: ['src/core/**/*.ts', 'src/save/**/*.ts', 'src/ui/share.ts'],
+      include: ['src/core/**/*.ts', 'src/save/**/*.ts', 'src/content/**/*.ts', 'src/ui/share.ts'],
       exclude: ['src/core/types.ts'],
       thresholds: {
         statements: 90,

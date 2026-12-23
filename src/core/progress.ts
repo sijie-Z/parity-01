@@ -1,3 +1,4 @@
+import { isLanguagePreference, type LanguagePreference } from '../content/strings';
 import { earnedAchievements, isAchievementId, type AchievementId } from './achievements';
 import { nextStreak } from './daily';
 import { isTrialId, trialFlipsUsed, type TrialId } from './trials';
@@ -8,6 +9,7 @@ export interface Settings {
   ambient: boolean;
   reducedMotion: boolean;
   highContrast: boolean;
+  language: LanguagePreference;
 }
 
 export interface TrialRecord {
@@ -37,7 +39,13 @@ export interface SaveData {
 export function defaultSave(): SaveData {
   return {
     version: 1,
-    settings: { sound: true, ambient: false, reducedMotion: false, highContrast: false },
+    settings: {
+      sound: true,
+      ambient: false,
+      reducedMotion: false,
+      highContrast: false,
+      language: 'auto',
+    },
     progress: {
       bestFree: 0,
       bestFreeFloor: 0,
@@ -163,6 +171,7 @@ export function normalizeSave(raw: unknown): SaveData {
       ambient: typeof settings.ambient === 'boolean' ? settings.ambient : false,
       reducedMotion: typeof settings.reducedMotion === 'boolean' ? settings.reducedMotion : false,
       highContrast: typeof settings.highContrast === 'boolean' ? settings.highContrast : false,
+      language: isLanguagePreference(settings.language) ? settings.language : 'auto',
     },
     progress: {
       bestFree: nonNegativeNumber(progress.bestFree, 0),

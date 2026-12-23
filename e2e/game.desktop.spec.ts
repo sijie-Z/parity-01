@@ -588,6 +588,7 @@ test.describe('PARITY//01 desktop flows', () => {
       ambient: true,
       reducedMotion: true,
       highContrast: true,
+      language: 'auto',
     });
     const filter = await page.locator('#board').evaluate((el) => getComputedStyle(el).filter);
     expect(filter).not.toBe('none');
@@ -619,6 +620,66 @@ test.describe('PARITY//01 desktop flows', () => {
       ambient: false,
       reducedMotion: false,
       highContrast: false,
+      language: 'auto',
     });
+  });
+});
+
+test.describe('PARITY//01 language', () => {
+  test.use({ locale: 'en-US' });
+
+  test('defaults to English for non-Chinese browsers and persists language toggles', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.daily-card h2')).toHaveText('Daily Run');
+    await expect(page.locator('.free-card h2')).toHaveText('Free Run');
+    await expect(page.locator('#lang-btn')).toHaveText('中文');
+    await expect(page.locator('#sound-btn')).toHaveText('Sound On');
+    await expect(page.locator('#help-btn')).toHaveText('How to play');
+    await expect(page.locator('.achievements-title')).toHaveText('Achievements');
+    await expect(page.locator('#achievements-meta')).toHaveText('0 / 8 unlocked');
+    await expect(page.locator('.trial-card[data-trial="gates"] b')).toHaveText('Twin Gates');
+    await expect(page.locator('#seed-input')).toHaveAttribute('placeholder', 'Custom seed (optional)');
+    await expect(page.locator('#daily-calendar-meta')).toHaveText('No runs yet');
+    await expect(page.locator('.title-foot span').last()).toHaveText(
+      'Arrows or WASD to move · Space to flip · touch swipe supported',
+    );
+
+    await page.click('#settings-btn');
+    await expect(page.locator('#settings-title')).toHaveText('Settings');
+    await expect(page.locator('#setting-ambient-label')).toHaveText('Ambient audio');
+    await expect(page.locator('#setting-high-contrast-label')).toHaveText('High contrast');
+    await expect(page.locator('#settings-close')).toHaveText('Done');
+    await page.click('#settings-close');
+
+    await page.click('#help-btn');
+    await expect(page.locator('#help-title')).toHaveText('Learn the loop in three steps');
+    await expect(page.locator('#help-start-btn')).toContainText("Start today's run");
+    await expect(page.locator('#help-btn')).toHaveText('Close help');
+    await page.click('#help-back-btn');
+    await expect(page.locator('#screen-title')).toBeVisible();
+
+    await page.click('#lang-btn');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('.daily-card h2')).toHaveText('每日回路');
+    await expect(page.locator('#lang-btn')).toHaveText('EN');
+    await expect(page.locator('#settings-btn')).toHaveText('设置');
+    await expect(page.locator('#help-btn')).toHaveText('玩法');
+    await expect(page.locator('.trial-card[data-trial="gates"] b')).toHaveText('双闸初试');
+    await expect(page.locator('#achievements-meta')).toHaveText('0 / 8 已解锁');
+    expect((await readSave(page))?.settings.language).toBe('zh');
+
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('.daily-card h2')).toHaveText('每日回路');
+
+    await page.click('#lang-btn');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#lang-btn')).toHaveText('中文');
+    expect((await readSave(page))?.settings.language).toBe('en');
+
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.daily-card h2')).toHaveText('Daily Run');
   });
 });

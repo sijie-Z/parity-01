@@ -333,7 +333,13 @@ export async function pressActions(page: Page, actions: readonly Action[]): Prom
 
 export interface StoredSave {
   version: number;
-  settings: { sound: boolean; ambient?: boolean; reducedMotion?: boolean; highContrast?: boolean };
+  settings: {
+    sound: boolean;
+    ambient?: boolean;
+    reducedMotion?: boolean;
+    highContrast?: boolean;
+    language?: 'auto' | 'zh' | 'en';
+  };
   progress: {
     bestFree: number;
     bestFreeFloor: number;
