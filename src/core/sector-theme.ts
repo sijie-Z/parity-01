@@ -4,6 +4,7 @@ export type GridTexture = 'dots' | 'diagonal' | 'lattice' | 'rings';
 export interface SectorTheme {
   id: SectorThemeId;
   name: string;
+  nameEn: string;
   code: string;
   accent: string;
   accentRgb: string;
@@ -24,6 +25,7 @@ export const SECTOR_THEMES: readonly SectorTheme[] = [
   {
     id: 'space',
     name: '深空',
+    nameEn: 'Deep Space',
     code: 'SPACE',
     accent: '#6ea8ff',
     accentRgb: '110, 168, 255',
@@ -39,6 +41,7 @@ export const SECTOR_THEMES: readonly SectorTheme[] = [
   {
     id: 'violet',
     name: '紫晶',
+    nameEn: 'Violet',
     code: 'VIOLET',
     accent: '#b18cff',
     accentRgb: '177, 140, 255',
@@ -54,6 +57,7 @@ export const SECTOR_THEMES: readonly SectorTheme[] = [
   {
     id: 'emerald',
     name: '翡翠',
+    nameEn: 'Emerald',
     code: 'EMERALD',
     accent: '#3ddc97',
     accentRgb: '61, 220, 151',
@@ -69,6 +73,7 @@ export const SECTOR_THEMES: readonly SectorTheme[] = [
   {
     id: 'copper',
     name: '熔金',
+    nameEn: 'Copper',
     code: 'COPPER',
     accent: '#ff8a5c',
     accentRgb: '255, 138, 92',

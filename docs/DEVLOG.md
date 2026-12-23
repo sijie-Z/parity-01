@@ -2,6 +2,32 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-23 · C3 英文界面（第 2 步）— 游戏界面、HUD、清层 / 模块与核心名称双语
+
+### 做了什么
+
+- **游戏界面静态文案（`index.html`）**：`#screen-game` 全部接入 `data-i18n*`——HUD 标签（得分 / 完整度 / 翻转 / 校验位）、退出按钮、棋盘 aria、模块面板（标题 / 说明 / 按键提示）、触屏方向键 aria 与「翻转」文字、NEXT 卡片（行动后翻转 / 当前 / 下一次落点 / 规则说明）、本局记录（数据核 / 电容格 / 击破敌人 / 步数 / 模块）、侧栏 11 条图例（`game.legend.*Html`）、形状编码说明（复用 `help.board.shapeNoteHtml`）、键盘提示（3 条含 `<kbd>` 的 HTML）。回放控制条暂留第 3 步。
+- **游戏内动态文案（`ui/app.ts`）**：`updateGameUi` 全部走 `t()`（模式胶囊 `Daily Run` / `Trial` / `Replay · …`、扇区 / 试炼标签、主题 `${nameEn} · CODE`、完整度 aria、模块列表 `formatModuleList(state.modules, lang)`、剩余翻转、翻转按钮 aria、棋盘 `aria-label`）；`showClearOverlay` 拆为 `updateClearOverlayText` + 显示逻辑（试炼 / 终层 / 普通扇区标题、说明、下一步按钮与按键提示）；模块三选一选项名 / 描述 / aria；阻挡（闸门 / 联动闸门 / 敌人 / 翻转耗尽 / 墙）、出口锁定与解锁提示；种子非法与无法续玩 toast；`showFloorBanner` 使用英文教学标题与试炼名。
+- **切换语言即时刷新**：`toggleLanguage()` 在游戏界面时用当前状态（或回放帧状态）刷新 HUD，并在 `floorClear` 时刷新清层文案；若模块三选一面板已打开则重建选项并保留面板状态。
+- **核心内容英文**：`ModuleDef` 新增 `nameEn` / `descriptionEn`（Stabilizer / Pulse Capacitor / Data Greed / Hunter Protocol / Buffer Core），`formatModuleList(modules, lang = 'zh')` 支持英文与 `None`；`TutorialDef` 新增 `titleEn` / `briefEn`（Gates & Hazards / Flips & Glitches）；`SectorTheme` 新增 `nameEn`（Deep Space / Violet / Emerald / Copper）。
+- **测试与文档**：`strings.ts` 新增约 80 个 `game.*` / `hint.*` / `toast.*` 键；更新 `modules` / `tutorial` / `sector-theme` / `strings` 测试补充英文字段与插值断言（仍为 213 项）；README、`ARCHITECTURE.md`、`ROADMAP.md`（C3 第 2 步完成，剩余第 3 步）、`CHANGELOG.md`、`CLAUDE.md` 同步。
+
+### 为什么这样做
+
+- 延续 C3 第 1 步的同一套机制，把从开局到清层、选模块、下一扇区的完整游玩路径变成可切换的双语体验；结算 / 回放 / 分享属于下一屏，放到第 3 步一起处理保证结果页整体一致。
+- 内容实体继续用并列英文字段而非替换默认中文，既有中文测试与核心分享 / 回放（第 3 步再接入语言参数）保持兼容；`formatModuleList` 增加可选 `lang` 参数向后兼容。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **213 项**单元测试全绿；覆盖率语句 94.13%、分支 89.86%、函数 96.41%、行 97.11%。
+- `npm run build && npm run size`：`play.html` 242.9 KB（gzip 67.2 KB）；体积预算 3/3 通过——JS 144.6 / 45.7 KB（90% / 88%）、CSS 50.0 / 10.4 KB（89% / 86%）、单文件 242.9 / 67.2 KB（93% / 91%）。
+- `npm run test:e2e`：**16 项**全部通过（54.9s）；本地仍因 4174 端口遗留 preview 使用 `--bypass-lock` 启动 4173。
+- 浏览器实测（开发服务器）：1280×800 英文每日第 1 扇区——HUD `Daily Run / Sector 01 / 06 / Deep Space · SPACE / Score / Integrity / Flips / Shards / Exit run`、NEXT 卡片、Run stats、Legend 11 条、键盘提示、棋盘 aria 全英文；通关后 `SECTOR CLEAR / Sector 01 cleared / Pick a module before the next sector · integrity +1 / Choose a module / Press Enter / Space to choose a module`；模块面板 `Equip a module` 与 `Hunter Protocol / Data Greed / Stabilizer` 名称与描述；面板打开时切中文再切回英文，面板保持打开且 HUD / 清层 / 模块文案即时往返；选模块后横幅 `TUTORIAL 02 · Flips & Glitches`、模块栏 `Hunter Protocol`；390×844 英文游戏页 `scrollWidth = 390`（HUD、NEXT、Flip 键、D-pad 正常），阻挡提示 `Wall ahead`，控制台无报错。
+
+### 下一步
+
+- **C3 第 3 步**：`#screen-result` 静态与动态文案、回放控制条与 `formatReplayFrame`、`core/rating.ts` 拆解与 `ui/share.ts` 文案、渲染器浮字（传送 / 联动开启 / 出口解锁 / 缓冲 / 击破 / 分裂 / 湮灭 / 抵消）、英文完整流程 E2E 与截图，完成后勾选 C3。
+
 ## 2026-12-23 · C3 英文界面（第 1 步）— i18n 引擎、语言切换与标题 / 帮助 / 弹窗双语
 
 ### 做了什么

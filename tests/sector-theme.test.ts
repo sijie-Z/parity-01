@@ -40,6 +40,7 @@ describe('sector themes', () => {
     expect(SECTOR_THEMES).toHaveLength(4);
     expect(new Set(SECTOR_THEMES.map((theme) => theme.id)).size).toBe(4);
     expect(new Set(SECTOR_THEMES.map((theme) => theme.name)).size).toBe(4);
+    expect(new Set(SECTOR_THEMES.map((theme) => theme.nameEn)).size).toBe(4);
     expect(new Set(SECTOR_THEMES.map((theme) => theme.code)).size).toBe(4);
     expect(new Set(SECTOR_THEMES.map((theme) => theme.accent)).size).toBe(4);
     expect(new Set(SECTOR_THEMES.map((theme) => theme.texture)).size).toBe(4);

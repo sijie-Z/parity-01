@@ -40,5 +40,29 @@ describe('i18n strings', () => {
       'Dec 19 · Pending',
     );
     expect(t('zh', 'title.daily.name')).toBe('每日回路');
+    expect(
+      t('en', 'game.boardState', {
+        board: 'Sector 1 board',
+        parity: 0,
+        next: 1,
+        flips: 3,
+        integrity: 4,
+        max: 4,
+        shards: '0/2',
+      }),
+    ).toBe(
+      'Sector 1 board. Current parity 0, next landing parity 1, flips left 3, integrity 4/4, shards 0/2.',
+    );
+    expect(t('zh', 'game.clear.trialNote', { steps: 9, flips: 1 })).toBe(
+      '步数 9 · 原地翻转 1 将记录为本地最佳',
+    );
+    expect(
+      t('en', 'game.module.optionAria', {
+        index: 2,
+        name: 'Pulse Capacitor',
+        description: '+1 flip per sector',
+      }),
+    ).toBe('Module 2: Pulse Capacitor, +1 flip per sector');
+    expect(t('en', 'game.next.flipsLeft', { flips: 2 })).toBe('Flips left this sector: 2');
   });
 });

@@ -316,6 +316,13 @@ export class App {
     }
     this.applyLanguage();
     if (this.screen === 'title') this.renderTitle();
+    else if (this.screen === 'game' && this.state) {
+      this.updateGameUi(this.replay ? this.replay.frames[this.replay.index]!.state : this.state);
+      if (!this.replay && this.state.phase === 'floorClear') {
+        this.updateClearOverlayText(this.state, BALANCE.score.floorClearPerFloor * this.state.floorNumber);
+        if (this.choosingModule) this.openModulePicker();
+      }
+    }
   }
 
   private applyLanguage(): void {
@@ -592,7 +599,7 @@ export class App {
     if (!saved || !isResumable(saved, today)) {
       clearRun();
       this.renderTitle();
-      this.showToast('没有可继续的回路');
+      this.showToast(t(this.language, 'toast.noResume'));
       return;
     }
     this.clearTimers();
@@ -632,7 +639,7 @@ export class App {
     } else {
       const parsed = parseSeedCode(raw);
       if (parsed === null) {
-        this.showToast('种子需为 1–7 位字母或数字');
+        this.showToast(t(this.language, 'toast.badSeed'));
         input.focus();
         input.select();
         return;
@@ -697,17 +704,17 @@ export class App {
     for (const event of events) {
       switch (event.type) {
         case 'blocked':
-          if (event.reason === 'gate') this.showHint('闸门只认相同形态的落点 — 先看「下一次」');
-          else if (event.reason === 'shutter') this.showHint('联动闸门关闭中 — 先找到同编号的压力板');
-          else if (event.reason === 'enemy') this.showHint('形态不匹配，无法击破这个敌人');
-          else if (event.reason === 'flips') this.showHint('翻转次数已用完，只能靠走位调整形态');
-          else if (event.reason === 'wall') this.showHint('前面是墙');
+          if (event.reason === 'gate') this.showHint(t(this.language, 'hint.gate'));
+          else if (event.reason === 'shutter') this.showHint(t(this.language, 'hint.shutter'));
+          else if (event.reason === 'enemy') this.showHint(t(this.language, 'hint.enemy'));
+          else if (event.reason === 'flips') this.showHint(t(this.language, 'hint.flips'));
+          else if (event.reason === 'wall') this.showHint(t(this.language, 'hint.wall'));
           break;
         case 'exitLocked':
-          this.showHint('出口被锁住了 — 先集齐本扇区所有校验位');
+          this.showHint(t(this.language, 'hint.exitLocked'));
           break;
         case 'exitOpen':
-          this.showHint('出口已解锁，前往出口', 'info');
+          this.showHint(t(this.language, 'hint.exitOpen'), 'info');
           break;
         case 'hurt':
           this.flashHurt();
@@ -724,20 +731,30 @@ export class App {
     }
   }
 
-  private showClearOverlay(state: RunState, bonus: number): void {
+  private updateClearOverlayText(state: RunState, bonus: number): void {
+    const lang = this.language;
     const finalFloor = state.targetFloors !== null && state.floorNumber >= state.targetFloors;
     const trial = state.mode === 'trial' && state.trialId ? trialById(state.trialId) : null;
     const player = state.floor.player;
     this.clearKicker.textContent = trial ? 'TRIAL CLEAR' : finalFloor ? 'FINAL SECTOR CLEAR' : 'SECTOR CLEAR';
-    this.clearTitle.textContent = trial ? '试炼完成' : `扇区 ${pad2(state.floorNumber)} 清除`;
+    this.clearTitle.textContent = trial
+      ? t(lang, 'game.clear.trialTitle')
+      : t(lang, 'game.clear.sectorTitle', { floor: pad2(state.floorNumber) });
     this.clearBonus.textContent = `+${formatScore(bonus)}`;
     this.clearNote.textContent = trial
-      ? `步数 ${state.steps} · 原地翻转 ${trialFlipsUsed(state)} 将记录为本地最佳`
+      ? t(lang, 'game.clear.trialNote', { steps: state.steps, flips: trialFlipsUsed(state) })
       : finalFloor
-        ? `完整度 ${Math.max(0, player.integrity)}/${player.maxIntegrity} 将计入结算奖励`
-        : `进入下一扇区前选择一个强化模块 · 完整度 +${BALANCE.healOnFloorClear}`;
-    this.btnNextLabel.textContent = finalFloor ? '查看结算' : '选择强化模块';
-    this.clearKeyhint.textContent = finalFloor ? '按 Enter / 空格查看结算' : '按 Enter / 空格选择模块';
+        ? t(lang, 'game.clear.finalNote', {
+            integrity: Math.max(0, player.integrity),
+            max: player.maxIntegrity,
+          })
+        : t(lang, 'game.clear.nextNote', { heal: BALANCE.healOnFloorClear });
+    this.btnNextLabel.textContent = t(lang, finalFloor ? 'game.clear.viewResult' : 'game.clear.chooseModule');
+    this.clearKeyhint.textContent = t(lang, finalFloor ? 'game.clear.keyResult' : 'game.clear.keyModule');
+  }
+
+  private showClearOverlay(state: RunState, bonus: number): void {
+    this.updateClearOverlayText(state, bonus);
     this.choosingModule = false;
     this.clearPanel.hidden = false;
     this.modulePanel.hidden = true;
@@ -764,15 +781,21 @@ export class App {
   private openModulePicker(): void {
     const state = this.state;
     if (!state || state.phase !== 'floorClear') return;
+    const lang = this.language;
     const choices = rollModuleChoices(state.seed, state.floorNumber);
     this.moduleOptions.replaceChildren();
     choices.forEach((id, index) => {
       const def = MODULES[id];
+      const nameText = localized(lang, def.name, def.nameEn);
+      const descText = localized(lang, def.description, def.descriptionEn);
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'module-option';
       button.dataset.module = id;
-      button.setAttribute('aria-label', `模块 ${index + 1}：${def.name}，${def.description}`);
+      button.setAttribute(
+        'aria-label',
+        t(lang, 'game.module.optionAria', { index: index + 1, name: nameText, description: descText }),
+      );
       const key = document.createElement('span');
       key.className = 'module-key';
       key.setAttribute('aria-hidden', 'true');
@@ -784,9 +807,9 @@ export class App {
       const info = document.createElement('span');
       info.className = 'module-info';
       const name = document.createElement('b');
-      name.textContent = def.name;
+      name.textContent = nameText;
       const desc = document.createElement('small');
-      desc.textContent = def.description;
+      desc.textContent = descText;
       info.append(name, desc);
       button.append(key, glyph, info);
       this.moduleOptions.append(button);
@@ -901,19 +924,34 @@ export class App {
     const nextParity = flip(player.parity);
     const daily = state.mode === 'daily';
     const trial = state.mode === 'trial' && state.trialId ? trialById(state.trialId) : null;
+    const lang = this.language;
 
-    const modeName = daily ? '每日回路' : trial ? '试炼' : '自由回路';
-    this.gameMode.textContent = this.replay ? `回放 · ${modeName}` : trial ? '试炼模式' : modeName;
+    const modeName = daily
+      ? t(lang, 'title.daily.name')
+      : trial
+        ? t(lang, 'game.mode.trialShort')
+        : t(lang, 'title.free.name');
+    this.gameMode.textContent = this.replay
+      ? t(lang, 'game.mode.replay', { mode: modeName })
+      : trial
+        ? t(lang, 'game.mode.trial')
+        : modeName;
     this.gameMode.classList.toggle('is-free', state.mode === 'free');
     this.gameMode.classList.toggle('is-trial', trial !== null);
     this.gameMode.classList.toggle('is-replay', this.replay !== null);
     this.gameSector.textContent = trial
-      ? `试炼 ${pad2(trial.index)} · ${trial.name}`
+      ? t(lang, 'title.resume.trial', {
+          index: pad2(trial.index),
+          name: localized(lang, trial.name, trial.nameEn),
+        })
       : daily
-        ? `扇区 ${pad2(state.floorNumber)} / ${pad2(state.targetFloors ?? BALANCE.dailyFloors)}`
-        : `扇区 ${pad2(state.floorNumber)}`;
+        ? t(lang, 'title.resume.sector', {
+            floor: pad2(state.floorNumber),
+            total: pad2(state.targetFloors ?? BALANCE.dailyFloors),
+          })
+        : t(lang, 'title.resume.sectorOpen', { floor: pad2(state.floorNumber) });
     const theme = runTheme(state);
-    this.gameTheme.textContent = `${theme.name} · ${theme.code}`;
+    this.gameTheme.textContent = `${localized(lang, theme.name, theme.nameEn)} · ${theme.code}`;
     document.body.dataset.sectorTheme = theme.id;
     this.music.setTheme(theme.id);
     this.hudScore.textContent = formatScore(state.score);
@@ -927,7 +965,10 @@ export class App {
     this.hudIntegrity.classList.toggle('is-low', player.integrity <= 1);
     this.hudIntegrity.setAttribute(
       'aria-label',
-      `完整度 ${Math.max(0, player.integrity)} / ${player.maxIntegrity}`,
+      t(lang, 'game.hud.integrityAria', {
+        value: Math.max(0, player.integrity),
+        max: player.maxIntegrity,
+      }),
     );
 
     this.hudFlips.textContent = String(player.flips);
@@ -941,7 +982,7 @@ export class App {
     this.hudCaps.textContent = String(state.capacitorsCharged);
     this.hudKills.textContent = String(state.kills);
     this.hudSteps.textContent = String(state.steps);
-    this.hudModules.textContent = formatModuleList(state.modules);
+    this.hudModules.textContent = formatModuleList(state.modules, lang);
     this.hudModules.classList.toggle('is-empty', state.modules.length === 0);
 
     this.nextCard.classList.toggle('is-zero', nextParity === 0);
@@ -951,20 +992,36 @@ export class App {
     this.nextTarget.textContent = String(nextParity);
     this.nextTarget.dataset.parity = String(nextParity);
     this.nextFlips.textContent =
-      player.flips > 0 ? `本扇区剩余翻转：${player.flips} 次` : '本扇区翻转次数已用完';
+      player.flips > 0
+        ? t(lang, 'game.next.flipsLeft', { flips: player.flips })
+        : t(lang, 'game.next.flipsNone');
     this.nextFlips.classList.toggle('is-empty', player.flips <= 0);
 
     if (this.waitButton) {
       this.waitButton.disabled = state.phase !== 'playing' || player.flips <= 0;
       this.waitButton.setAttribute(
         'aria-label',
-        player.flips > 0 ? '原地翻转，消耗 1 次翻转次数' : '翻转次数已用完',
+        t(lang, player.flips > 0 ? 'game.touch.flipAria' : 'game.touch.flipAriaEmpty'),
       );
     }
 
+    const boardLabel = trial
+      ? t(lang, 'game.boardTrial', {
+          index: trial.index,
+          name: localized(lang, trial.name, trial.nameEn),
+        })
+      : t(lang, 'game.boardFloor', { floor: state.floorNumber });
     this.board.setAttribute(
       'aria-label',
-      `${trial ? `试炼 ${trial.index}「${trial.name}」棋盘` : `第 ${state.floorNumber} 扇区棋盘`}。当前形态 ${player.parity}，下一次落点形态 ${nextParity}，剩余翻转 ${player.flips} 次，完整度 ${Math.max(0, player.integrity)}/${player.maxIntegrity}，校验位 ${collectedHere}/${floor.shardsTotal}。`,
+      t(lang, 'game.boardState', {
+        board: boardLabel,
+        parity: player.parity,
+        next: nextParity,
+        flips: player.flips,
+        integrity: Math.max(0, player.integrity),
+        max: player.maxIntegrity,
+        shards: `${collectedHere}/${floor.shardsTotal}`,
+      }),
     );
   }
 
@@ -1364,10 +1421,10 @@ export class App {
     const theme = runTheme(state);
     const tutorial = state.mode === 'trial' ? null : tutorialForFloor(state.floorNumber);
     if (tutorial) {
-      this.floorBanner.textContent = `TUTORIAL ${pad2(tutorial.floor)} · ${tutorial.title}`;
+      this.floorBanner.textContent = `TUTORIAL ${pad2(tutorial.floor)} · ${localized(this.language, tutorial.title, tutorial.titleEn)}`;
     } else if (state.mode === 'trial' && state.trialId) {
       const trial = trialById(state.trialId);
-      this.floorBanner.textContent = `TRIAL ${pad2(trial.index)} · ${trial.name}`;
+      this.floorBanner.textContent = `TRIAL ${pad2(trial.index)} · ${localized(this.language, trial.name, trial.nameEn)}`;
     } else {
       this.floorBanner.textContent = `SECTOR ${pad2(state.floorNumber)}${progress} · ${theme.code}`;
     }

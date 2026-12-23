@@ -59,6 +59,8 @@ describe('module metadata and effects', () => {
     for (const id of MODULE_IDS) {
       expect(MODULES[id].id).toBe(id);
       expect(MODULES[id].description.length).toBeGreaterThan(0);
+      expect(MODULES[id].nameEn.length).toBeGreaterThan(0);
+      expect(MODULES[id].descriptionEn.length).toBeGreaterThan(0);
       expect(MODULES[id].glyph.length).toBeGreaterThan(0);
     }
   });
@@ -90,5 +92,9 @@ describe('module metadata and effects', () => {
     expect(formatModuleList(['stabilizer'])).toBe('稳压器');
     expect(formatModuleList(['pulse', 'pulse', 'hunter'])).toBe('脉冲电容 ×2 · 猎手协议');
     expect(formatModuleList(['greedy', 'buffer', 'greedy'])).toBe('数据贪婪 ×2 · 缓冲核心');
+    expect(formatModuleList([], 'en')).toBe('None');
+    expect(formatModuleList(['stabilizer'])).toBe('稳压器');
+    expect(formatModuleList(['pulse', 'pulse', 'hunter'], 'en')).toBe('Pulse Capacitor ×2 · Hunter Protocol');
+    expect(formatModuleList(['greedy', 'buffer', 'greedy'], 'en')).toBe('Data Greed ×2 · Buffer Core');
   });
 });
