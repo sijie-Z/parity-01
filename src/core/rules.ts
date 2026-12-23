@@ -14,6 +14,7 @@ import {
 } from './modules';
 import { randomSeed } from './rng';
 import { buildTrialFloor, isTrialId, trialById, TRIALS, type TrialId } from './trials';
+import { tutorialFloorFor } from './tutorial';
 import type {
   Action,
   BlockReason,
@@ -125,6 +126,14 @@ export interface CreateRunOptions {
   trialId?: TrialId;
 }
 
+function buildFloorFor(mode: Mode, seed: number, floorNumber: number): FloorState {
+  if (mode !== 'trial') {
+    const tutorial = tutorialFloorFor(floorNumber);
+    if (tutorial) return tutorial;
+  }
+  return generateFloor(seed, floorNumber);
+}
+
 export function createRun(options: CreateRunOptions): RunState {
   const mode = options.mode;
   const trial =
@@ -132,7 +141,7 @@ export function createRun(options: CreateRunOptions): RunState {
   const dayKey = mode === 'daily' ? (options.dayKey ?? localDayKey()) : null;
   const seed =
     mode === 'daily' ? seedForDay(dayKey!) : trial ? trial.seed : (options.seed ?? randomSeed()) >>> 0;
-  const floor = trial ? buildTrialFloor(trial) : generateFloor(seed, 1);
+  const floor = trial ? buildTrialFloor(trial) : buildFloorFor(mode, seed, 1);
   return {
     version: 1,
     mode,
@@ -565,7 +574,7 @@ export function advanceFloor(state: RunState, moduleChoice?: ModuleId): Transiti
 
   const previousPlayer = next.floor.player;
   const nextFloorNumber = next.floorNumber + 1;
-  const newFloor = generateFloor(next.seed, nextFloorNumber);
+  const newFloor = buildFloorFor(next.mode, next.seed, nextFloorNumber);
   const maxIntegrity = maxIntegrityFor(next.modules);
   const healedIntegrity = Math.min(maxIntegrity, previousPlayer.integrity + BALANCE.healOnFloorClear);
   newFloor.player = {

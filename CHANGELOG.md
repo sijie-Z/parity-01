@@ -6,6 +6,8 @@
 
 ### Added
 
+- **手作教学层（路线图 A6）**：每日与自由模式的前 2 个扇区改为固定 9×9 教学图，第 3 扇区起才按种子程序化生成——第 1 扇区「闸门与干扰区」引入落点形态、闸门、干扰区与校验位（无敌人），第 2 扇区「翻转与故障体」练习原地翻转并首次面对故障体（以相同形态走入击破）。新增 `src/core/tutorial.ts`（`TUTORIAL_FLOORS`、`tutorialForFloor`、`tutorialFloorFor`），并抽出 `src/core/floor-map.ts` 的 `buildFloorFromMap` 作为试炼与教学层共用的地图 DSL 解析器；`createRun` 与 `advanceFloor` 经 `buildFloorFor` 取层，试炼模式不受影响。两张教学图均零失血可解，且第 2 层最优路径必须使用一次原地翻转；进场横幅对教学层显示 `TUTORIAL 01 · 闸门与干扰区` / `TUTORIAL 02 · 翻转与故障体`；帮助页、README 与架构文档同步说明。
+- **测试与文档**：新增 `tests/tutorial.test.ts` 6 项；更新生成器（前两层固定教学图、第 3 层起按种子生成）、续玩（出口校验坐标避开教学图出口）与桌面 E2E（每日 6 层校验位总数 `15/15`）；单元测试共 **211 项**，E2E 15 项。
 - **可选环境音（路线图 E3）**：新增 `src/audio/ambient-music.ts`——`AmbientMusic` 使用独立 `AudioContext` 与主增益合成的低频氛围音垫（4 声部 × 正弦 / 三角主振荡器 + 失谐 ±5 音分副振荡器、420 Hz 低通、0.045 Hz 慢速扫频 LFO），并导出纯函数 `ambientChord(theme)` 为四组扇区主题提供不同和弦（深空 A / 紫晶 B♭ / 翡翠 G / 熔金 C，30–220 Hz）。默认关闭，与音效开关互不影响；首次用户手势后创建上下文并淡入至低音量（0.05），关闭时 0.6s 淡出并挂起上下文；随扇区 / 试炼主题 0.8s 平滑滑向新和弦，返回标题恢复深空。
 - **设置与存档**：`Settings` 新增 `ambient: boolean`（默认 `false`，`normalizeSave` 校验非布尔值并兼容旧存档）；设置面板新增「环境音」开关行；`App.unlockAudio()` 统一在首次手势与各按钮点击时解锁音效与环境音，`applySettings` 同步 `AmbientMusic.setEnabled`，`updateGameUi` / `showTitle` 同步主题和弦。
 - **测试**：新增 `tests/ambient-music.test.ts` 3 项；更新进度 / 存档设置归一化断言与桌面设置面板 E2E（验证环境音默认关闭、可与音效独立开关并持久化）；单元测试共 **205 项**，E2E 15 项。

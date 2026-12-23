@@ -165,7 +165,7 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#result-score')).toHaveText(expectedScore);
     await expect(page.locator('#result-floors')).toHaveText('6/6');
     await expect(page.locator('#result-modules')).toContainText(formatModuleList(finalState.modules));
-    await expect(page.locator('#result-shards')).toHaveText('14/14');
+    await expect(page.locator('#result-shards')).toHaveText('15/15');
     await expect(page.locator('#result-motes')).toHaveText(
       `${finalState.motesCollected}/${finalState.motesAvailable}`,
     );

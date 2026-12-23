@@ -11,6 +11,7 @@ import { isResumable } from '../core/resume';
 import { parseSeedCode, randomSeed, seedToCode } from '../core/rng';
 import { advanceFloor, applyAction, createRun, flip } from '../core/rules';
 import { isTrialId, runTheme, TRIALS, trialById, trialFlipsUsed, type TrialId } from '../core/trials';
+import { tutorialForFloor } from '../core/tutorial';
 import type { Action, GameEvent, ModuleId, RunState } from '../core/types';
 import { AmbientBackground } from '../render/ambient';
 import { Renderer } from '../render/renderer';
@@ -1284,7 +1285,10 @@ export class App {
     if (!state) return;
     const progress = state.targetFloors !== null ? ` / ${pad2(state.targetFloors)}` : '';
     const theme = runTheme(state);
-    if (state.mode === 'trial' && state.trialId) {
+    const tutorial = state.mode === 'trial' ? null : tutorialForFloor(state.floorNumber);
+    if (tutorial) {
+      this.floorBanner.textContent = `TUTORIAL ${pad2(tutorial.floor)} · ${tutorial.title}`;
+    } else if (state.mode === 'trial' && state.trialId) {
       const trial = trialById(state.trialId);
       this.floorBanner.textContent = `TRIAL ${pad2(trial.index)} · ${trial.name}`;
     } else {

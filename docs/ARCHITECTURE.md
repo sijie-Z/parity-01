@@ -1,6 +1,6 @@
 # 架构设计
 
-> 适用版本：v0.4.0（2026-12-21） + Unreleased（B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就系统、A5 压力板、E2 试炼模式、E3 环境音）
+> 适用版本：v0.4.0（2026-12-21） + Unreleased（B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就系统、A5 压力板、E2 试炼模式、E3 环境音、A6 手作教学层）
 
 ## 1. 目标与约束
 
@@ -30,6 +30,8 @@ flowchart LR
     balance --> rules
     daily --> rules
     generator --> rules
+    tutorial --> rules
+    floor-map --> tutorial
     modules --> rules
     daily --> progress
   end
@@ -56,7 +58,8 @@ flowchart LR
 - `Parity = 0 | 1`。
 - `FloorState`：单个扇区的完整快照——扁平的 `tiles` 数组、玩家、敌人（故障体 / 哨兵 / 分裂体）、物品、出口位置、出口开关、回合数、本层完整度损失 `integrityLost`、总数统计。传送门是 `type: 'portal'` 的图块：`role: 'entry' | 'exit'` 区分入口与出口，`pairId`（从 1 起）把一对传送门配对，入口的 `parity` 是开启所需的形态号（出口不带形态号）。
 - `RunState`：整局快照——模式（`daily | free | trial`）、种子、每日日期键、试炼编号 `trialId: TrialId | null`（仅试炼模式非空）、当前层、目标层数（自由模式为 `null`，试炼为 `1`）、已选模块 `modules: ModuleId[]`、本层缓冲是否已触发 `bufferUsed`、已清除扇区记录 `floorLog: FloorRecord[]`（`floor`、`steps`、`integrityLost`、`motesCollected/motesTotal`、`shardsCollected/shardsTotal`）、操作日志 `actions: Action[]`（整局被接受的操作顺序；被阻挡的尝试不记录）、逐层模块选择 `modulePicks: (ModuleId | null)[]`（索引 0 对应第 1 层清除后实际装配的模块，未选择或非法选项记 `null`）、累计分数/步数/收集数、阶段 `playing | floorClear | gameOver | won`。
-- `core/trials.ts`：试炼模式内容与纯函数——`TRIALS` 定义 5 张手作小地图（`gates` 双闸初试、`hazards` 干扰回廊、`portal` 相位跃迁、`shutter` 联动闸室、`final` 零一终局），每张含名称、简介、固定种子、扇区主题与字符地图；`buildTrialFloor(trial)` 解析地图 DSL（支持全部图块字符，包含 `S/E/#/.`、`0/1`、`x/y`、`c/d`、`a/m`、`g/h`、`s/t`、`p/q`、`2/3/4/5`、`L/M/K/N/k/n`，并校验行宽一致、最小尺寸、未知字符与至少一枚校验位）生成 `FloorState`；`trialFlipsUsed(state)` 统计本层消耗的原地翻转次数；`runTheme(state)` 在试炼模式按试炼主题返回扇区主题，其余模式按 `sectorThemeFor(floorNumber)`。`createRun({ mode: 'trial', trialId })` 直接构建手作楼层（单层目标、无强化模块）。
+- `core/floor-map.ts`：试炼与教学层共用的 ASCII 地图 DSL 解析器 `buildFloorFromMap(map, { label, index })`，支持全部图块字符（`S/E/#/.`、`0/1`、`x/y`、`c/d`、`a/m`、`g/h`、`s/t`、`p/q`、`2/3/4/5`、`L/M/K/N/k/n`），并校验行宽一致、最小尺寸、未知字符与至少一枚校验位。`core/tutorial.ts`：每日与自由模式前 2 个扇区的固定教学图 `TUTORIAL_FLOORS`（第 1 扇区「闸门与干扰区」、第 2 扇区「翻转与故障体」）、`tutorialForFloor(n)` 与 `tutorialFloorFor(n)`（第 1–2 层每次构建一份全新的 `FloorState` 并把 `index` 设为层号，其余层返回 `null`）。
+- `core/trials.ts`：试炼模式内容与纯函数——`TRIALS` 定义 5 张手作小地图（`gates` 双闸初试、`hazards` 干扰回廊、`portal` 相位跃迁、`shutter` 联动闸室、`final` 零一终局），每张含名称、简介、固定种子、扇区主题与字符地图；`buildTrialFloor(trial)` 调用 `buildFloorFromMap` 解析地图生成 `FloorState`；`trialFlipsUsed(state)` 统计本层消耗的原地翻转次数；`runTheme(state)` 在试炼模式按试炼主题返回扇区主题，其余模式按 `sectorThemeFor(floorNumber)`。`createRun({ mode: 'trial', trialId })` 直接构建手作楼层（单层目标、无强化模块）。
 - `ModuleId = 'stabilizer' | 'pulse' | 'greedy' | 'hunter' | 'buffer'`；模块元数据、确定性三选一与效果计算集中在 `core/modules.ts`。
 - `Grade = 'S' | 'A' | 'B' | 'C'`；每日评级、每层评价与步数预算集中在 `core/rating.ts`（纯函数，不依赖 UI）。
 - `core/resume.ts`：`normalizeRunState(raw)` 对 JSON 解析后的整局快照做逐字段校验（版本、模式与日期 / 试炼编号、计数、模块、楼层记录、操作日志 `actions` 与 `modulePicks`、棋盘尺寸与图块、玩家、敌人、物品、出口、阶段必须是 `playing | floorClear`），返回 `RunState` 或 `null`；旧快照缺少 `actions` / `modulePicks` 时补为空数组，缺少 `trialId` 时补 `null`；`trial` 模式要求 `trialId` 为合法 `TrialId`、`dayKey` 为 `null` 且 `targetFloors === 1`，`daily` 模式要求 `trialId` 为 `null`。`isResumable(state, today)` 判定可续条件（自由模式与试炼始终可续，每日模式仅当天，且未结束）。
@@ -104,7 +107,7 @@ flowchart LR
 
 - 若达到 `targetFloors`（每日模式第 6 层）：阶段变为 `won`，加 `100 × 剩余完整度`，产生 `win`；此分支忽略 `moduleChoice`，也不追加 `modulePicks`。
 - 否则若提供 `moduleChoice` 且它属于本层 `rollModuleChoices(seed, floorNumber)` 的结果，则追加到 `next.modules`（同类可叠加）；随后向 `next.modulePicks` 追加本次实际生效的模块（未提供或不在候选中记 `null`）。
-- 生成下一层，继承完整度并恢复 1 点（不超过 `maxIntegrityFor(modules)`），翻转次数设为 `startFlipsFor(modules)`，完整度上限为 `maxIntegrityFor(modules)`，玩家形态重置为 0，`bufferUsed` 重置为 `false`，累计可用校验位/数据核总数。
+- 生成下一层（`buildFloorFor(mode, seed, floorNumber)`）：每日 / 自由模式第 1–2 层取 `tutorialFloorFor` 的固定教学图，第 3 层起（以及试炼模式的非首层兜底路径）调用 `generateFloor(seed, floorNumber)`；随后继承完整度并恢复 1 点（不超过 `maxIntegrityFor(modules)`），翻转次数设为 `startFlipsFor(modules)`，完整度上限为 `maxIntegrityFor(modules)`，玩家形态重置为 0，`bufferUsed` 重置为 `false`，累计可用校验位/数据核总数。`createRun` 同样使用 `buildFloorFor(mode, seed, 1)`，因此每日与自由模式的第 1 扇区始终是同一张教学图。
 
 ### 强化模块（`core/modules.ts`）
 
@@ -119,7 +122,7 @@ flowchart LR
 
 ### 生成流程（`core/generator.ts`）
 
-对每层用 `deriveSeed(runSeed, "floor:<n>:<attempt>")` 派生独立 RNG，失败则 `attempt + 1` 重试，最多 48 次，最后有确定性的兜底空房间。
+对每层用 `deriveSeed(runSeed, "floor:<n>:<attempt>")` 派生独立 RNG，失败则 `attempt + 1` 重试，最多 48 次，最后有确定性的兜底空房间。`generateFloor(seed, n)` 负责每日 / 自由模式第 3 层起的实际楼层，也是 `npm run report` / `npm run floor` 的统计对象；每日 / 自由模式第 1–2 层由 `core/tutorial.ts` 的固定教学图覆盖，不经过随机生成。
 
 1. **尺寸与预算**：1–2 层 9×9，3–6 层 11×11，7 层起 13×13；墙密度、闸门、干扰区、电容格、数据核、校验位（1/2/3 枚）与故障体数量随层数增长。
 2. **墙体**：随机 2–4 格直线墙簇，避开起点周围；洪泛清理不可达孤岛，保证主区域连通且面积足够。
@@ -176,7 +179,7 @@ flowchart LR
 - `sectorThemeFor(floorNumber)` 每 3 层循环切换 4 组主题：`space` 深空 SPACE（点阵）→ `violet` 紫晶 VIOLET（斜纹）→ `emerald` 翡翠 EMERALD（菱形网格）→ `copper` 熔金 COPPER（同心环）；非法层数钳制到第一档；`sectorThemeById(id)` 按 id 查询（未知 id 回退第一档）。每组主题包含 `accent / accentRgb`、`wallFill / wallEdge / wallHighlight`、`floorRgb`、`backdrop`、`frameTop / frameBottom` 与 `texture`。
 - `runTheme(state)`（`core/trials.ts`）是渲染器与界面共用的主题选择入口：试炼模式使用试炼定义的主题，每日 / 自由模式使用 `sectorThemeFor(floorNumber)`。
 - `Renderer.draw()` 读取当前主题（`runTheme(state)`）：帧板渐变与强调色描边、`drawFrameBraces` 在圆角帧板四角绘制强调色 HUD 角标、`drawBackdropTexture` 绘制主题色径向辉光 + 暗部纵深 + 程序化背景纹理（点阵 / 斜纹 / 菱形网格 / 同心环，位于图块下方）、墙面与地板染色改用主题色板。`render/theme.ts` 的 0 / 1 / 危险 / 出口 / 传送门语义色保持不变。
-- `App.updateGameUi` 把主题名写入 HUD 的 `#game-theme`（如「紫晶 · VIOLET」）并设置 `body[data-sector-theme]`；CSS 据此切换 `--theme-accent / --theme-accent-rgb`，驱动页面氛围光、`.board-wrap` 边框与辉光、`.theme-tag`、`.floor-banner` 与 `.panel-card h3` 强调条。`showFloorBanner` 在横幅末尾追加主题代码；`showTitle` 移除 `data-sector-theme` 恢复默认深空蓝。
+- `App.updateGameUi` 把主题名写入 HUD 的 `#game-theme`（如「紫晶 · VIOLET」）并设置 `body[data-sector-theme]`；CSS 据此切换 `--theme-accent / --theme-accent-rgb`，驱动页面氛围光、`.board-wrap` 边框与辉光、`.theme-tag`、`.floor-banner` 与 `.panel-card h3` 强调条。`showFloorBanner` 在横幅显示当前扇区；每日 / 自由模式第 1–2 层改为 `TUTORIAL 01 · 闸门与干扰区` / `TUTORIAL 02 · 翻转与故障体`，试炼显示 `TRIAL 0N · 名称`，其余在横幅末尾追加主题代码；`showTitle` 移除 `data-sector-theme` 恢复默认深空蓝。
 
 ### 构建与单文件离线版
 
@@ -255,7 +258,7 @@ flowchart LR
 - `tests/rng.test.ts`：确定性、范围、洗牌不修改入参、种子码往返。
 - `tests/daily.test.ts`：日期键、跨月/跨年相邻判断、连胜与有效连胜、14 天记录日历（窗口、跨月 / 跨年、窗口钳制、零分保留、非法分数忽略）。
 - `tests/solver.test.ts`：寻路、故障体阻挡、伤害预算、翻转次数上限、相位传送门（仅同号开启、原地翻转开启、出口被敌人占据时取消、无配对出口时按普通地板）、压力板与联动闸门（先踩压力板开启闸门、绕路踩板、两组编号相互独立、初始开启闸门与初始按下压力板）。
-- `tests/generator.test.ts`：参数随深度增长（含传送门对数与压力板组数）、确定性、结构约束（含传送门成对、形态号与间隔；每组 1 块压力板 + 2 扇同编号联动闸门且初始未按下 / 关闭）、5 个种子 × 8 层可解性、30 个种子 × 6 层「零兜底」质量测试、每日同图。
+- `tests/generator.test.ts`：参数随深度增长（含传送门对数与压力板组数）、确定性、结构约束（含传送门成对、形态号与间隔；每组 1 块压力板 + 2 扇同编号联动闸门且初始未按下 / 关闭）、5 个种子 × 8 层可解性、30 个种子 × 6 层「零兜底」质量测试、每日 / 自由模式前两层固定教学图且第 3 层起按种子生成。
 - `tests/modules.test.ts`：三选一确定性、选项不重复且随种子/层变化、模块元数据、效果叠加、展示格式。
 - `tests/rules.test.ts`：移动/翻转/阻挡、闸门、干扰区与死亡、电容一次性、相位传送门（同号传送且只翻转一次、错号停在入口、原地翻转开启、按对配对、出口被占取消、无出口按普通格、分裂体不在传送门格生成）、校验位与出口锁、故障体击破/反击/抵消/移动/被闸门阻挡、哨兵（视线判定、同行/同列射击、墙与闸门遮挡、斜向不命中、同号击破 +50、猎手加成、缓冲核心吸收）、分裂体（固定不动与错号阻挡、按上/右/下/左顺序分裂为先 0 后 1 两只故障体、新分裂故障体当回合不行动、旧格可作分裂位、无空格湮灭、单空格只生成一只、跳过墙 / 闸门 / 出口、猎手加成）、压力板与联动闸门（关闭拦路且阻挡视线、`blocked` 原因为 `shutter`、落入或原地翻转按下压力板并开启同编号全部闸门、预览 `pressesPlate` / `opensLinkId`、已按下不重复触发、无对应闸门时开启列表为空、哨兵视线与射击、故障体寻路、分裂体不生成在联动闸门上）、预览、层间推进与每日胜利，以及层间模块（记录合法选项、忽略未提供选项与终层选择、五类效果与叠加、缓冲吸收与防致命一击、跨层重置）。`tests/helpers.ts` 提供 ASCII 地图 DSL（`# . S E 0 1 x y c d a m g h s t p q 2 3 4 5 L M K N k n`，`s/t` 为形态 0/1 哨兵，`p/q` 为形态 0/1 分裂体，`2/3` 与 `4/5` 为第 1/2 对传送门入口 / 出口，`L/M` 为编号 1/2 压力板，`K/N` 为关闭、`k/n` 为开启的编号 1/2 联动闸门）。
 - `tests/progress.test.ts`：自由/每日成绩合并、连胜与断签、最佳分保护、30 天裁剪、损坏存档归一化、设置项默认值（含 `ambient`）与非法值回退、成就进度字段（`totalKills` / `bestFreeFloor` 取整与回退、成就白名单过滤去重、旧存档兼容）。
@@ -270,16 +273,17 @@ flowchart LR
 - `tests/ambient-music.test.ts`：四组扇区主题各有独立低频和弦（长度与声部增益一致、升序、30–220 Hz）、未知主题回退深空、主增益保持低音量且声部增益由低到高递减。
 - `tests/size-budget.test.ts`：字节格式化、全部通过时的统计与报告文案、原始与 gzip 同时超限时逐项差值、仅 gzip 超限、缺失 / 重复测量与非法预算限值的报错。
 - `tests/achievements.test.ts`：8 项成就元数据唯一且字段完整、每日通关与 S 评级条件、无伤清层与钢铁回路（逐层受损检查）、按 `floorLog.steps` 切分 `actions` 判定零翻转清层（含旧快照缺 actions）、累计计数器阈值（19/20 击破、6/7 天、6/7 层）、`applyRunResult` 累计计数并幂等追加新成就、连续 7 天每日通关解锁 `streak-7`。
+- `tests/tutorial.test.ts`：两张教学图的元数据与 9×9 结构、每次构建返回全新确定性楼层、第 1 层闸门 + 干扰区（无敌人）与第 2 层闸门 + 干扰区 + 故障体、零失血可解且第 2 层最优路径需要原地翻转、按真实规则与敌人动态均可无伤通关、每日 / 自由模式第 1–2 层被教学图替换且第 3 层起与 `generateFloor(seed, 3)` 一致、试炼模式不受影响。
 - `tests/trials.test.ts`：试炼元数据唯一 / 查询 / 索引（`targetFloorsFor('trial') === 1`）、地图解析的确定性结构、全部图块字符解析与非法地图（过小 / 行宽不一 / 未知字符 / 缺起点 / 缺出口 / 无校验位）报错、`createRun` 试炼字段与非法 `trialId` 回退、`runTheme` 与 `trialFlipsUsed`、5 张试炼按真实规则规划均可通关、试炼回放文案、失败局重放与分享文本、`applyRunResult` 仅通关记录并保留最小步数 / 翻转、`normalizeSave` 对 `trials` 字段白名单过滤与旧存档兼容、试炼续玩快照往返与非法 `mode / trialId / dayKey / targetFloors` 拒绝、旧自由快照缺 `trialId` 兼容、试炼通关不解锁 `first-stable` / `grade-s`。
 
-当前共 **205 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（E3 后实测语句 94.01%、分支 89.7%、函数 96.23%、行 97.05%）。
+当前共 **211 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（A6 后实测语句 94.06%、分支 89.68%、函数 96.31%、行 97.08%）。
 
 ### E2E（Playwright）
 
 `e2e/` 对**生产构建**（`vite preview`）运行 15 项测试，分 `desktop`（1280×800）与 `mobile`（390×844，触摸）两个项目：
 
 - `e2e/helpers.ts`：在 Node 侧直接导入纯函数核心，以固定日期的每日种子运行加权 A* 规划器得到整局 6 层的动作序列（以及用于失败流程的 BFS「速死」序列）；`buildDailyPlan(dayKey, pickIndices?)` 同时记录每层三选一候选、按指定位置选择模块并调用 `advanceFloor(state, pick)`。规划器在行动前用 `previewMove` 剪枝、使用精简状态键与启发式（玩家 + 出口 + 剩余校验位的最小生成树下界，边权为考虑墙体 / 闸门 / 压力板联动的松弛最短路），将带模块的整局规划控制在约 1 秒；不依赖浏览器内的 DEV 调试钩子，也不在运行时搜索。`stateKey` 包含 `bufferUsed` 与每块压力板 / 联动闸门的按下 / 开启状态，确保缓冲消耗或联动世界状态不同时不会被错误合并。
-- `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层，核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、HUD 主题标签（第 1–3 层「深空 · SPACE」、第 4–6 层「紫晶 · VIOLET」及对应 `data-sector-theme`）、结算分数/步数/完整度/模块/评级徽章与每层芯片、新解锁成就徽章（`#result-achievements` 与存档 `achievements` / `totalKills` 对照 `applyRunResult` 预期）、`localStorage` 连胜与最佳分、复制战绩、返回标题与日历「完成 1 天」/ 今日格子，并展开标题页「成就」卡片核对解锁数、项目总数与已解锁 / 未解锁样式；并在结算后进入「重放本局」：校验回放视图（模式胶囊、步数计数、起点 / 清层 / 模块装配 / 通关文案）、按钮与 `← →` 步进、`Space` 自动播放与暂停、拖动滑块到末帧后 HUD 分数 / 步数 / 模块与真实终局一致，退出回放后不留下 `parity01.run.v1` 且存档字节不变；另有一项试炼用例（用规划器打通「双闸初试」，核对 5 张试炼卡片、HUD「试炼模式」/「试炼 01 · 双闸初试」、`TRIAL CLEAR`、结算 `#result-trial` 本次 / 最佳成绩与新纪录、种子与模块隐藏、「再试一次」、存档 `progress.trials.gates` 与返回标题后卡片的 `data-cleared` / 最佳文案 / 「再次挑战」）。另外覆盖标题页 14 天日历（预置旧版存档 `dailyBest` → 默认折叠、摘要、14 格、完成 / 未完成 / 今天 / 窗口外日期与 aria-label，且缺少成就字段时显示 0 / 8）、自定义种子校验、自由模式开局与退出确认、完整度归零结算（含失败局回放：步数计数与退出回放）、帮助页状态保持、音效开关持久化、设置面板（四项开关即时生效、环境音与音效开关互不影响、`body` 类名与棋盘对比度、存档写入、刷新后保持、关闭并恢复默认），以及续玩流程（行动中刷新 → 标题「继续上局」→ 恢复 HUD 与形态 → 确认退出后清除快照；清层后刷新 → 恢复清层面板 → 选择模块进入下一层）；并通过 `file://` 直接打开 `dist/play.html` 验证单文件离线版（样式已加载、可开局移动 / 翻转、控制台零报错），再打开根目录 `index.html` 验证自动跳转到 `play.html`。
+- `e2e/game.desktop.spec.ts`：固定时钟 `page.clock.setFixedTime` 让每日种子可复现；用真实键盘事件逐手输入通关 6 层（前两层为固定教学图，第 3–6 层由当日种子生成），核对清层面板、三选一面板（选项顺序与 `data-module` 一致）、方向键 + `Enter` / 默认焦点 `Enter` / 数字键三种键盘选择路径、HUD 模块行、HUD 主题标签（第 1–3 层「深空 · SPACE」、第 4–6 层「紫晶 · VIOLET」及对应 `data-sector-theme`）、结算分数/步数/完整度/模块/评级徽章与每层芯片、新解锁成就徽章（`#result-achievements` 与存档 `achievements` / `totalKills` 对照 `applyRunResult` 预期）、`localStorage` 连胜与最佳分、复制战绩、返回标题与日历「完成 1 天」/ 今日格子，并展开标题页「成就」卡片核对解锁数、项目总数与已解锁 / 未解锁样式；并在结算后进入「重放本局」：校验回放视图（模式胶囊、步数计数、起点 / 清层 / 模块装配 / 通关文案）、按钮与 `← →` 步进、`Space` 自动播放与暂停、拖动滑块到末帧后 HUD 分数 / 步数 / 模块与真实终局一致，退出回放后不留下 `parity01.run.v1` 且存档字节不变；另有一项试炼用例（用规划器打通「双闸初试」，核对 5 张试炼卡片、HUD「试炼模式」/「试炼 01 · 双闸初试」、`TRIAL CLEAR`、结算 `#result-trial` 本次 / 最佳成绩与新纪录、种子与模块隐藏、「再试一次」、存档 `progress.trials.gates` 与返回标题后卡片的 `data-cleared` / 最佳文案 / 「再次挑战」）。另外覆盖标题页 14 天日历（预置旧版存档 `dailyBest` → 默认折叠、摘要、14 格、完成 / 未完成 / 今天 / 窗口外日期与 aria-label，且缺少成就字段时显示 0 / 8）、自定义种子校验、自由模式开局与退出确认、完整度归零结算（含失败局回放：步数计数与退出回放）、帮助页状态保持、音效开关持久化、设置面板（四项开关即时生效、环境音与音效开关互不影响、`body` 类名与棋盘对比度、存档写入、刷新后保持、关闭并恢复默认），以及续玩流程（行动中刷新 → 标题「继续上局」→ 恢复 HUD 与形态 → 确认退出后清除快照；清层后刷新 → 恢复清层面板 → 选择模块进入下一层）；并通过 `file://` 直接打开 `dist/play.html` 验证单文件离线版（样式已加载、可开局移动 / 翻转、控制台零报错），再打开根目录 `index.html` 验证自动跳转到 `play.html`。
 - `e2e/game.mobile.spec.ts`：验证无横向溢出（含展开 14 天日历后 14 格可见）、NEXT 卡片位于棋盘上方，方向键、点按棋盘、翻转按钮与滑动输入的组合，以及翻转次数耗尽后的禁用状态与退出弹窗。
 
 CI（`.github/workflows/ci.yml`）把 `lint`（格式 + ESLint + 类型）、`unit`（覆盖率）、`build`（构建后运行 `npm run size` 做体积预算检查）、`e2e` 拆成 4 个必需检查；`e2e` 复用 `build` 上传的 `dist` 工件，失败时上传 Playwright 报告。本地对应命令：`npm run check`、`npm run build`、`npm run test:e2e`。

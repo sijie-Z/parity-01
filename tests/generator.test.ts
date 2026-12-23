@@ -5,6 +5,7 @@ import { floorParams, generateFloor } from '../src/core/generator';
 import { seedForDay } from '../src/core/daily';
 import { solveFloor } from '../src/core/solver';
 import { manhattan } from '../src/core/grid';
+import { tutorialFloorFor } from '../src/core/tutorial';
 
 const SEEDS = [1, 42, 20261219, 987654321, 0xdeadbeef];
 
@@ -231,20 +232,23 @@ describe('floor generator', () => {
     expect(a).not.toEqual(b);
   });
 
-  it('builds the same daily floor for the same date', () => {
+  it('starts daily and free runs on fixed tutorial floors, then builds from the seed', () => {
     const a = createRun({ mode: 'daily', dayKey: '2026-12-19' });
     const b = createRun({ mode: 'daily', dayKey: '2026-12-19' });
     expect(a.seed).toBe(seedForDay('2026-12-19'));
     expect(a.targetFloors).toBe(6);
     expect(a.floor).toEqual(b.floor);
+    expect(a.floor).toEqual(tutorialFloorFor(1));
 
     const nextDay = createRun({ mode: 'daily', dayKey: '2026-12-20' });
     expect(nextDay.seed).not.toBe(a.seed);
-    expect(nextDay.floor).not.toEqual(a.floor);
+    expect(nextDay.floor).toEqual(a.floor);
+    expect(generateFloor(a.seed, 3)).not.toEqual(generateFloor(nextDay.seed, 3));
 
     const free = createRun({ mode: 'free', seed: 42 });
     expect(free.targetFloors).toBeNull();
     expect(free.dayKey).toBeNull();
     expect(free.seed).toBe(42);
+    expect(free.floor).toEqual(tutorialFloorFor(1));
   });
 });
