@@ -259,6 +259,176 @@ const STRINGS = {
   },
   'help.back': { zh: '← 返回', en: '← Back' },
 
+  'game.aria': { zh: '游戏进行中', en: 'Game in progress' },
+  'game.mode.trial': { zh: '试炼模式', en: 'Trial' },
+  'game.mode.trialShort': { zh: '试炼', en: 'Trial' },
+  'game.mode.replay': { zh: '回放 · {mode}', en: 'Replay · {mode}' },
+  'game.exit': { zh: '退出本局', en: 'Exit run' },
+  'game.boardAria': { zh: '零一回路游戏棋盘', en: 'PARITY//01 game board' },
+  'game.boardTrial': { zh: '试炼 {index}「{name}」棋盘', en: 'Trial {index} {name} board' },
+  'game.boardFloor': { zh: '第 {floor} 扇区棋盘', en: 'Sector {floor} board' },
+  'game.boardState': {
+    zh: '{board}。当前形态 {parity}，下一次落点形态 {next}，剩余翻转 {flips} 次，完整度 {integrity}/{max}，校验位 {shards}。',
+    en: '{board}. Current parity {parity}, next landing parity {next}, flips left {flips}, integrity {integrity}/{max}, shards {shards}.',
+  },
+  'game.hud.score': { zh: '得分', en: 'Score' },
+  'game.hud.integrity': { zh: '完整度', en: 'Integrity' },
+  'game.hud.integrityAria': { zh: '完整度 {value} / {max}', en: 'Integrity {value} / {max}' },
+  'game.hud.flips': { zh: '翻转', en: 'Flips' },
+  'game.hud.flipsTitle': {
+    zh: '本扇区剩余的原地翻转次数',
+    en: 'Remaining in-place flips this sector',
+  },
+  'game.hud.shards': { zh: '校验位', en: 'Shards' },
+
+  'game.clear.sectorTitle': { zh: '扇区 {floor} 清除', en: 'Sector {floor} cleared' },
+  'game.clear.trialTitle': { zh: '试炼完成', en: 'Trial cleared' },
+  'game.clear.trialNote': {
+    zh: '步数 {steps} · 原地翻转 {flips} 将记录为本地最佳',
+    en: 'Steps {steps} · in-place flips {flips} saved as your local best',
+  },
+  'game.clear.finalNote': {
+    zh: '完整度 {integrity}/{max} 将计入结算奖励',
+    en: 'Integrity {integrity}/{max} counts toward the final bonus',
+  },
+  'game.clear.nextNote': {
+    zh: '进入下一扇区前选择一个强化模块 · 完整度 +{heal}',
+    en: 'Pick a module before the next sector · integrity +{heal}',
+  },
+  'game.clear.viewResult': { zh: '查看结算', en: 'View results' },
+  'game.clear.chooseModule': { zh: '选择强化模块', en: 'Choose a module' },
+  'game.clear.keyResult': {
+    zh: '按 Enter / 空格查看结算',
+    en: 'Press Enter / Space to view results',
+  },
+  'game.clear.keyModule': {
+    zh: '按 Enter / 空格选择模块',
+    en: 'Press Enter / Space to choose a module',
+  },
+
+  'game.module.title': { zh: '装配一个强化模块', en: 'Equip a module' },
+  'game.module.note': {
+    zh: '三选一，本局持续生效 · 按 1 / 2 / 3 或 ← → 选择',
+    en: 'Pick one of three, lasts the whole run · press 1 / 2 / 3 or ← →',
+  },
+  'game.module.keyhint': {
+    zh: '← → 切换 · Enter 确认 · 数字键 1–3 直接选择',
+    en: '← → to move · Enter to confirm · 1–3 to pick directly',
+  },
+  'game.module.optionAria': {
+    zh: '模块 {index}：{name}，{description}',
+    en: 'Module {index}: {name}, {description}',
+  },
+
+  'game.touch.aria': { zh: '触屏方向控制', en: 'Touch direction controls' },
+  'game.touch.up': { zh: '向上移动', en: 'Move up' },
+  'game.touch.down': { zh: '向下移动', en: 'Move down' },
+  'game.touch.left': { zh: '向左移动', en: 'Move left' },
+  'game.touch.right': { zh: '向右移动', en: 'Move right' },
+  'game.touch.flip': { zh: '翻转', en: 'Flip' },
+  'game.touch.flipAria': { zh: '原地翻转，消耗 1 次翻转次数', en: 'Flip in place, costs 1 flip' },
+  'game.touch.flipAriaEmpty': { zh: '翻转次数已用完', en: 'No flips left' },
+
+  'game.panel.aria': { zh: '状态与图例', en: 'Status and legend' },
+  'game.next.note': { zh: '行动后翻转', en: 'Flips after acting' },
+  'game.next.current': { zh: '当前', en: 'Now' },
+  'game.next.target': { zh: '下一次落点', en: 'Next landing' },
+  'game.next.ruleHtml': {
+    zh: '闸门、干扰区、电容格、传送门、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算。',
+    en: 'Gates, hazards, capacitors, portals, glitches, sentinels and splitters all resolve with your <b>next landing</b> parity.',
+  },
+  'game.next.flipsLeft': {
+    zh: '本扇区剩余翻转：{flips} 次',
+    en: 'Flips left this sector: {flips}',
+  },
+  'game.next.flipsNone': { zh: '本扇区翻转次数已用完', en: 'No flips left this sector' },
+  'game.details.title': { zh: '本局记录', en: 'Run stats' },
+  'game.details.motes': { zh: '数据核', en: 'Motes' },
+  'game.details.caps': { zh: '电容格', en: 'Capacitors' },
+  'game.details.kills': { zh: '击破敌人', en: 'Kills' },
+  'game.details.steps': { zh: '步数', en: 'Steps' },
+  'game.details.modules': { zh: '模块', en: 'Modules' },
+  'game.legend.title': { zh: '图例', en: 'Legend' },
+  'game.legend.shardHtml': {
+    zh: '<b>校验位</b>：集齐后解锁出口，+50 分',
+    en: '<b>Shard</b>: collect all to unlock the exit, +50 pts',
+  },
+  'game.legend.exitHtml': {
+    zh: '<b>出口</b>：解锁后踏入即清除扇区',
+    en: '<b>Exit</b>: step in once unlocked to clear the sector',
+  },
+  'game.legend.gateHtml': {
+    zh: '<b>闸门 0 / 1</b>：下一形态同号才可通过（圆环 0 · 方棱 1）',
+    en: '<b>Gate 0 / 1</b>: pass with matching next parity (round 0 · angular 1)',
+  },
+  'game.legend.staticHtml': {
+    zh: '<b>干扰区 0 / 1</b>：同号落入 −1 完整度（/ 斜纹 0 · \\ 斜纹 1）',
+    en: '<b>Hazard 0 / 1</b>: matching landing −1 integrity (/ stripes 0 · \\ stripes 1)',
+  },
+  'game.legend.capHtml': {
+    zh: '<b>电容格 0 / 1</b>：首次同号落入 +20 分（圆 0 · 菱 1）',
+    en: '<b>Capacitor 0 / 1</b>: first matching landing +20 pts (round 0 · diamond 1)',
+  },
+  'game.legend.portalHtml': {
+    zh: '<b>相位传送门</b>：同号踏入入口（圆 0 · 棱 1）即传送到配对出口（虚线箭头环）',
+    en: '<b>Phase portal</b>: matching entry parity (round 0 · angular 1) teleports to its exit (dashed ring)',
+  },
+  'game.legend.plateHtml': {
+    zh: '<b>压力板 / 联动闸门</b>：落入压力板即永久开启同编号闸门（数字 1 / 2 对应）',
+    en: '<b>Plate / linked shutter</b>: stepping on a plate permanently opens shutters with the same number (1 / 2)',
+  },
+  'game.legend.glitchHtml': {
+    zh: '<b>故障体 0 / 1</b>：同号走入击破；相邻且形态相同时会反击（圆环 0 · 星形 1）',
+    en: '<b>Glitch 0 / 1</b>: matching hit destroys; adjacent at matching parity it strikes back (ring 0 · star 1)',
+  },
+  'game.legend.sentinelHtml': {
+    zh: '<b>哨兵 0 / 1</b>：不动；同行/列无遮挡且同号时射击 −1；同号走入击破 +50',
+    en: '<b>Sentinel 0 / 1</b>: stationary; fires in line of sight at matching parity for −1; matching hit +50',
+  },
+  'game.legend.splitterHtml': {
+    zh: '<b>分裂体 0 / 1</b>：不动；同号击破 +60，并在相邻空格分裂出 0 与 1 故障体',
+    en: '<b>Splitter 0 / 1</b>: stationary; matching hit +60, splits into 0 and 1 glitches in free adjacent cells',
+  },
+  'game.legend.moteHtml': {
+    zh: '<b>数据核</b>：+25 分，可选收集',
+    en: '<b>Data mote</b>: +25 pts, optional pickup',
+  },
+  'game.hints.aria': { zh: '键盘操作', en: 'Keyboard controls' },
+  'game.hints.moveHtml': {
+    zh: '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd> 移动',
+    en: '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd> to move',
+  },
+  'game.hints.flipHtml': {
+    zh: '<kbd>Space</kbd> 原地翻转（消耗 1 次）',
+    en: '<kbd>Space</kbd> flip in place (costs 1)',
+  },
+  'game.hints.exitHtml': {
+    zh: '<kbd>Esc</kbd> 退出本局',
+    en: '<kbd>Esc</kbd> exit run',
+  },
+
+  'toast.noResume': { zh: '没有可继续的回路', en: 'No resumable run' },
+  'toast.badSeed': { zh: '种子需为 1–7 位字母或数字', en: 'Seed must be 1–7 letters or digits' },
+  'hint.gate': {
+    zh: '闸门只认相同形态的落点 — 先看「下一次」',
+    en: 'Gates only accept matching parity — check "Next" first',
+  },
+  'hint.shutter': {
+    zh: '联动闸门关闭中 — 先找到同编号的压力板',
+    en: 'Linked shutter is closed — find the plate with the same number',
+  },
+  'hint.enemy': { zh: '形态不匹配，无法击破这个敌人', en: 'Parity mismatch — cannot destroy this enemy' },
+  'hint.flips': {
+    zh: '翻转次数已用完，只能靠走位调整形态',
+    en: 'Out of flips — adjust parity by moving instead',
+  },
+  'hint.wall': { zh: '前面是墙', en: 'Wall ahead' },
+  'hint.exitLocked': {
+    zh: '出口被锁住了 — 先集齐本扇区所有校验位',
+    en: 'Exit is locked — collect every shard in this sector first',
+  },
+  'hint.exitOpen': { zh: '出口已解锁，前往出口', en: 'Exit unlocked — head for the exit' },
+
   'settings.title': { zh: '设置', en: 'Settings' },
   'settings.text': {
     zh: '调整会立即生效，并保存在本机浏览器中。',

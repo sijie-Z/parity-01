@@ -4,7 +4,9 @@ import type { FloorState } from './types';
 export interface TutorialDef {
   floor: number;
   title: string;
+  titleEn: string;
   brief: string;
+  briefEn: string;
   map: readonly string[];
 }
 
@@ -16,7 +18,9 @@ export const TUTORIAL_FLOORS: readonly TutorialDef[] = [
   {
     floor: 1,
     title: '闸门与干扰区',
+    titleEn: 'Gates & Hazards',
     brief: '认识落点形态、闸门与干扰区。',
+    briefEn: 'Learn landing parity, gates and hazards.',
     map: [
       '#########',
       '#E.ma.c.#',
@@ -32,7 +36,9 @@ export const TUTORIAL_FLOORS: readonly TutorialDef[] = [
   {
     floor: 2,
     title: '翻转与故障体',
+    titleEn: 'Flips & Glitches',
     brief: '用好原地翻转，以相同形态击破故障体。',
+    briefEn: 'Use in-place flips to break glitches with matching parity.',
     map: [
       '#########',
       '#S.a..c.#',

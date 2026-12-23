@@ -19,6 +19,8 @@ describe('handcrafted tutorial floors', () => {
     for (const def of TUTORIAL_FLOORS) {
       expect(def.title.length).toBeGreaterThan(0);
       expect(def.brief.length).toBeGreaterThan(0);
+      expect(def.titleEn.length).toBeGreaterThan(0);
+      expect(def.briefEn.length).toBeGreaterThan(0);
       expect(def.map).toHaveLength(9);
       expect(def.map.every((row) => row.length === 9)).toBe(true);
       expect(tutorialForFloor(def.floor)).toBe(def);
