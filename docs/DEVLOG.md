@@ -2,6 +2,37 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-23 · E5 视觉再设计 — 印刷海报风 + 标题页实时演示棋盘
+
+### 做了什么
+
+- **重新定方向**：先读了 `anthropics/skills` 的 `frontend-design`、`vercel-labs/agent-skills` 的 `web-design-guidelines` 以及 GitHub 上 `taste-skill` / `hallmark` 等反模板化规则，对照发现 E4 虽已统一字号，但仍踩中多数“AI 默认”特征：深色近黑 + 亮色强调、等宽小标签、全大写眉题、按钮 `→`、一模一样的圆角卡片、大标题 + 卡片栈首屏。这轮改为按题目本身（主机深处的 0/1 比特解谜）做**印刷海报 / 操作手册 + 真实游戏演示**的方向。
+- **重写 `src/styles.css`**：
+  - 配色：冷调浅纸底 `--paper #EAECE4` + 32px 淡墨网格；纸面 `--paper-2 #DFE3D7` / `--paper-3 #CBD1C1`；墨黑 `--ink #131713` / `--ink-soft #586058` / `--ink-faint #8A9288`；双强调色蓝 `--blue #1F3FE0` 与橙 `--flame #FF5A2B`；圆角统一 `2px`；仅棋盘预览框、游戏棋盘、清层 / 模块弹层、结算卡与对话框带硬边偏移阴影（`6–8px` `var(--ink)`），其余为 1.5–2px 墨线边框。
+  - 双套语义值：纸面使用同色相深墨值（0 `#07857B`、1 `#BF650A`、危险 `#D22A52`、出口 `#4A8210`、传送门 `#6642D8`、联动 `#2857C7`），Canvas 保留亮色原值，暗色 NEXT 面板以 `--ink-panel / --on-ink` 与 `--zero-bright / --one-bright / --exit-bright` 显示亮色 0/1。
+  - 字体：`--font-display`（Bahnschrift）负责字标、Logo 数字、大号分数与 NEXT 数字；新增 `--font-serif`（Songti SC / Noto Serif CJK SC / SimSun）负责中文标语、标题与卡片 / 弹窗标题；系统无衬线负责正文与控件；等宽只用于数值 / 种子 / 按键 / 代码。9 级字号 token 调整为 12 / 13 / 15 / 19 / 24 / 32 与 `--text-title` / `--text-num` / `--text-hero`。
+  - 去模板化：`.mode-kicker` 装饰眉题全部隐藏（只保留 `#clear-kicker` / `#result-kicker` 做成带边框印章）；按钮 `.btn-arrow` 隐藏、主按钮改为墨黑实心块（hover 变蓝）、`btn-block` 居中；移除了规则条里的无意义 01/10/11 序号，改为彩色方块 + 三栏细线；帮助三步的 01/02/03 是真实顺序，改成蓝色 / 橙色 / 绿色大号 DIN 数字；结算统计改为印刷表格网格；`body` 网格、纸色 / 墨线 / 硬阴影替代一切渐变、模糊与发光。
+  - 布局：`.title-inner` 改为网格区域 `hero | stage` / `modes` / `trials` / `foot`；每日 / 自由卡片并排（蓝色 / 橙色 8px 顶条），成就卡片横跨两列；≤980px 单列（hero → 实时演示 → 模式 → 试炼 → 页脚）；游戏页 HUD / 侧栏 / 弹层 / 结算 / 帮助 / 对话框全部按新风格重做；高对比模式整体反转为纯黑底白线亮色语义并保留棋盘滤镜。
+- **标题页实时演示棋盘**：`index.html` 在 hero 与 modes 之间新增 `.hero-stage`（`#hero-board-canvas`、`.hero-live` 实时演示徽章、`.hero-cap` 说明与 `#hero-try` 「试玩这一关」按钮）；`App` 构造第二个 `Renderer` 绑定该画布，新增 `startPreview / stepPreview / restartPreview / stopPreview`：用 `createRun({ mode:'trial', trialId:'gates' })` 与 `solveFloor(...).path`（`down, wait, down, right×4, down×2`，9 步含翻转与出口解锁）按 620ms / 760ms 步进并循环，通关停 1.9s 重置；`showScreen` 非 title 时停表停渲染、`showTitle` / 构造时启动；`reducedMotion` 设置或系统偏好下只显示静态首帧；`#hero-try` 调 `startTrial('gates')`；切换语言时演示文案与 aria 随 `data-i18n*` 更新。新增 5 个 `title.preview.*` 双语键。
+- **其他**：`render/theme.ts` 的 `FONT_DISPLAY` 回到 Bahnschrift / DIN 栈；`index.html` `theme-color` 改为 `#eaece4`；`styles.css` 补上 `--exit-bright`（模块三选一图标在黑底上可见）；`.lede` 宽度调至 36em 消除中文孤字换行。E2E 离线背景色断言更新为 `rgb(234, 236, 228)`，新增「starts the live demo trial from the title preview」用例（共 17 项）。用 Playwright 脚本重新生成 `docs/screenshots/` 5 张截图；README、`ARCHITECTURE.md`、`ROADMAP.md`（新增 E5）、`CHANGELOG.md`、`CLAUDE.md` 同步。
+
+### 为什么这样做
+
+- 用户两次反馈：字号混乱、设计“太 AI”“完全没有让人有兴趣”。前端设计 skill 的反面清单几乎逐条命中 E4：暗底亮字、等宽小标签、全大写眉题、`→` 按钮、相同圆角卡片、大标题 + 卡片栈。仅换配色救不了“模板感”，需要换的是**身份**：用有出版物质感的纸 / 墨 / 双色印刷语言替代暗色 SaaS，并让首屏出现只有这个游戏才有的东西——真正在自动游玩的棋盘。
+- 实时演示使用现有 `Renderer` 与核心 `solveFloor`，几乎零新渲染代码，却把标题页从静态表单变成活的游戏画面；同时把 `#hero-try` 做成进入试炼 01 的最短路径。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **213 项**单元测试全绿；覆盖率语句 94.13%、分支 89.86%、函数 96.41%、行 97.11%。
+- `npm run build && npm run size`：`play.html` 238.3 KB（gzip 65.6 KB）；体积预算 3/3 通过——JS 143.4 / 45.5 KB（90% / 88%）、CSS 45.9 / 9.0 KB（82% / 75%）、单文件 238.3 / 65.6 KB（92% / 89%），累计 gzip 120.1 KB。
+- `npm run test:e2e`：**17 项**全部通过（1.1m）；新增实时演示用例确认画布可见且 > 200px、`实时演示` 徽章与 `试炼 01 · 双闸初试` 文案、点击 `#hero-try` 直接进入试炼 01（步数 0 / 翻转 3）；离线单文件新背景色、高对比滤镜、移动端无溢出与 NEXT 顺序、英语切换等全部通过。
+- 浏览器实测（开发服务器）：1280×800 中文 / 英文标题页（网格纸底、Bahnschrift 字标、宋体标语、实时演示棋盘实际推进到第 6 步、蓝 / 橙顶条模式卡）、标题下半（成就双列、5 张试炼卡、页脚）；每日第 1 扇区游戏页（纸面 HUD、墨框棋盘 + 硬阴影、黑色 NEXT 面板亮色 0/1、纸面统计 / 图例）、清层印章卡、模块三选一（修正 `--exit-bright` 后亮绿图标可见）、结算页（印章眉题、宋体标题、蓝色大分数、表格化统计）、帮助页（三色大序号）、设置弹窗；390×844 中文顶栏单行 51px、英文两行 93px，标题页与游戏页 `scrollWidth = 390`，实时演示棋盘 330px 且 `next` 在棋盘上方，高对比模式黑底白线正常，`#hero-try` 进入试炼后 `previewActive = false` 且回到标题恢复；控制台无报错。
+
+### 下一步
+
+- 回到路线图：**C3 第 3 步**（结算页与回放 / 分享 / 评级 / 渲染器浮字本地化），随后 C4 PWA / D6 TypeScript 7。
+- 若还想继续打磨视觉，可考虑为 `favicon.svg` / PWA 图标换成本轮 0/1 方块标记，并给标题页演示加可暂停/切换其它试炼的控件。
+
 ## 2026-12-23 · E4 视觉系统重做 — 统一字号层级，去掉模板化的“AI 味”界面
 
 ### 做了什么
