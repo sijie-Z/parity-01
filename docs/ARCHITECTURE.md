@@ -1,6 +1,6 @@
 # 架构设计
 
-> 适用版本：v0.4.0（2026-12-21） + Unreleased（B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就系统、A5 压力板、E2 试炼模式、E3 环境音、A6 手作教学层、C3 多语言第 1–2 步）
+> 适用版本：v0.4.0（2026-12-21） + Unreleased（B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就系统、A5 压力板、E2 试炼模式、E3 环境音、A6 手作教学层、C3 多语言第 1–2 步、E4 视觉系统重做）
 
 ## 1. 目标与约束
 
@@ -171,16 +171,22 @@ flowchart LR
 - **「下一次落点」高亮**：绘制层直接读取 `previewMove`、`flip(player.parity)` 与 `hasLineOfSight`。同号的闸门/电容/敌人发亮；同号干扰区变为危险红框并显示 `-1`；可走的相邻格描边；相邻且可击破的敌人显示准星框；若下一步会踏入开启的入口传送门（`preview.teleports`），入口与配对出口同时用紫色描边并用虚线相连；若下一步会踩下未按下的压力板（`preview.pressesPlate`），压力板与同编号（`preview.opensLinkId`）所有仍关闭的联动闸门同时用联动色描边并用虚线相连。哨兵绘制为带十字刻度与镜环的方形炮台，当它能在你的下一次行动后命中时（形态相同且有视线），会向玩家画出一条红色虚线预射线并闪烁警告环；分裂体绘制为双叶核心（两个随呼吸胀缩的圆形细胞核，暗示被击破后会一分为二），`enemiesSpawned` 事件触发「分裂 / 湮灭」飘字、扩散环与粒子，并播放分裂音效。`teleport` 事件会把玩家的平滑坐标直接对齐到出口格，并在入口 / 出口两端播放紫色扩散环与粒子、显示「传送」飘字；`platePressed` 事件在压力板与每扇开启的联动闸门处播放联动色扩散环与粒子，并显示「联动开启」飘字。
 - **粒子**：`ParticleSystem` 用格子坐标保存 `dot / ring / text` 三类粒子，绘制时换算为像素；`handleEvents` 按事件类型触发爆发、文字与震屏。
 - **可访问性**：`prefers-reduced-motion` 或设置面板的「减少动态效果」会关闭震屏、缩小发光并减少/取消 CSS 动画（`Renderer.setForcedReducedMotion` 与系统偏好取或，可运行时切换）；高对比配色通过 `body.high-contrast` 覆盖主题变量并增强棋盘对比度；棋盘带随状态更新的 `aria-label`，HUD 数值同步到 DOM。
-- 所有主题色、字体栈集中在 `render/theme.ts`，与 `styles.css` 中的 CSS 变量保持一致（0 青色、1 琥珀色、危险粉红、出口黄绿、传送门紫色 `#b48cff` / 高对比 `#d0b8ff`、联动蓝 `#9fc2ff` / 高对比 `#d5e4ff`）。
+- 所有语义色、字体栈集中在 `render/theme.ts`，与 `styles.css` 中的 CSS 变量保持一致（0 青色、1 琥珀色、危险粉红、出口黄绿、传送门紫色 `#b48cff` / 高对比 `#d0b8ff`、联动蓝 `#9fc2ff` / 高对比 `#d5e4ff`）；Canvas 文字使用与界面相同的系统无衬线字号族（去掉旧版 Bahnschrift 窄体）。
 
-环境背景 `render/ambient.ts` 是独立的固定全屏 canvas：柔和的双色光晕、缓慢移动的暗网格与漂浮的 0/1 比特；同样尊重减少动态偏好，`setForcedReducedMotion` 可在运行时停止 / 恢复漂移动画。页面层 `body::before` 按扇区主题叠加主题色氛围光，`body::after` 叠加轻微 CRT 扫描线与暗角。
+### 视觉系统与多语言
+
+- **设计 token（`styles.css` `:root`）**：暖炭色底 `--bg: #121410`、扁平表面 `--surface: #191c17` / `--surface-2: #22261f` / `--surface-3: #2c3128`、细线 `--line` / `--line-strong`、暖纸色文字 `--text: #ece8dc`、`--muted: #a8a497`、`--dim: #777468`；圆角仅 `--radius-sm: 6px` / `--radius-md: 10px` / `--radius-lg: 14px`（开关与滚动条除外）。不再使用玻璃模糊、渐变压光、发光阴影、CRT 扫描线、巨型描边背景字或胶囊按钮；主按钮为暖纸色实心块，其余按钮为透明底细边框。
+- **字号体系**：只保留 `--text-xs: 12px`、`--text-sm: 13px`、`--text-base: 15px`、`--text-lg: 18px`、`--text-xl: 22px`、`--text-2xl: 28px`，以及三个随视口收敛的展示字号 `--text-title: clamp(28px, 4vw, 38px)`、`--text-num: clamp(32px, 4.6vw, 44px)`、`--text-hero: clamp(52px, 8.4vw, 104px)`；局部仅允许 `em` 级联（logo 数字、`kbd`）与移动端 logo 覆盖。正文 / 标题统一使用 `--font-body` 系统无衬线栈（`--font-display` 与之相同），等宽 `--font-mono` 仅用于数值、种子、按键、结算码，`--font-logo`（Bahnschrift）仅用于品牌字标与 `.logo`。
+- **扇区主题与氛围**：`render/ambient.ts` 保留模块但 `App` 不再实例化，`#ambient` 画布与 `.title-bg` / `.scanlines` 在新视觉系统下隐藏（无后台动画开销）；`body::before` / `body::after` 装饰层移除。`body[data-sector-theme]` 仍切换 `--theme-accent / --theme-accent-rgb`，只用于 `.board-wrap` 外框、`.theme-tag`、`.panel-card h3::before` 竖条等少量细节；棋盘内部（墙面 / 地板 / 纹理 / 帧板）仍由 Canvas 按扇区主题绘制。`body.high-contrast` 覆盖为纯黑底与更高对比语义色，并保留 `#board { filter: contrast(1.12) brightness(1.12) saturate(1.1); }`。
+- **可访问性与响应式**：`prefers-reduced-motion` 或 `body.reduce-motion` 将动画 / 过渡压到近零；`#screen-game` 在 ≤920px 时改为单列并借 `order` 把 NEXT 卡片置于棋盘上方（移动端 E2E 断言此顺序）；≤600px 时英文顶栏自动换两行、中文保持单行，棋盘与面板均为全宽无横向溢出；离线 E2E 断言 `body` 背景色为 `rgb(18, 20, 16)`。
+- **多语言**：见 `content/strings.ts` 与 UI「语言」段落。
 
 ### 扇区主题（`core/sector-theme.ts`）
 
 - `sectorThemeFor(floorNumber)` 每 3 层循环切换 4 组主题：`space` 深空 SPACE（点阵）→ `violet` 紫晶 VIOLET（斜纹）→ `emerald` 翡翠 EMERALD（菱形网格）→ `copper` 熔金 COPPER（同心环）；非法层数钳制到第一档；`sectorThemeById(id)` 按 id 查询（未知 id 回退第一档）。每组主题包含 `accent / accentRgb`、`wallFill / wallEdge / wallHighlight`、`floorRgb`、`backdrop`、`frameTop / frameBottom` 与 `texture`。
 - `runTheme(state)`（`core/trials.ts`）是渲染器与界面共用的主题选择入口：试炼模式使用试炼定义的主题，每日 / 自由模式使用 `sectorThemeFor(floorNumber)`。
 - `Renderer.draw()` 读取当前主题（`runTheme(state)`）：帧板渐变与强调色描边、`drawFrameBraces` 在圆角帧板四角绘制强调色 HUD 角标、`drawBackdropTexture` 绘制主题色径向辉光 + 暗部纵深 + 程序化背景纹理（点阵 / 斜纹 / 菱形网格 / 同心环，位于图块下方）、墙面与地板染色改用主题色板。`render/theme.ts` 的 0 / 1 / 危险 / 出口 / 传送门语义色保持不变。
-- `App.updateGameUi` 把主题名写入 HUD 的 `#game-theme`（如「紫晶 · VIOLET」）并设置 `body[data-sector-theme]`；CSS 据此切换 `--theme-accent / --theme-accent-rgb`，驱动页面氛围光、`.board-wrap` 边框与辉光、`.theme-tag`、`.floor-banner` 与 `.panel-card h3` 强调条。`showFloorBanner` 在横幅显示当前扇区；每日 / 自由模式第 1–2 层改为 `TUTORIAL 01 · 闸门与干扰区` / `TUTORIAL 02 · 翻转与故障体`，试炼显示 `TRIAL 0N · 名称`，其余在横幅末尾追加主题代码；`showTitle` 移除 `data-sector-theme` 恢复默认深空蓝。
+- `App.updateGameUi` 把主题名写入 HUD 的 `#game-theme`（如「紫晶 · VIOLET」）并设置 `body[data-sector-theme]`；CSS 据此切换 `--theme-accent / --theme-accent-rgb`，用于 `.board-wrap` 外框、`.theme-tag` 与 `.panel-card h3` 竖条。`showFloorBanner` 在横幅显示当前扇区；每日 / 自由模式第 1–2 层改为 `TUTORIAL 01 · 闸门与干扰区` / `TUTORIAL 02 · 翻转与故障体`，试炼显示 `TRIAL 0N · 名称`，其余在横幅末尾追加主题代码；`showTitle` 移除 `data-sector-theme` 恢复默认深空蓝。
 
 ### 构建与单文件离线版
 
@@ -204,7 +210,7 @@ flowchart LR
 - **结算**：`recordResultIfNeeded` 只执行一次，合并进度并写入 `localStorage`，随后停止渲染循环。每日通关时调用 `dailyRating(state)` 渲染评级徽章、得分拆解 `formatGradeDetail` 与 `floorRatings(state)` 的每层评价芯片；自由模式或未通关时不显示评级区。试炼结算在 `recordResultIfNeeded` 中比较本次步数 / 翻转与旧记录以标记 `trialBestFlags` 新纪录。复制战绩文本同步包含 `评级 X` 与 `每层评价 …` 行（试炼输出专属 3 行文本）。`copyText` 对 `navigator.clipboard.writeText` 设置 800ms 超时，超时或失败时退回 `execCommand('copy')`，避免按钮卡在未响应状态。
 - **回放**：结算页「重放本局」（`#btn-watch-replay`）调用 `replayRun(state)` 得到帧序列，`App.replay` 持有 `{ frames, index, playing, timer }`，只读复用棋盘、HUD 与渲染器（不改 `this.state`、不调用 `persistActiveRun`、不写任何存档）。回放视图显示「回放 · 模式」胶囊、`#replay-bar`（步数计数 `#replay-counter`、步骤说明 `#replay-label`、进度滑块 `#replay-scrub`、`#replay-prev` / `#replay-toggle` / `#replay-next` / `#replay-exit`），并隐藏触屏方向键与 `#btn-exit`；`body.replay-active` 会略微缩小桌面棋盘，使控制条在 1280×800 内完整可见。向前逐步时调用 `renderer.update` + `handleEvents` + `sfx.playEvents`，后退或拖动时只切换状态；自动播放每 420ms 一步，末帧停止并把按钮文案换成「重播」（再按从头播放）。键盘：`←` `→` 上一步 / 下一步，`Space` 播放 / 暂停，`Enter` 或点按棋盘下一步，`Esc` / 顶部品牌退出回放并回到结算页；打开帮助或设置会暂停自动播放。
 - **帮助**：记录来源屏幕，关闭后原路返回（游戏进度保持不变）。
-- **设置**：顶栏「设置」打开原生 `<dialog>` 面板，四项开关（音效 `sound`、环境音 `ambient`、减少动态效果 `reducedMotion`、高对比配色 `highContrast`）改动后立即写入存档并调用 `App.applySettings()`：同步 `Sfx`、`AmbientMusic`、`body.reduce-motion` / `body.high-contrast` 类、`AmbientBackground` 与 `Renderer` 的强制减少动态状态；顶栏「音效 开 / 关」按钮与其共享同一份 `settings.sound`。`App.unlockAudio()` 在首次用户手势（`installInput` 的 `onActivity`、各按钮点击、开启环境音时）同时调用 `sfx.unlock()` 与 `music.unlock()`；`music.unlock()` 仅在 `ambient` 已开启时创建音频上下文并淡入，因此默认关闭时不会产生 AudioContext。对话框打开时全局键盘输入暂停，`Esc` 原生关闭。
+- **设置**：顶栏「设置」打开原生 `<dialog>` 面板，四项开关（音效 `sound`、环境音 `ambient`、减少动态效果 `reducedMotion`、高对比配色 `highContrast`）改动后立即写入存档并调用 `App.applySettings()`：同步 `Sfx`、`AmbientMusic`、`body.reduce-motion` / `body.high-contrast` 类与 `Renderer` 的强制减少动态状态；顶栏「音效 开 / 关」按钮与其共享同一份 `settings.sound`。`App.unlockAudio()` 在首次用户手势（`installInput` 的 `onActivity`、各按钮点击、开启环境音时）同时调用 `sfx.unlock()` 与 `music.unlock()`；`music.unlock()` 仅在 `ambient` 已开启时创建音频上下文并淡入，因此默认关闭时不会产生 AudioContext。对话框打开时全局键盘输入暂停，`Esc` 原生关闭。
 - **语言（C3 第 1–2 步）**：`App` 以 `resolveLanguage(save.settings.language, navigator.languages)` 得到当前语言；`applyLanguage()` 同步 `<html lang>`（`zh-CN` / `en`）、`document.title`、`applyI18n(document, lang)`（`ui/i18n.ts` 遍历 `data-i18n` / `data-i18n-html` / `data-i18n-aria` / `data-i18n-placeholder` / `data-i18n-title`）、`#lang-btn` 文案与 aria-label、`#help-btn` 与音效按钮。顶栏 `#lang-btn` 调用 `toggleLanguage()`：切换 `zh ↔ en`、把明确语言写入 `settings.language` 并持久化、重新应用界面；在标题页时重新 `renderTitle()`（动态日历 / 试炼 / 成就 / 续玩摘要随语言重建），在游戏中时以当前状态刷新 `updateGameUi()`、清层文案（`updateClearOverlayText`）及已打开的模块三选一面板（`openModulePicker`）。游戏内 HUD、提示、清层 / 模块面板、图例与横幅均随语言本地化；结算页、回放控制条与分享 / 渲染器文案暂未接入（C3 第 3 步）。Playwright 默认 `locale: 'zh-CN'` 保持既有中文断言，另以 `locale: 'en-US'` 验证自动英文与切换持久化。
 - **退出**：游戏中点击品牌、退出按钮或按 `Esc` 打开原生 `<dialog>` 确认；确认后清除续玩快照并返回标题（取消则继续游戏）。
 

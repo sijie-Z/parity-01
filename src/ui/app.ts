@@ -14,7 +14,6 @@ import { advanceFloor, applyAction, createRun, flip } from '../core/rules';
 import { isTrialId, runTheme, TRIALS, trialById, trialFlipsUsed, type TrialId } from '../core/trials';
 import { tutorialForFloor } from '../core/tutorial';
 import type { Action, GameEvent, ModuleId, RunState } from '../core/types';
-import { AmbientBackground } from '../render/ambient';
 import { Renderer } from '../render/renderer';
 import { clearRun, loadRun, loadSave, persistRun, persistSave } from '../save/storage';
 import { byId, formatScore, pad2 } from './dom';
@@ -50,7 +49,6 @@ export class App {
 
   private readonly sfx = new Sfx();
   private readonly music = new AmbientMusic();
-  private readonly ambient: AmbientBackground;
   private readonly renderer: Renderer;
 
   private readonly screens: Record<Screen, HTMLElement> = {
@@ -142,7 +140,6 @@ export class App {
       this.save.settings.language,
       typeof navigator !== 'undefined' ? (navigator.languages ?? [navigator.language]) : [],
     );
-    this.ambient = new AmbientBackground(byId<HTMLCanvasElement>('ambient'));
     this.renderer = new Renderer(byId<HTMLCanvasElement>('board'));
     this.applySettings();
     this.bindEvents();
@@ -351,7 +348,6 @@ export class App {
     this.music.setEnabled(ambient);
     document.body.classList.toggle('reduce-motion', reducedMotion);
     document.body.classList.toggle('high-contrast', highContrast);
-    this.ambient.setForcedReducedMotion(reducedMotion);
     this.renderer.setForcedReducedMotion(reducedMotion);
     this.updateSoundButton();
   }
