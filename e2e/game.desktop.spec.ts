@@ -423,7 +423,9 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('meta[name="standalone-build"]')).toHaveCount(1);
     await expect(page.locator('#screen-title')).toBeVisible();
     await expect(page.locator('#btn-daily-label')).toHaveText('开始今日回路');
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(5, 8, 15)');
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
+      'rgb(18, 20, 16)',
+    );
 
     await page.click('#btn-daily');
     await expect(page.locator('#screen-game')).toBeVisible();

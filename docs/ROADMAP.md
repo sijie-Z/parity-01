@@ -153,6 +153,9 @@
   - 新增 `audio/ambient-music.ts`（`AmbientMusic` 与纯函数 `ambientChord`）：使用独立 `AudioContext` 与主增益的低频 WebAudio pad（4 声部 × 主 / 失谐副振荡器、420 Hz 低通与 0.045 Hz 慢速扫频 LFO），默认关闭，与音效开关完全分离；首次用户手势后创建上下文并淡入，关闭时淡出并在 600ms 后挂起，随扇区 / 试炼主题平滑切换和弦（深空 / 紫晶 / 翡翠 / 熔金）。
   - `Settings` 新增 `ambient: boolean`（默认 `false`，`normalizeSave` 校验并兼容旧存档）；设置面板新增「环境音」开关；`App.unlockAudio()` 在首次手势 / 各按钮 / 开启环境音时同时解锁音效与环境音；`updateGameUi` 同步 `music.setTheme(runTheme(state).id)`，返回标题恢复深空。
   - `tests/ambient-music.test.ts` 3 项（四组主题和弦、未知主题回退、音量配置），更新进度 / 存档与设置面板 E2E（共 205 项单测、15 项 E2E）；`play.html` 201.8 KB。
+- [x] **E4 视觉系统重做（字体层级与去 AI 化）**（2026-12-23 完成）
+  - 重写 `src/styles.css`：字号从 38 种零散值收敛为 9 级 token（12 / 13 / 15 / 18 / 22 / 28 + `--text-title` / `--text-num` / `--text-hero`），正文与标题统一系统无衬线、等宽只留给数值 / 种子 / 按键、Bahnschrift 只做品牌字标；去掉玻璃模糊、渐变压光、发光阴影、CRT 扫描线、巨型描边 0/1 背景字与胶囊按钮，改为暖炭色底 + 扁平表面 + 1px 细线 + 暖纸色主按钮的“终端操作手册”风格。
+  - `render/ambient.ts` 不再由 `App` 实例化、`#ambient` / `.title-bg` / `.scanlines` 停用；扇区主题只保留棋盘外框 / 主题标签 / 面板标题竖条等少量强调色细节；高对比模式与减少动态继续保留；`theme.ts` 的画布字体栈与界面统一。CSS 50.0 → 44.4 KB，`play.html` 234.1 KB（预算 3/3 通过），刷新 `docs/screenshots/` 5 张截图；单元测试 213 项、E2E 16 项通过。
 
 ## 推荐顺序（接下来 5 天）
 

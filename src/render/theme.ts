@@ -35,6 +35,6 @@ export function parityAlpha(parity: Parity, alpha: number): string {
 }
 
 export const FONT_DISPLAY =
-  '"Bahnschrift", "DIN Alternate", "Arial Narrow", "Segoe UI", "Microsoft YaHei UI", sans-serif';
+  '"Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", system-ui, sans-serif';
 export const FONT_MONO =
   '"Cascadia Mono", "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace';

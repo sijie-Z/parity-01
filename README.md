@@ -20,7 +20,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 ## 直接游玩（免安装）
 
-- **本地离线**：直接双击仓库根目录的 **`play.html`**；或下载 [最新 Release](https://github.com/sijie-Z/parity-01/releases/latest) 的 zip 解压后双击 `index.html`（或 `play.html`）。它是自包含的单文件构建（JS、CSS、图标全部内联，约 243 KB），不联网也能完整游玩，进度保存在浏览器 `localStorage`。
+- **本地离线**：直接双击仓库根目录的 **`play.html`**；或下载 [最新 Release](https://github.com/sijie-Z/parity-01/releases/latest) 的 zip 解压后双击 `index.html`（或 `play.html`）。它是自包含的单文件构建（JS、CSS、图标全部内联，约 234 KB），不联网也能完整游玩，进度保存在浏览器 `localStorage`。
 - **在线**：打开 <https://sijie-z.github.io/parity-01/>。
 - **注意**：根目录的 `index.html` 是 Vite 开发入口（源码入口），直接双击时会自动跳转到 `play.html`；不要在未构建的情况下只复制 `index.html` 到别处。离线分发请用 `play.html`、`dist/` 或 Release 附件。
 
@@ -72,9 +72,11 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 >
 > **形状编码（不依赖颜色）**：形态 0 偏圆——圆形闸门舱门、`/` 斜纹干扰区、圆形电容格、圆环体故障体、圆形传送门入口；形态 1 偏棱——切角方棱闸门、`\` 斜纹干扰区、菱形电容格、旋转尖刺星故障体、切角传送门入口。侧栏与帮助页图例并排展示两种形态。
 
-### 扇区主题与氛围
+### 扇区主题与视觉系统
 
-每 3 个扇区切换一组强调色与背景纹理，为自由模式的深层推进增加节奏：1–3 层 **深空 SPACE**（点阵）、4–6 层 **紫晶 VIOLET**（斜纹）、7–9 层 **翡翠 EMERALD**（菱形网格）、10 层起 **熔金 COPPER**（同心环），之后循环。棋盘边框角标、墙面、地板染色与页面氛围光随主题变化，**0 / 1 / 危险 / 出口 / 传送门 / 联动闸门的语义色始终保持不变**。界面叠有轻微 CRT 扫描线与暗角、玻璃面板高光与主题强调条；棋盘全部由 Canvas 程序化绘制（霓虹辉光、角标、纹理、扫描线），没有任何图片素材。
+每 3 个扇区切换一组强调色与背景纹理，为自由模式的深层推进增加节奏：1–3 层 **深空 SPACE**（点阵）、4–6 层 **紫晶 VIOLET**（斜纹）、7–9 层 **翡翠 EMERALD**（菱形网格）、10 层起 **熔金 COPPER**（同心环），之后循环。棋盘边框角标、墙面与地板染色由 Canvas 程序化绘制；界面侧只把主题强调色用于棋盘外框、主题标签、面板标题竖条等少量细节，**0 / 1 / 危险 / 出口 / 传送门 / 联动闸门的语义色始终保持不变**。
+
+界面视觉采用“终端操作手册”方向：暖炭色背景（`#121410`）、扁平表面与 1px 细线分隔、无玻璃模糊 / 渐变压光 / 发光 / CRT 扫描线 / 胶囊标签；页面上只保留一套 9 级字号 token（12 / 13 / 15 / 18 / 22 / 28，以及 `--text-title`、`--text-num`、`--text-hero` 三个随视口收敛的展示字号）；正文与标题统一使用系统 UI 无衬线字体，等宽字体只用于数值 / 种子 / 按键，`Bahnschrift` 仅用于品牌字标。旧版全屏氛围 canvas 与巨型描边 `0/1` 背景装饰已停用。
 
 ### 强化模块
 
@@ -146,7 +148,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 - **音效**：移动、收集、击破与受击的 WebAudio 合成提示音；与顶栏「音效 开 / 关」按钮双向同步。
 - **环境音**：低频 WebAudio 合成氛围音垫，**默认关闭**；与音效开关相互独立（关闭音效不影响环境音），首次交互手势后才创建音频上下文并淡入，随后随扇区 / 试炼主题（深空 / 紫晶 / 翡翠 / 熔金）平滑切换和弦；关闭时淡出并挂起音频上下文。
-- **减少动态效果**：关闭震屏、环境背景漂移与界面过渡；系统 `prefers-reduced-motion` 始终生效。
+- **减少动态效果**：关闭震屏与界面过渡；系统 `prefers-reduced-motion` 始终生效。
 - **高对比配色**：加深背景、提亮文字 / 形态色 / 边框，并增强棋盘对比度。
 
 旧存档缺少新字段时由 `normalizeSave` 自动补默认值（音效开，环境音、减少动态效果与高对比均关；语言为 `auto`）。
@@ -213,7 +215,7 @@ npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持
 npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor）
 ```
 
-生产构建体积：常规资源 JS 约 144.6 KB（gzip 45.7 KB）+ CSS 约 50.0 KB（gzip 10.4 KB）；同一次构建内联出的单文件 `play.html` 约 242.9 KB（gzip 67.2 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
+生产构建体积：常规资源 JS 约 141.3 KB（gzip 44.9 KB）+ CSS 约 44.4 KB（gzip 8.6 KB）；同一次构建内联出的单文件 `play.html` 约 234.1 KB（gzip 64.6 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
 
 ### 平衡模拟报告
 
@@ -225,7 +227,7 @@ npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第
 
 ### 构建体积预算
 
-`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 160 KB / gzip 52 KB、CSS 56 KB / 12 KB、单文件 `play.html` 260 KB / 74 KB（当前分别约占 90% / 89% / 93% 与 88% / 86% / 91%）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
+`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 160 KB / gzip 52 KB、CSS 56 KB / 12 KB、单文件 `play.html` 260 KB / 74 KB（当前分别约占 88% / 79% / 90% 与 86% / 72% / 87%）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
 
 ## 项目结构
 
@@ -256,7 +258,7 @@ src/
     progress.ts    存档数据模型与结算合并
   render/          Canvas 2D 渲染
     renderer.ts    棋盘、实体、提示、粒子与震屏
-    ambient.ts     标题页环境背景
+    ambient.ts     旧版标题页环境背景（新视觉系统下不再启动，仅保留模块）
     particles.ts   粒子系统
     theme.ts       调色板与字体
   ui/              界面与状态编排
@@ -268,7 +270,7 @@ src/
   audio/ambient-music.ts  环境音合成器（独立音频上下文、低频 pad 与按主题切换的和弦）
   audio/sfx.ts     WebAudio 实时合成的音效（无音频资源）
   save/storage.ts  localStorage 读写与容错（存档 + 续玩快照）
-  styles.css       视觉系统与响应式布局
+  styles.css       视觉系统（设计 token、9 级字号体系、扁平表面）与响应式布局
 tests/             Vitest 单元测试（规则、模块、求解器、生成器质量、教学层、每日、进度、RNG、存档、战绩、评级、续玩、回放、模拟、楼层预览、扇区主题、体积预算、成就、试炼、环境音、多语言）
 e2e/               Playwright E2E（桌面全流程与回放 + 移动端触控）
   helpers.ts       基于核心规则的确定性动作规划器（通关 / 失败路径）
