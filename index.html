@@ -324,7 +324,14 @@
                 </div>
               </div>
 
-              <div id="replay-bar" class="replay-bar" role="region" aria-label="本局回放控制" hidden>
+              <div
+                id="replay-bar"
+                class="replay-bar"
+                role="region"
+                aria-label="本局回放控制"
+                data-i18n-aria="replay.regionAria"
+                hidden
+              >
                 <div class="replay-head">
                   <span id="replay-counter" class="replay-counter">第 1 / 1 步</span>
                   <span id="replay-label" class="replay-label">起点</span>
@@ -338,14 +345,24 @@
                   step="1"
                   value="0"
                   aria-label="回放进度"
+                  data-i18n-aria="replay.scrubAria"
                 />
                 <div class="replay-actions">
-                  <button id="replay-prev" class="chip-btn replay-btn" type="button">← 上一步</button>
+                  <button id="replay-prev" class="chip-btn replay-btn" type="button" data-i18n="replay.prev">
+                    ← 上一步
+                  </button>
                   <button id="replay-toggle" class="chip-btn replay-btn replay-toggle" type="button">
                     播放
                   </button>
-                  <button id="replay-next" class="chip-btn replay-btn" type="button">下一步 →</button>
-                  <button id="replay-exit" class="chip-btn replay-btn replay-exit" type="button">
+                  <button id="replay-next" class="chip-btn replay-btn" type="button" data-i18n="replay.next">
+                    下一步 →
+                  </button>
+                  <button
+                    id="replay-exit"
+                    class="chip-btn replay-btn replay-exit"
+                    type="button"
+                    data-i18n="replay.exit"
+                  >
                     退出回放
                   </button>
                 </div>
@@ -566,7 +583,9 @@
             <div class="result-rating" id="result-rating" hidden>
               <div class="grade-badge" id="result-grade" data-grade="A" aria-hidden="true">A</div>
               <div class="rating-info">
-                <p class="rating-title">今日评级 <b id="result-grade-label">A</b></p>
+                <p class="rating-title">
+                  <span data-i18n="result.ratingTitle">今日评级</span> <b id="result-grade-label">A</b>
+                </p>
                 <p class="rating-detail" id="result-grade-detail"></p>
                 <p class="rating-floors" id="result-floor-grades"></p>
               </div>
@@ -576,53 +595,53 @@
 
             <div id="result-trial" class="result-trial" hidden>
               <div class="trial-stat">
-                <span>本次步数</span>
+                <span data-i18n="result.stepNow">本次步数</span>
                 <b id="trial-steps">0</b>
               </div>
               <div class="trial-stat">
-                <span>本次翻转</span>
+                <span data-i18n="result.flipNow">本次翻转</span>
                 <b id="trial-flips">0</b>
               </div>
               <div class="trial-stat">
-                <span>最少步数</span>
+                <span data-i18n="result.bestSteps">最少步数</span>
                 <b id="trial-best-steps">—</b>
-                <i id="trial-best-steps-new" class="trial-new" hidden>新纪录</i>
+                <i id="trial-best-steps-new" class="trial-new" data-i18n="result.newRecord" hidden>新纪录</i>
               </div>
               <div class="trial-stat">
-                <span>最少翻转</span>
+                <span data-i18n="result.bestFlips">最少翻转</span>
                 <b id="trial-best-flips">—</b>
-                <i id="trial-best-flips-new" class="trial-new" hidden>新纪录</i>
+                <i id="trial-best-flips-new" class="trial-new" data-i18n="result.newRecord" hidden>新纪录</i>
               </div>
             </div>
 
             <div class="result-score">
-              <span>最终得分</span>
+              <span data-i18n="result.finalScore">最终得分</span>
               <b id="result-score">0</b>
             </div>
 
             <dl class="result-stats">
               <div>
-                <dt>清除扇区</dt>
+                <dt data-i18n="result.stat.floors">清除扇区</dt>
                 <dd id="result-floors">0/6</dd>
               </div>
               <div>
-                <dt>校验位</dt>
+                <dt data-i18n="result.stat.shards">校验位</dt>
                 <dd id="result-shards">0/0</dd>
               </div>
               <div>
-                <dt>数据核</dt>
+                <dt data-i18n="result.stat.motes">数据核</dt>
                 <dd id="result-motes">0/0</dd>
               </div>
               <div>
-                <dt>击破敌人</dt>
+                <dt data-i18n="result.stat.kills">击破敌人</dt>
                 <dd id="result-kills">0</dd>
               </div>
               <div>
-                <dt>步数</dt>
+                <dt data-i18n="result.stat.steps">步数</dt>
                 <dd id="result-steps">0</dd>
               </div>
               <div>
-                <dt>剩余完整度</dt>
+                <dt data-i18n="result.stat.integrity">剩余完整度</dt>
                 <dd id="result-integrity">0/4</dd>
               </div>
             </dl>
@@ -631,10 +650,23 @@
             <p id="result-modules" class="result-modules">模块 · <b>未装配</b></p>
 
             <div class="result-actions">
-              <button id="btn-replay" class="btn btn-primary" type="button">再来一局</button>
-              <button id="btn-watch-replay" class="btn btn-secondary" type="button">重放本局</button>
-              <button id="btn-copy" class="btn btn-secondary" type="button">复制战绩</button>
-              <button id="btn-back" class="btn btn-ghost" type="button">返回标题</button>
+              <button id="btn-replay" class="btn btn-primary" type="button" data-i18n="result.btn.freeAgain">
+                再来一局
+              </button>
+              <button
+                id="btn-watch-replay"
+                class="btn btn-secondary"
+                type="button"
+                data-i18n="result.btn.replay"
+              >
+                重放本局
+              </button>
+              <button id="btn-copy" class="btn btn-secondary" type="button" data-i18n="result.btn.copy">
+                复制战绩
+              </button>
+              <button id="btn-back" class="btn btn-ghost" type="button" data-i18n="result.btn.back">
+                返回标题
+              </button>
             </div>
           </div>
         </section>

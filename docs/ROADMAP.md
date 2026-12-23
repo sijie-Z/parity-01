@@ -115,10 +115,10 @@
 - [x] **C2 色弱友好图案编码**（2026-12-22 完成）
   - 闸门、干扰区、电容格、故障体在 0/1 数字与颜色之外增加轮廓 / 纹理差异：形态 0 偏圆（圆形闸门舱门 + 左右闩线、`/` 斜纹 + 圆角框、圆形电池、圆环体），形态 1 偏棱（切角方棱门 + 上下闩线、`\` 斜纹 + 切角框、菱形电池、旋转 8 角尖刺星）；已充能电容空壳保留圆 / 菱轮廓并以斜线标记。
   - 侧栏图例与帮助页图例并排展示 0 / 1 两种形状（`.glyph-pair` + CSS 形状样本），并新增「形状编码」说明；帮助页逐条解释四种元素的形状差异。干扰区条纹对比度提高，低饱和或色觉差异下也能辨认。
-- [~] **C3 英文界面（i18n）**（2026-12-23 完成第 1–2 步，共 3 步）
+- [x] **C3 英文界面（i18n）**（2026-12-24 完成全部 3 步）
   - **第 1 步（已完成）**：新增 `src/content/strings.ts`（zh / en 字典、`t()` 插值、`resolveLanguage` / `htmlLang` / `nextLanguage` / `localized` / `isLanguagePreference`）与 `src/ui/i18n.ts`（`data-i18n` / `data-i18n-html` / `data-i18n-aria` / `data-i18n-placeholder` / `data-i18n-title`）；`Settings.language: 'auto' | 'zh' | 'en'`（默认 `auto`，按 `navigator.languages` 自动判断，旧存档兼容）；顶栏新增 `#lang-btn` 切换并持久化 `zh` / `en`，同步 `<html lang>`、`document.title`、静态 DOM 与标题页动态内容；`trials` / `achievements` 增加英文名称 / 简介字段，`formatMonthDay` / `formatDayLabel` 支持英文月份。已双语范围：顶栏、标题页（含日历、试炼、成就、继续上局）、帮助页、设置 / 退出确认弹窗、音效提示；移动端英文顶栏自动换行避免溢出。`tests/strings.test.ts` 2 项，单元测试共 213 项、E2E 16 项（新增 `locale: 'en-US'` 语言切换与持久化用例）；体积预算显式上调至 JS 160/52 KB、单文件 260/74 KB。
   - **第 2 步（已完成）**：游戏界面本地化——`#screen-game` 静态标记全部接入 `data-i18n*`（HUD 标签、退出按钮、模块面板、触屏方向键 aria、NEXT 卡片、本局记录、侧栏 11 条图例与形状编码、键盘提示）；`App` 的游戏内动态文案走 `t()`（模式 / 扇区 / 主题 / 完整度 aria / 翻转 / 模块列表 / 棋盘 aria-label、清层面板与模块三选一、阻挡与出口提示、种子 / 续玩 toast、教学与试炼横幅），切换语言时在游戏中即时刷新 HUD、清层与模块面板；`ModuleDef` 新增 `nameEn` / `descriptionEn` 与 `formatModuleList(modules, lang)`、`TutorialDef` 新增 `titleEn` / `briefEn`、`SectorTheme` 新增 `nameEn`。`play.html` 242.9 KB（预算 3/3 通过，JS 90% / 单文件 93%）；单元测试 213 项、E2E 16 项。
-  - **第 3 步（待做）**：结算页静态与动态文案、回放控制条与 `formatReplayFrame`、评级拆解与分享文本、渲染器浮字、英文完整流程 E2E 与文档截图，再勾选本条目。
+  - **第 3 步（已完成）**：结算页静态与动态文案（`data-i18n*` + `showResult` 全量 `t()`，含评级标题 / 层芯片 / 新成就 / 试炼统计 / 统计表 / 种子与模块行 / 按钮），`toggleLanguage` 在结算页重新渲染、回放中刷新控制条；回放控制条静态标签与 `updateReplayControls`（步数、步骤、播放 / 暂停 / 重播与 aria）；`formatReplayFrame(frame, lang)`、`formatGradeDetail(rating, lang)`、`buildShareText(state, lang)` 与 `formatModuleList(modules, lang)` 英文化；`Renderer.setLanguage(lang)` 本地化八种浮字（`fx.*`），标题页预览步进时也会触发粒子 / 浮字；复制战绩按钮与 toast 双语。新增约 120 个文案键、英文单测断言与「英文试炼结算 / 复制 / 回放」E2E（单元测试 214 项、E2E 18 项）；`play.html` 248.0 KB（体积预算 3/3 通过，JS 95% / 单文件 95%）。
 - [ ] **C4 PWA / 离线可玩**
   - `manifest.webmanifest`、应用图标、Service Worker 预缓存构建产物；断网后仍可打开；补构建校验。
 
@@ -162,9 +162,8 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **C3** 英文界面（i18n，第 3 步）—— 结算页、回放 / 分享 / 评级文案与渲染器浮字
-2. **C4** PWA / 离线可玩 —— manifest、应用图标与 Service Worker 预缓存
-3. **D6** 升级 TypeScript 7 —— 等待 typescript-eslint 支持后升级并复跑全部检查
+1. **C4** PWA / 离线可玩 —— manifest、应用图标与 Service Worker 预缓存
+2. **D6** 升级 TypeScript 7 —— 等待 typescript-eslint 支持后升级并复跑全部检查
 
 ## 明确不做
 

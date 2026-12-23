@@ -1,3 +1,4 @@
+import { localized, t, type Language, type StringKey } from '../content/strings';
 import { MODULES } from './modules';
 import { advanceFloor, applyAction, createRun } from './rules';
 import type { Action, GameEvent, ModuleId, RunState } from './types';
@@ -12,12 +13,12 @@ export interface ReplayFrame {
   events: GameEvent[];
 }
 
-const ACTION_LABELS: Record<Action, string> = {
-  up: '向上移动',
-  down: '向下移动',
-  left: '向左移动',
-  right: '向右移动',
-  wait: '原地翻转',
+const ACTION_KEYS: Record<Action, StringKey> = {
+  up: 'replay.act.up',
+  down: 'replay.act.down',
+  left: 'replay.act.left',
+  right: 'replay.act.right',
+  wait: 'replay.act.wait',
 };
 
 function pad2(value: number): string {
@@ -63,21 +64,31 @@ export function replayRun(source: RunState): ReplayFrame[] {
   return frames;
 }
 
-/** Short Chinese caption for a replay frame, used by the replay control bar. */
-export function formatReplayFrame(frame: ReplayFrame): string {
+/** Short caption for a replay frame, used by the replay control bar. */
+export function formatReplayFrame(frame: ReplayFrame, lang: Language = 'zh'): string {
   const trial = frame.state.mode === 'trial';
   if (frame.kind === 'start') {
-    return trial ? '起点 · 试炼' : `起点 · 扇区 ${pad2(frame.state.floorNumber)}`;
+    return trial
+      ? t(lang, 'replay.startTrial')
+      : t(lang, 'replay.startFloor', { floor: pad2(frame.state.floorNumber) });
   }
   if (frame.kind === 'advance') {
-    if (frame.state.phase === 'won') return trial ? '试炼通过 · 结算' : '回路稳定 · 结算';
-    const module = frame.module ? ` · 装配${MODULES[frame.module].name}` : '';
-    return `进入扇区 ${pad2(frame.state.floorNumber)}${module}`;
+    if (frame.state.phase === 'won') return t(lang, trial ? 'replay.wonTrial' : 'replay.won');
+    const floor = pad2(frame.state.floorNumber);
+    const module = frame.module
+      ? t(lang, 'replay.moduleSuffix', {
+          module: localized(lang, MODULES[frame.module].name, MODULES[frame.module].nameEn),
+        })
+      : '';
+    return t(lang, 'replay.enterFloor', { floor }) + module;
   }
-  const action = ACTION_LABELS[frame.action ?? 'wait'];
-  if (frame.state.phase === 'gameOver') return `${action} · ${trial ? '试炼中断' : '信号中断'}`;
+  const action = t(lang, ACTION_KEYS[frame.action ?? 'wait']);
+  if (frame.state.phase === 'gameOver')
+    return t(lang, trial ? 'replay.lossTrial' : 'replay.loss', { action });
   if (frame.state.phase === 'floorClear') {
-    return trial ? `${action} · 试炼完成` : `${action} · 扇区 ${pad2(frame.state.floorNumber)} 清除`;
+    return trial
+      ? t(lang, 'replay.clearTrial', { action })
+      : t(lang, 'replay.clearFloor', { action, floor: pad2(frame.state.floorNumber) });
   }
-  return `${action} · 扇区 ${pad2(frame.state.floorNumber)}`;
+  return t(lang, 'replay.actionFloor', { action, floor: pad2(frame.state.floorNumber) });
 }

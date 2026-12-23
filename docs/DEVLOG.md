@@ -2,6 +2,33 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-24 · C3 英文界面（第 3 步，C3 完成）— 结算页、回放、分享与浮字双语
+
+### 做了什么
+
+- **文案核心（`content/strings.ts`）**：新增约 120 个键——`result.*`（眉题、四种标题、八种副标题分支、评级标签 / 层芯片、新成就、试炼统计、统计表、种子 / 模块、按钮、复制提示）、`replay.*`（区域 / 滑块 aria、步数、valuetext、播放 / 暂停 / 重播、上一 / 下一步、退出、十一种步骤文案与五种动作）、`rating.detail`、`share.*`（试炼 / 每日 / 自由三种文本块）、`fx.*`（传送 / 联动开启 / 出口解锁 / 缓冲 / 击破 / 分裂 / 湮灭 / 抵消）与 `toast.copied / copyFailed`。
+- **核心纯函数**：`formatGradeDetail(rating, lang = 'zh')`、`formatReplayFrame(frame, lang = 'zh')`（动作、扇区、装配模块、试炼文案全本地化；英文模块名取 `nameEn`）、`buildShareText(state, lang = 'zh')`（试炼 / 每日 / 自由、评级、每层评价、模块列表）均接受可选语言参数且默认中文，既有调用与单测不变；`formatModuleList` 传入 `lang`。
+- **渲染器浮字**：`Renderer` 新增 `language` 字段与 `setLanguage(lang)`，八处 `particles.text` 改用 `t(this.language, 'fx.*')`；`App.applyLanguage()` 同步主棋盘与标题页预览两个渲染器；`stepPreview()` 现在也会调用 `previewRenderer.handleEvents(events, next)`，标题页演示通关时出现收集 / 传送 / 出口解锁等浮字与粒子。
+- **结算页（`index.html` + `ui/app.ts`）**：静态标记加上 `result.*` 的 `data-i18n*`（评级标题、试炼统计标签、新纪录、最终得分、六项统计 dt、按钮），`showResult()` 全量改用 `t(lang, …)` 与 `localized()` 生成眉题 / 标题 / 副标题（试炼、每日、自由及各种失败 / 新纪录分支）、评级拆解与层芯片 title / aria、新成就（英文名称与描述）、种子与模块行（改用 DOM 构建而非 innerHTML）、「再试一次 / 再挑战 / 再来一局」与复制按钮；`handleCopy()` 复制当前语言文本并本地化 `Copied / Copy failed` 与 toast；`toggleLanguage()` 在结算页重新调用 `showResult()`，在回放中刷新 `updateReplayControls()`。
+- **回放控制条**：`#replay-bar` 区域 / 滑块 aria 与上一步 / 下一步 / 退出按钮接入 `data-i18n*`；`updateReplayControls()` 输出 `Step X / N`、本地化步骤说明、valuetext、播放 / 暂停 / 重播文案与 aria。
+- **测试**：`tests/rating.test.ts`、`tests/replay.test.ts`（含英文动作 / 模块 / 试炼帧）、`tests/share.test.ts`（新增英文试炼 / 自由 / 每日用例，使用独立 `makeFloor` 避免共享对象污染）、`tests/strings.test.ts` 补充英文断言；E2E `PARITY//01 language` 新增「英文试炼结算、复制战绩与回放控制条」用例（从标题页实时演示进入试炼 01、通关、核对 9 步 / 新纪录 / Spotless / 四个按钮 / 剪贴板文本 / 回放计数器与标签并步进一帧），E2E 共 18 项。
+
+### 为什么这样做
+
+- 路线图 C3 的最后一步：此前标题、游戏内与帮助已双语，但结算 / 回放 / 分享 / 浮字仍是中文，英文玩家通关后会掉回中文。这一步把剩余所有用户可见文案统一收进 `strings.ts` 并用可选 `lang` 参数保持全部既有中文函数签名与测试兼容。
+- 结算页与回放是信息密度最高的界面（评级、统计、按钮、回放步骤），专门加了一条英文端到端用例，真实走「实时演示 → 试炼通关 → 复制 → 回放」验证而不是只测函数。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **214 项**单元测试全绿；覆盖率语句 94.14%、分支 89.88%、函数 96.41%、行 97.12%。
+- `npm run build && npm run size`：`play.html` 248.0 KB（gzip 67.2 KB）；体积预算 3/3 通过——JS 151.9 / 46.8 KB（95% / 90%）、CSS 45.9 / 9.0 KB（82% / 75%）、单文件 248.0 / 67.2 KB（95% / 91%），累计 gzip 123.0 KB。
+- `npm run test:e2e`：**18 项**全部通过（2.3m）；新用例验证英文清层 `Trial cleared` / `View results`、结算 `TRIAL 01 · Twin Gates` / `Trial cleared` / `Trial 01 cleared · 9 steps` / `best 9 steps` / `New best` / `NEW ACHIEVEMENTS` / `Spotless` / 四个英文按钮、复制文本 `PARITY//01 · Trial 01 · Twin Gates` 与按钮回退、回放 `Step 1 / 11` / `Start · Trial` → `Step 2 / 11` / `Move down · Sector 01` / `← Prev` / `Next →` / `Exit replay` / `Play`。
+- 浏览器实测（开发服务器，英文）：试炼 01 结算页全部标签与按钮英文；结算页点 `#lang-btn` 即时切回中文（`试炼通过` / `TRIAL 01 · 双闸初试` / `再试一次` 等）再切回英文；回放控制条英文 `Step 1 / 11` / `Start · Trial` / `Play`，播放后切换为 `Pause` / `Pause replay`，截图确认回放条与纸面风格一致；控制台无报错。
+
+### 下一步
+
+- **C4 PWA / 离线可玩**：`manifest.webmanifest`、0/1 新图标、Service Worker 预缓存与离线 E2E；之后 **D6 升级 TypeScript 7**（等 typescript-eslint）或准备 `v0.5.0` 发布。
+
 ## 2026-12-23 · E5 视觉再设计 — 印刷海报风 + 标题页实时演示棋盘
 
 ### 做了什么

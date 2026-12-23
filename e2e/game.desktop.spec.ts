@@ -699,4 +699,59 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.locator('.daily-card h2')).toHaveText('Daily Run');
   });
+
+  test('shows English result, share copy and replay controls for a trial', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/');
+    const run = createRun({ mode: 'trial', trialId: TRIALS[0]!.id });
+    const actions = planFloorClear(run)!;
+
+    await page.click('#hero-try');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await pressActions(page, actions);
+    await expect(page.locator('#clear-overlay')).toBeVisible();
+    await expect(page.locator('#clear-title')).toHaveText('Trial cleared');
+    await expect(page.locator('#btn-next-label')).toHaveText('View results');
+    await page.click('#btn-next-floor');
+
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#result-kicker')).toHaveText('TRIAL 01 · Twin Gates');
+    await expect(page.locator('#result-title')).toHaveText('Trial cleared');
+    await expect(page.locator('#result-sub')).toContainText('Trial 01 cleared · 9 steps');
+    await expect(page.locator('#result-sub')).toContainText('best 9 steps');
+    await expect(page.locator('#trial-steps')).toHaveText('9');
+    await expect(page.locator('#trial-best-steps')).toHaveText('9');
+    await expect(page.locator('#trial-best-steps-new')).toHaveText('New best');
+    await expect(page.locator('.trial-stat span').first()).toHaveText('Steps');
+    await expect(page.locator('.result-score span')).toHaveText('Final score');
+    await expect(page.locator('.result-stats dt').first()).toHaveText('Sectors cleared');
+    await expect(page.locator('.achievements-kicker')).toHaveText('NEW ACHIEVEMENTS');
+    await expect(page.locator('.achievement-chip b').first()).toHaveText('Spotless');
+    await expect(page.locator('#btn-replay')).toHaveText('Try again');
+    await expect(page.locator('#btn-watch-replay')).toHaveText('Replay run');
+    await expect(page.locator('#btn-copy')).toHaveText('Copy result');
+    await expect(page.locator('#btn-back')).toHaveText('Back to title');
+
+    await page.click('#btn-copy');
+    await expect(page.locator('#btn-copy')).toHaveText('Copied');
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clip).toContain('PARITY//01 · Trial 01 · Twin Gates');
+    expect(clip).toContain('Trial cleared · 9 steps');
+    await expect(page.locator('#btn-copy')).toHaveText('Copy result', { timeout: 3500 });
+
+    await page.click('#btn-watch-replay');
+    await expect(page.locator('#replay-bar')).toBeVisible();
+    await expect(page.locator('#replay-counter')).toHaveText('Step 1 / 11');
+    await expect(page.locator('#replay-label')).toHaveText('Start · Trial');
+    await expect(page.locator('#replay-prev')).toHaveText('← Prev');
+    await expect(page.locator('#replay-next')).toHaveText('Next →');
+    await expect(page.locator('#replay-exit')).toHaveText('Exit replay');
+    await expect(page.locator('#replay-toggle')).toHaveText('Play');
+    await page.click('#replay-next');
+    await expect(page.locator('#replay-counter')).toHaveText('Step 2 / 11');
+    await expect(page.locator('#replay-label')).toHaveText('Move down · Sector 01');
+    await page.click('#replay-exit');
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#result-title')).toHaveText('Trial cleared');
+  });
 });

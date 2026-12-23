@@ -1,3 +1,4 @@
+import { t, type Language } from '../content/strings';
 import { BALANCE } from './balance';
 import type { FloorRecord, Grade, RunState } from './types';
 
@@ -73,6 +74,11 @@ export function floorRatings(state: RunState): FloorRating[] {
   return state.floorLog.map(floorRating);
 }
 
-export function formatGradeDetail(rating: RatingBreakdown): string {
-  return `完整度 +${rating.integrityPoints}/2 · 数据核 +${rating.collectionPoints}/1 · 步数 +${rating.pacePoints}/1（≤${rating.parSteps} 步）`;
+export function formatGradeDetail(rating: RatingBreakdown, lang: Language = 'zh'): string {
+  return t(lang, 'rating.detail', {
+    integrity: rating.integrityPoints,
+    collection: rating.collectionPoints,
+    pace: rating.pacePoints,
+    par: rating.parSteps,
+  });
 }

@@ -330,10 +330,13 @@ export class App {
     if (this.screen === 'title') this.renderTitle();
     else if (this.screen === 'game' && this.state) {
       this.updateGameUi(this.replay ? this.replay.frames[this.replay.index]!.state : this.state);
-      if (!this.replay && this.state.phase === 'floorClear') {
+      if (this.replay) this.updateReplayControls();
+      else if (this.state.phase === 'floorClear') {
         this.updateClearOverlayText(this.state, BALANCE.score.floorClearPerFloor * this.state.floorNumber);
         if (this.choosingModule) this.openModulePicker();
       }
+    } else if (this.screen === 'result' && this.state) {
+      this.showResult();
     }
   }
 
@@ -348,6 +351,8 @@ export class App {
       t(lang, lang === 'zh' ? 'topbar.langAriaToEn' : 'topbar.langAriaToZh'),
     );
     this.helpBtn.textContent = t(lang, this.screen === 'help' ? 'topbar.closeHelp' : 'topbar.help');
+    this.renderer.setLanguage(lang);
+    this.previewRenderer.setLanguage(lang);
     this.updateSoundButton();
   }
 
@@ -447,9 +452,10 @@ export class App {
     }
     const action = this.previewPath[this.previewIndex]!;
     this.previewIndex += 1;
-    const { state: next } = applyAction(state, action);
+    const { state: next, events } = applyAction(state, action);
     this.previewState = next;
     this.previewRenderer.update(next);
+    this.previewRenderer.handleEvents(events, next);
     const delay = next.phase === 'floorClear' ? 1900 : action === 'wait' ? 760 : 620;
     this.previewTimer = window.setTimeout(() => {
       if (next.phase === 'floorClear') this.restartPreview();
@@ -1113,6 +1119,7 @@ export class App {
 
     const daily = state.mode === 'daily';
     const trial = state.mode === 'trial' && state.trialId ? trialById(state.trialId) : null;
+    const lang = this.language;
     const won = state.phase === 'won';
     const progress = this.save.progress;
     const cleared = clearedFloors(state);
@@ -1122,40 +1129,60 @@ export class App {
     card.classList.toggle('is-loss', !won);
 
     byId('result-kicker').textContent = trial
-      ? `TRIAL ${pad2(trial.index)} · ${trial.name}`
+      ? t(lang, 'result.trialKicker', {
+          index: pad2(trial.index),
+          name: localized(lang, trial.name, trial.nameEn),
+        })
       : daily
-        ? `DAILY RUN · ${state.dayKey ?? ''}`.trim()
-        : `FREE RUN · ${seedToCode(state.seed)}`;
-    byId('result-title').textContent = won
-      ? trial
-        ? '试炼通过'
-        : '回路稳定'
-      : trial
-        ? '试炼中断'
-        : '信号中断';
+        ? t(lang, 'result.dailyKicker', { day: state.dayKey ?? '' }).trim()
+        : t(lang, 'result.freeKicker', { seed: seedToCode(state.seed) });
+    byId('result-title').textContent = t(
+      lang,
+      won
+        ? trial
+          ? 'result.title.trialWin'
+          : 'result.title.win'
+        : trial
+          ? 'result.title.trialLoss'
+          : 'result.title.loss',
+    );
 
     let subtitle: string;
     if (trial) {
       const flips = trialFlipsUsed(state);
       if (won) {
         const record = progress.trials[trial.id];
-        const best = record ? ` · 最少步数 ${record.bestSteps} · 最少翻转 ${record.bestFlips}` : '';
-        subtitle = `试炼 ${pad2(trial.index)} 完成 · 本次 ${state.steps} 步 · ${flips} 次翻转${best}`;
+        subtitle = record
+          ? t(lang, 'result.sub.trialWinBest', {
+              index: pad2(trial.index),
+              steps: state.steps,
+              flips,
+              bestSteps: record.bestSteps,
+              bestFlips: record.bestFlips,
+            })
+          : t(lang, 'result.sub.trialWin', { index: pad2(trial.index), steps: state.steps, flips });
       } else {
-        subtitle = `试炼中断 · 本次 ${state.steps} 步 · ${flips} 次翻转 · 可再次挑战`;
+        subtitle = t(lang, 'result.sub.trialLoss', { steps: state.steps, flips });
       }
     } else if (daily && won) {
       const best = progress.dailyBest[state.dayKey ?? ''] ?? state.score;
-      subtitle = `今日回路已完成 · 连续完成 ${progress.dailyStreak} 天 · 今日最佳 ${formatScore(best)}`;
+      subtitle = t(lang, 'result.sub.dailyWin', {
+        streak: progress.dailyStreak,
+        best: formatScore(best),
+      });
     } else if (daily) {
       const alreadyDone = state.dayKey !== null && progress.lastDailyDay === state.dayKey;
       subtitle = alreadyDone
-        ? `今日已完成过结算 · 本次止步于扇区 ${pad2(state.floorNumber)}`
-        : `止步于扇区 ${pad2(state.floorNumber)} · 清除 ${cleared} 个扇区 · 今日回路仍可重试`;
+        ? t(lang, 'result.sub.dailyDone', { floor: pad2(state.floorNumber) })
+        : t(lang, 'result.sub.dailyLoss', { floor: pad2(state.floorNumber), cleared });
     } else {
       subtitle = this.resultNewBest
-        ? `止步于扇区 ${pad2(state.floorNumber)} · 清除 ${cleared} 层 · 新纪录！`
-        : `止步于扇区 ${pad2(state.floorNumber)} · 清除 ${cleared} 层 · 历史最高 ${formatScore(progress.bestFree)}`;
+        ? t(lang, 'result.sub.freeBest', { floor: pad2(state.floorNumber), cleared })
+        : t(lang, 'result.sub.free', {
+            floor: pad2(state.floorNumber),
+            cleared,
+            best: formatScore(progress.bestFree),
+          });
     }
     byId('result-sub').textContent = subtitle;
 
@@ -1166,19 +1193,26 @@ export class App {
       badge.textContent = rating.grade;
       badge.dataset.grade = rating.grade;
       byId('result-grade-label').textContent = rating.grade;
-      byId('result-grade-detail').textContent = formatGradeDetail(rating);
+      byId('result-grade-detail').textContent = formatGradeDetail(rating, lang);
       const floorGrades = byId('result-floor-grades');
       floorGrades.replaceChildren();
       const label = document.createElement('span');
-      label.textContent = '每层评价';
+      label.textContent = t(lang, 'result.floorsLabel');
       floorGrades.append(label);
       floorRatings(state).forEach((item, index) => {
         const chip = document.createElement('span');
         chip.className = 'grade-chip';
         chip.dataset.grade = item.grade;
         chip.textContent = item.grade;
-        chip.title = `扇区 ${pad2(index + 1)}：${item.grade}（${item.points}/3）`;
-        chip.setAttribute('aria-label', `扇区 ${index + 1} 评价 ${item.grade}`);
+        chip.title = t(lang, 'result.floorChipTitle', {
+          floor: pad2(index + 1),
+          grade: item.grade,
+          points: item.points,
+        });
+        chip.setAttribute(
+          'aria-label',
+          t(lang, 'result.floorChipAria', { floor: index + 1, grade: item.grade }),
+        );
         floorGrades.append(chip);
       });
       ratingBox.hidden = false;
@@ -1192,21 +1226,26 @@ export class App {
     if (this.newAchievements.length > 0) {
       const kicker = document.createElement('p');
       kicker.className = 'achievements-kicker';
-      kicker.textContent = 'NEW ACHIEVEMENTS · 新解锁';
+      kicker.textContent = t(lang, 'result.achievementsKicker');
       const list = document.createElement('div');
       list.className = 'achievement-chips';
       for (const id of this.newAchievements) {
         const def = achievementById(id);
+        const defName = localized(lang, def.name, def.nameEn);
+        const defDesc = localized(lang, def.description, def.descriptionEn);
         const chip = document.createElement('span');
         chip.className = 'achievement-chip';
         chip.dataset.achievement = def.id;
-        chip.title = def.description;
-        chip.setAttribute('aria-label', `新成就：${def.name} — ${def.description}`);
+        chip.title = defDesc;
+        chip.setAttribute(
+          'aria-label',
+          t(lang, 'result.achievementAria', { name: defName, description: defDesc }),
+        );
         const glyph = document.createElement('i');
         glyph.setAttribute('aria-hidden', 'true');
         glyph.textContent = def.glyph;
         const name = document.createElement('b');
-        name.textContent = def.name;
+        name.textContent = defName;
         chip.append(glyph, name);
         list.append(chip);
       }
@@ -1238,15 +1277,21 @@ export class App {
     byId('result-steps').textContent = formatScore(state.steps);
     byId('result-integrity').textContent =
       `${Math.max(0, state.floor.player.integrity)}/${state.floor.player.maxIntegrity}`;
-    byId('result-seed').innerHTML = `种子 · <b>${seedToCode(state.seed)}</b>`;
-    byId('result-seed').hidden = trial !== null;
+    const resultSeed = byId('result-seed');
+    const seedCode = document.createElement('b');
+    seedCode.textContent = seedToCode(state.seed);
+    resultSeed.replaceChildren(`${t(lang, 'result.seed')} · `, seedCode);
+    resultSeed.hidden = trial !== null;
     const resultModules = byId('result-modules');
     const moduleName = document.createElement('b');
-    moduleName.textContent = formatModuleList(state.modules);
-    resultModules.replaceChildren('模块 · ', moduleName);
+    moduleName.textContent = formatModuleList(state.modules, lang);
+    resultModules.replaceChildren(`${t(lang, 'result.modulesLabel')} · `, moduleName);
     resultModules.hidden = trial !== null;
-    byId('btn-replay').textContent = trial ? '再试一次' : daily ? '再次挑战今日回路' : '再来一局';
-    byId('btn-copy').textContent = '复制战绩';
+    byId('btn-replay').textContent = t(
+      lang,
+      trial ? 'result.btn.trialAgain' : daily ? 'result.btn.dailyAgain' : 'result.btn.freeAgain',
+    );
+    byId('btn-copy').textContent = t(lang, 'result.btn.copy');
 
     this.showScreen('result');
   }
@@ -1301,22 +1346,26 @@ export class App {
   private updateReplayControls(): void {
     const replay = this.replay;
     if (!replay) return;
+    const lang = this.language;
     const total = replay.frames.length;
     const frame = replay.frames[replay.index]!;
-    const label = formatReplayFrame(frame);
-    const position = `第 ${replay.index + 1} / ${total} 步`;
+    const label = formatReplayFrame(frame, lang);
+    const position = t(lang, 'replay.counter', { index: replay.index + 1, total });
     this.replayCounter.textContent = position;
     this.replayLabel.textContent = label;
     this.replayScrub.max = String(total - 1);
     this.replayScrub.value = String(replay.index);
-    this.replayScrub.setAttribute('aria-valuetext', `${position}：${label}`);
+    this.replayScrub.setAttribute('aria-valuetext', t(lang, 'replay.valuetext', { position, label }));
     this.replayPrev.disabled = replay.index <= 0;
     this.replayNext.disabled = replay.index >= total - 1;
     const atEnd = replay.index >= total - 1;
-    this.replayToggle.textContent = replay.playing ? '暂停' : atEnd ? '重播' : '播放';
+    this.replayToggle.textContent = t(
+      lang,
+      replay.playing ? 'replay.pause' : atEnd ? 'replay.restart' : 'replay.play',
+    );
     this.replayToggle.setAttribute(
       'aria-label',
-      replay.playing ? '暂停回放' : atEnd ? '从头重播' : '播放回放',
+      t(lang, replay.playing ? 'replay.aria.pause' : atEnd ? 'replay.aria.restart' : 'replay.aria.play'),
     );
   }
 
@@ -1401,18 +1450,19 @@ export class App {
   private async handleCopy(): Promise<void> {
     const state = this.state;
     if (!state) return;
+    const lang = this.language;
     const button = byId<HTMLButtonElement>('btn-copy');
-    const ok = await copyText(buildShareText(state));
+    const ok = await copyText(buildShareText(state, lang));
     window.clearTimeout(this.copyTimer);
     if (ok) {
-      button.textContent = '已复制';
-      this.showToast('战绩已复制到剪贴板');
+      button.textContent = t(lang, 'result.copy.done');
+      this.showToast(t(lang, 'toast.copied'));
     } else {
-      button.textContent = '复制失败';
-      this.showToast('复制失败，请手动记录本页信息');
+      button.textContent = t(lang, 'result.copy.fail');
+      this.showToast(t(lang, 'toast.copyFailed'));
     }
     this.copyTimer = window.setTimeout(() => {
-      button.textContent = '复制战绩';
+      button.textContent = t(this.language, 'result.btn.copy');
     }, 1600);
   }
 

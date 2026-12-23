@@ -1,3 +1,4 @@
+import { t, type Language } from '../content/strings';
 import { CARDINALS, DIR_VECTORS, idx, manhattan } from '../core/grid';
 import { flip, hasLineOfSight, previewMove } from '../core/rules';
 import type { SectorTheme } from '../core/sector-theme';
@@ -87,6 +88,7 @@ export class Renderer {
   private systemReducedMotion = false;
   private forcedReducedMotion = false;
   private reducedMotion = false;
+  private language: Language = 'zh';
 
   private state: RunState | null = null;
   private key = '';
@@ -129,6 +131,10 @@ export class Renderer {
   setForcedReducedMotion(forced: boolean): void {
     this.forcedReducedMotion = forced;
     this.reducedMotion = this.systemReducedMotion || this.forcedReducedMotion;
+  }
+
+  setLanguage(lang: Language): void {
+    this.language = lang;
   }
 
   attach(state: RunState): void {
@@ -275,7 +281,7 @@ export class Renderer {
             life: 0.5,
             colors: [color, parity, COLORS.white],
           });
-          this.particles.text(event.to.x, event.to.y - 0.12, '传送', color, {
+          this.particles.text(event.to.x, event.to.y - 0.12, t(this.language, 'fx.teleport'), color, {
             size: 0.24,
             life: 0.8,
             rise: 0.45,
@@ -314,7 +320,7 @@ export class Renderer {
             });
           }
           const labelAt = event.opened[0] ?? event.pos;
-          this.particles.text(labelAt.x, labelAt.y - 0.18, '联动开启', color, {
+          this.particles.text(labelAt.x, labelAt.y - 0.18, t(this.language, 'fx.linked'), color, {
             size: 0.24,
             life: 0.85,
             rise: 0.45,
@@ -364,11 +370,17 @@ export class Renderer {
             size: 0.07,
             life: 0.65,
           });
-          this.particles.text(floor.exit.x, floor.exit.y - 0.7, '出口解锁', COLORS.exit, {
-            size: 0.24,
-            life: 1.2,
-            rise: 0.32,
-          });
+          this.particles.text(
+            floor.exit.x,
+            floor.exit.y - 0.7,
+            t(this.language, 'fx.exitOpen'),
+            COLORS.exit,
+            {
+              size: 0.24,
+              life: 1.2,
+              rise: 0.32,
+            },
+          );
           break;
         }
         case 'hurt': {
@@ -394,7 +406,7 @@ export class Renderer {
             life: 0.45,
             colors: [COLORS.zero, COLORS.white],
           });
-          this.particles.text(event.pos.x, event.pos.y - 0.1, '缓冲', COLORS.zero, {
+          this.particles.text(event.pos.x, event.pos.y - 0.1, t(this.language, 'fx.buffer'), COLORS.zero, {
             size: 0.24,
             life: 0.75,
             rise: 0.42,
@@ -410,7 +422,9 @@ export class Renderer {
             colors: [color, COLORS.danger, COLORS.white],
           });
           this.particles.ring(event.pos.x, event.pos.y, color, { size: 1.2, life: 0.5 });
-          this.particles.text(event.pos.x, event.pos.y - 0.25, '击破', color, { size: 0.26 });
+          this.particles.text(event.pos.x, event.pos.y - 0.25, t(this.language, 'fx.kill'), color, {
+            size: 0.26,
+          });
           this.shake = Math.max(this.shake, 5);
           break;
         }
@@ -434,7 +448,7 @@ export class Renderer {
           this.particles.text(
             event.from.x,
             event.from.y + 0.18,
-            event.spawned.length > 0 ? '分裂' : '湮灭',
+            event.spawned.length > 0 ? t(this.language, 'fx.split') : t(this.language, 'fx.fizzle'),
             event.spawned.length > 0 ? '#ffd3dd' : COLORS.muted,
             { size: 0.25, life: 0.9, rise: 0.55 },
           );
@@ -445,7 +459,7 @@ export class Renderer {
           const enemy = floor.enemies.find((e) => e.id === event.enemyId);
           const color = enemy ? parityColor(enemy.parity) : COLORS.muted;
           this.particles.ring(event.pos.x, event.pos.y, color, { size: 0.55, life: 0.3 });
-          this.particles.text(event.pos.x, event.pos.y - 0.02, '抵消', COLORS.muted, {
+          this.particles.text(event.pos.x, event.pos.y - 0.02, t(this.language, 'fx.block'), COLORS.muted, {
             size: 0.19,
             life: 0.62,
             rise: 0.35,

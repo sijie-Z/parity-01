@@ -123,6 +123,7 @@ describe('daily rating', () => {
     const rating = dailyRating(dailyRun({ motesCollected: 19, steps: 200 }));
     expect(rating).not.toBeNull();
     expect(formatGradeDetail(rating!)).toBe('完整度 +2/2 · 数据核 +0/1 · 步数 +0/1（≤162 步）');
+    expect(formatGradeDetail(rating!, 'en')).toBe('Integrity +2/2 · Motes +0/1 · Pace +0/1 (≤162 steps)');
   });
 });
 
