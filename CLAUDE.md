@@ -40,7 +40,7 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（205 项）
+npm test               # 仅单元测试（211 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
 npm run test:e2e       # Playwright E2E（15 项；需先 build，首次 npx playwright install chromium）
@@ -107,3 +107,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-22：A5 压力板 / 联动闸门 —— 新增 `plate` 与 `shutter` 图块（`linkId` / `pressed` / `open`）：落入压力板（含原地翻转）永久开启同编号全部联动闸门；关闭时挡玩家 / 故障体 / 哨兵视线；第 3–5 层 1 组、第 6 层起 2 组；求解器状态加入联动位掩码；`platePressed` 事件与 `plate` 音效，联动色 `#9fc2ff`；`npm run floor` 新字符 `L/M/K/N/k/n`、`npm run report` 压力板列；`play.html` 186.0 KB；单元测试 189 项、E2E 14 项。
 - 2026-12-23：E2 试炼模式 —— 新增 `core/trials.ts`：5 张手作小地图（双闸初试 / 干扰回廊 / 相位跃迁 / 联动闸室 / 零一终局）与地图 DSL 解析器；`Mode` 新增 `'trial'`、`RunState.trialId`；`Progress.trials` 记录 `bestSteps` / `bestFlips`（`normalizeSave` 兼容旧存档）；标题页 5 卡片试炼入口、`#result-trial` 结算块与「新纪录」，续玩 / 回放 / 分享 / 成就适配；体积预算上调至 120/38、56/12、220/62 KB（`play.html` 198.8 KB）；单元测试 202 项、E2E 15 项。
 - 2026-12-23：E3 可选环境音 —— 新增 `audio/ambient-music.ts`（`AmbientMusic` 独立 AudioContext 的低频 pad + `ambientChord` 按扇区主题切换和弦）；`Settings.ambient` 默认关闭并兼容旧存档；设置面板新增「环境音」开关（与音效独立）；首次手势后淡入、关闭淡出挂起、随 `runTheme` 平滑换和弦；`play.html` 201.8 KB；单元测试 205 项、E2E 15 项。
+- 2026-12-23：A6 手作教学层 —— 新增 `core/tutorial.ts`（每日 / 自由模式前 2 扇区固定 9×9 教学图「闸门与干扰区」「翻转与故障体」）与共用 `core/floor-map.ts` 地图 DSL 解析器；`createRun` / `advanceFloor` 经 `buildFloorFor` 取层，第 3 扇区起沿用种子生成器；教学层横幅 `TUTORIAL 01/02 · 名称`；帮助页同步说明；`play.html` 202.9 KB；单元测试 211 项、E2E 15 项。

@@ -214,7 +214,7 @@ describe('resume save validation', () => {
     expect(normalizeRunState({ ...base, floor: { ...floor, items: [{ ...item, kind: 'gem' }] } })).toBeNull();
     expect(normalizeRunState({ ...base, floor: { ...floor, items: [item, item] } })).toBeNull();
 
-    expect(normalizeRunState({ ...base, floor: { ...floor, exit: { x: 1, y: 1 } } })).toBeNull();
+    expect(normalizeRunState({ ...base, floor: { ...floor, exit: { x: 2, y: 1 } } })).toBeNull();
     expect(normalizeRunState({ ...base, floor: { ...floor, exitOpen: 'yes' } })).toBeNull();
     expect(normalizeRunState({ ...base, floor: { ...floor, turn: -3 } })).toBeNull();
 
