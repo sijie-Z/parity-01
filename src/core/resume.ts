@@ -1,8 +1,21 @@
 import { MODULE_IDS } from './modules';
-import type { RunState } from './types';
+import { isTrialId } from './trials';
+import type { Action, ModuleId, RunState } from './types';
 
-const TILE_TYPES = new Set(['void', 'wall', 'floor', 'gate', 'static', 'capacitor', 'exit']);
+const TILE_TYPES = new Set([
+  'void',
+  'wall',
+  'floor',
+  'gate',
+  'static',
+  'capacitor',
+  'portal',
+  'plate',
+  'shutter',
+  'exit',
+]);
 const MODULE_SET = new Set<string>(MODULE_IDS);
+const ACTION_SET = new Set<string>(['up', 'down', 'left', 'right', 'wait']);
 const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -52,16 +65,22 @@ const COUNTER_KEYS = [
 export function normalizeRunState(raw: unknown): RunState | null {
   if (!isRecord(raw)) return null;
   if (raw.version !== 1) return null;
-  if (raw.mode !== 'daily' && raw.mode !== 'free') return null;
+  if (raw.mode !== 'daily' && raw.mode !== 'free' && raw.mode !== 'trial') return null;
 
   const mode = raw.mode;
   if (!isNonNegativeInt(raw.seed) || raw.seed > 0xffffffff) return null;
 
+  // Snapshots written before trial mode existed omit trialId; treat them as null.
+  const trialId = raw.trialId === undefined ? null : raw.trialId;
   if (mode === 'daily') {
+    if (trialId !== null) return null;
     if (typeof raw.dayKey !== 'string' || !DAY_KEY_PATTERN.test(raw.dayKey)) return null;
     if (!isInt(raw.targetFloors) || raw.targetFloors < 1 || raw.targetFloors > 10000) return null;
-  } else if (raw.dayKey !== null || raw.targetFloors !== null) {
-    return null;
+  } else if (mode === 'trial') {
+    if (!isTrialId(trialId)) return null;
+    if (raw.dayKey !== null || raw.targetFloors !== 1) return null;
+  } else {
+    if (trialId !== null || raw.dayKey !== null || raw.targetFloors !== null) return null;
   }
 
   if (!isInt(raw.floorNumber) || raw.floorNumber < 1 || raw.floorNumber > 100000) return null;
@@ -95,6 +114,22 @@ export function normalizeRunState(raw: unknown): RunState | null {
     }
   }
 
+  // Snapshots written before the replay log existed omit both fields; treat them as empty.
+  const actions = raw.actions === undefined ? [] : raw.actions;
+  if (
+    !Array.isArray(actions) ||
+    !actions.every((action) => typeof action === 'string' && ACTION_SET.has(action))
+  ) {
+    return null;
+  }
+  const modulePicks = raw.modulePicks === undefined ? [] : raw.modulePicks;
+  if (
+    !Array.isArray(modulePicks) ||
+    !modulePicks.every((id) => id === null || (typeof id === 'string' && MODULE_SET.has(id)))
+  ) {
+    return null;
+  }
+
   const floor = raw.floor;
   if (!isRecord(floor)) return null;
   if (!isInt(floor.width) || floor.width < 5 || floor.width > 25) return null;
@@ -106,6 +141,24 @@ export function normalizeRunState(raw: unknown): RunState | null {
     if (!isRecord(tile) || typeof tile.type !== 'string' || !TILE_TYPES.has(tile.type)) return null;
     if (tile.parity !== undefined && !isParity(tile.parity)) return null;
     if (tile.spent !== undefined && typeof tile.spent !== 'boolean') return null;
+    if (tile.type === 'portal') {
+      if (tile.role !== 'entry' && tile.role !== 'exit') return null;
+      if (!isInt(tile.pairId) || tile.pairId < 1 || tile.pairId > 99) return null;
+      if (tile.role === 'entry' && tile.parity === undefined) return null;
+    } else if (tile.role !== undefined || tile.pairId !== undefined) {
+      return null;
+    }
+    if (tile.type === 'plate') {
+      if (!isInt(tile.linkId) || tile.linkId < 1 || tile.linkId > 99) return null;
+      if (tile.pressed !== undefined && typeof tile.pressed !== 'boolean') return null;
+      if (tile.open !== undefined) return null;
+    } else if (tile.type === 'shutter') {
+      if (!isInt(tile.linkId) || tile.linkId < 1 || tile.linkId > 99) return null;
+      if (tile.open !== undefined && typeof tile.open !== 'boolean') return null;
+      if (tile.pressed !== undefined) return null;
+    } else if (tile.linkId !== undefined || tile.pressed !== undefined || tile.open !== undefined) {
+      return null;
+    }
   }
   const tileTypeAt = (x: number, y: number): string =>
     (floor.tiles as Record<string, unknown>[])[y * width + x]!.type as string;
@@ -149,7 +202,12 @@ export function normalizeRunState(raw: unknown): RunState | null {
     if (!isNonNegativeInt(floor[key])) return null;
   }
 
-  return raw as unknown as RunState;
+  return {
+    ...raw,
+    trialId,
+    actions: actions as Action[],
+    modulePicks: modulePicks as (ModuleId | null)[],
+  } as unknown as RunState;
 }
 
 /** Only live runs continue: any free run, or today's unfinished daily run. */

@@ -142,4 +142,52 @@ describe('share helpers', () => {
     expect(text).toContain('信号中断 · 得分 120');
     expect(text).not.toContain('评级');
   });
+
+  it('builds English summaries for trial, free and daily runs', () => {
+    const localFloor = makeFloor(['#SaE#'], { index: 3 });
+    const trial = makeRun(localFloor, {
+      mode: 'trial',
+      trialId: 'gates',
+      floorNumber: 1,
+      targetFloors: 1,
+      phase: 'won',
+      steps: 9,
+      shardsCollected: 1,
+      shardsAvailable: 1,
+      motesCollected: 1,
+      motesAvailable: 1,
+    });
+    const trialText = buildShareText(trial, 'en');
+    expect(trialText).toContain('PARITY//01 · Trial 01 · Twin Gates');
+    expect(trialText).toContain('Trial cleared · 9 steps');
+    expect(trialText).toContain('Shards 1/1 · Motes 1/1 · Integrity 4/4');
+    expect(buildShareText({ ...trial, phase: 'gameOver' }, 'en')).toContain('Trial aborted');
+
+    const free = makeRun(localFloor, {
+      mode: 'free',
+      modules: ['greedy', 'buffer'],
+      floorNumber: 4,
+      phase: 'gameOver',
+      score: 250,
+      steps: 40,
+    });
+    const freeText = buildShareText(free, 'en');
+    expect(freeText).toContain('PARITY//01 · Free Run');
+    expect(freeText).toContain('Signal lost · Score 250');
+    expect(freeText).toContain('Sectors 3');
+    expect(freeText).toContain('Kills 0 · Steps 40');
+    expect(freeText).toContain('Modules: Data Greed · Buffer Core');
+    expect(freeText).not.toContain('Grade');
+
+    const daily = makeRun(localFloor, {
+      mode: 'daily',
+      dayKey: '2026-12-19',
+      targetFloors: 6,
+      floorNumber: 3,
+      phase: 'gameOver',
+      score: 120,
+      steps: 40,
+    });
+    expect(buildShareText(daily, 'en')).toContain('PARITY//01 · Daily Run 2026-12-19');
+  });
 });

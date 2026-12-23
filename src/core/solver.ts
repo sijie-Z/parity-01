@@ -1,5 +1,5 @@
-import { CARDINALS, idx, inBounds } from './grid';
-import type { Action, FloorState } from './types';
+import { CARDINALS, idx, inBounds, portalExitCell } from './grid';
+import type { Action, FloorState, Tile } from './types';
 
 export interface SolveResult {
   solved: boolean;
@@ -12,8 +12,9 @@ const ACTION_CODES: readonly Action[] = ['up', 'right', 'down', 'left', 'wait'];
 /**
  * Static reachability check used by the generator and tests.
  * Enemies are treated as solid obstacles, so a solved floor has a route that
- * needs no kills, spends at most the starting flip tokens, and loses at most
- * `budget` integrity to static tiles.
+ * needs no kills, spends at most the starting flip tokens, loses at most
+ * `budget` integrity to static tiles, and opens linked shutters by stepping on
+ * their pressure plates (tracked as a link bitmask in the state).
  */
 export function solveFloor(floor: FloorState, budget: number, blockEnemies = true): SolveResult {
   const { width, height } = floor;
@@ -25,7 +26,25 @@ export function solveFloor(floor: FloorState, budget: number, blockEnemies = tru
   const masks = 1 << shards.length;
   const startFlips = Math.max(0, floor.player.flips);
   const flipStates = startFlips + 1;
-  const totalStates = cells * 2 * masks * flipStates;
+
+  // Pressure plates: each distinct link id gets one bit; pressing a plate sets its bit.
+  const plateLinkIds: number[] = [];
+  for (const tile of floor.tiles) {
+    if (tile.type !== 'plate') continue;
+    const linkId = tile.linkId ?? 0;
+    if (!plateLinkIds.includes(linkId)) plateLinkIds.push(linkId);
+  }
+  plateLinkIds.sort((a, b) => a - b);
+  const linkBitByLink = new Map<number, number>();
+  plateLinkIds.forEach((linkId, bit) => linkBitByLink.set(linkId, bit));
+  const linkStates = 1 << plateLinkIds.length;
+  let startLinks = 0;
+  for (const tile of floor.tiles) {
+    if (tile.type !== 'plate' || tile.pressed !== true) continue;
+    const bit = linkBitByLink.get(tile.linkId ?? 0);
+    if (bit !== undefined) startLinks |= 1 << bit;
+  }
+  const totalStates = cells * 2 * masks * flipStates * linkStates;
 
   const exitCell = idx(width, floor.exit.x, floor.exit.y);
   const startCell = idx(width, floor.player.pos.x, floor.player.pos.y);
@@ -36,14 +55,35 @@ export function solveFloor(floor: FloorState, budget: number, blockEnemies = tru
     }
   }
 
-  const encode = (cell: number, parity: 0 | 1, mask: number, flips: number): number =>
-    ((flips * masks + mask) * 2 + parity) * cells + cell;
+  const shutterPassable = (tile: Tile, linkMask: number): boolean => {
+    if (tile.type !== 'shutter') return true;
+    if (tile.open === true) return true;
+    const bit = linkBitByLink.get(tile.linkId ?? 0);
+    return bit !== undefined && (linkMask & (1 << bit)) !== 0;
+  };
+
+  const pressPlate = (tile: Tile, linkMask: number): number => {
+    if (tile.type !== 'plate') return linkMask;
+    const bit = linkBitByLink.get(tile.linkId ?? 0);
+    return bit === undefined ? linkMask : linkMask | (1 << bit);
+  };
+
+  /** Active entry portals land on their paired exit unless an enemy blocks it (teleport cancelled). */
+  const resolveLanding = (cell: number, tile: Tile, parity: 0 | 1): { cell: number; tile: Tile } => {
+    if (tile.type !== 'portal' || tile.role !== 'entry' || tile.parity !== parity) return { cell, tile };
+    const partner = portalExitCell(floor, tile.pairId ?? 0);
+    if (partner < 0 || blockedByEnemy.has(partner)) return { cell, tile };
+    return { cell: partner, tile: floor.tiles[partner]! };
+  };
+
+  const encode = (cell: number, parity: 0 | 1, shardMask: number, flips: number, linkMask: number): number =>
+    (((linkMask * flipStates + flips) * masks + shardMask) * 2 + parity) * cells + cell;
   const dist = new Int32Array(totalStates).fill(-1);
   const parent = new Int32Array(totalStates).fill(-1);
   const parentAction = new Int8Array(totalStates).fill(-1);
 
   const startMask = shardBitAt.has(startCell) ? 1 << shardBitAt.get(startCell)! : 0;
-  const startState = encode(startCell, floor.player.parity, startMask, startFlips);
+  const startState = encode(startCell, floor.player.parity, startMask, startFlips, startLinks);
   dist[startState] = 0;
 
   let frontier: number[] = [startState];
@@ -54,13 +94,14 @@ export function solveFloor(floor: FloorState, budget: number, blockEnemies = tru
     nextParity: 0 | 1,
     nextMask: number,
     nextFlips: number,
+    nextLinks: number,
     stepCost: number,
     currentCost: number,
     actionCode: number,
     queue: number[],
     nextFrontier: number[],
   ): void => {
-    const nextState = encode(nextCell, nextParity, nextMask, nextFlips);
+    const nextState = encode(nextCell, nextParity, nextMask, nextFlips, nextLinks);
     const newCost = currentCost + stepCost;
     if (newCost > budget) return;
     const known = dist[nextState]!;
@@ -103,7 +144,9 @@ export function solveFloor(floor: FloorState, budget: number, blockEnemies = tru
       const parity = (t % 2) as 0 | 1;
       t = (t - parity) / 2;
       const mask = t % masks;
-      const flipsLeft = (t - mask) / masks;
+      t = (t - mask) / masks;
+      const flipsLeft = t % flipStates;
+      const links = (t - flipsLeft) / flipStates;
 
       if (cell === exitCell && mask === fullMask) {
         return { solved: true, minHpLoss: cost, path: reconstruct(state) };
@@ -122,21 +165,54 @@ export function solveFloor(floor: FloorState, budget: number, blockEnemies = tru
         const tile = floor.tiles[nextCell]!;
         if (tile.type === 'wall' || tile.type === 'void') continue;
         if (tile.type === 'gate' && tile.parity !== nextParity) continue;
+        if (tile.type === 'shutter' && !shutterPassable(tile, links)) continue;
         if (blockedByEnemy.has(nextCell)) continue;
 
+        const landing = resolveLanding(nextCell, tile, nextParity);
         let nextMask = mask;
-        const bit = shardBitAt.get(nextCell);
+        const bit = shardBitAt.get(landing.cell);
         if (bit !== undefined) nextMask |= 1 << bit;
+        const nextLinks = pressPlate(tile, links);
 
-        const stepCost = tile.type === 'static' && tile.parity === nextParity ? 1 : 0;
-        relax(state, nextCell, nextParity, nextMask, flipsLeft, stepCost, cost, d, queue, nextFrontier);
+        const stepCost = landing.tile.type === 'static' && landing.tile.parity === nextParity ? 1 : 0;
+        relax(
+          state,
+          landing.cell,
+          nextParity,
+          nextMask,
+          flipsLeft,
+          nextLinks,
+          stepCost,
+          cost,
+          d,
+          queue,
+          nextFrontier,
+        );
       }
 
       // Wait in place: flips parity, spends one flip token, and a matching static tile still hurts.
+      // Waiting on an entry portal can open it, and waiting on a plate presses it.
       if (flipsLeft > 0) {
         const here = floor.tiles[cell]!;
-        const waitCost = here.type === 'static' && here.parity === nextParity ? 1 : 0;
-        relax(state, cell, nextParity, mask, flipsLeft - 1, waitCost, cost, 4, queue, nextFrontier);
+        const landing = resolveLanding(cell, here, nextParity);
+        let waitMask = mask;
+        const waitBit = shardBitAt.get(landing.cell);
+        if (waitBit !== undefined) waitMask |= 1 << waitBit;
+        const waitLinks = pressPlate(here, links);
+        const waitCost = landing.tile.type === 'static' && landing.tile.parity === nextParity ? 1 : 0;
+        relax(
+          state,
+          landing.cell,
+          nextParity,
+          waitMask,
+          flipsLeft - 1,
+          waitLinks,
+          waitCost,
+          cost,
+          4,
+          queue,
+          nextFrontier,
+        );
       }
     }
 

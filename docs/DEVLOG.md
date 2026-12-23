@@ -2,6 +2,518 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-24 · C4 PWA / 离线可玩 — 安装到桌面与 Service Worker 预缓存
+
+### 做了什么
+
+- **图标与 manifest**：用 Playwright 渲染脚本以新 0/1 印刷标生成 `icon-192.png`、`icon-512.png`、`icon-maskable-512.png`（更大安全边距）、`apple-touch-icon.png`（180），并重绘 `public/favicon.svg`；新增 `public/manifest.webmanifest`（名称 / 简介 / `lang: zh-CN` / 相对 `start_url` 与 `scope: './'` / `display: standalone` / `background_color` 与 `theme_color: #eaece4` / 4 个图标条目）。`index.html` head 增加 `<link rel="manifest">` 与 `<link rel="apple-touch-icon">`（相对路径适配 GitHub Pages 子路径）；Vite 自动把 `public/` 复制到 `dist/`。
+- **Service Worker 生成 `scripts/make-sw.mjs`**：在 `make-standalone` 之后运行，扫描 `dist/`（排除 `sw.js`、`play.html`；当 `dist/index.html` 含 `standalone-build` 标记时也排除不再被引用的 `assets/`），以所有预缓存文件路径 + 内容的 SHA-256 前 10 位生成缓存名 `parity01-<hash>` 与列表 `['./', ...8 files]`（`index.html`、`manifest.webmanifest`、5 个图标）。生成的 `dist/sw.js`：install `cache.addAll` + `skipWaiting()`；activate 删除旧 `parity01-*` 缓存 + `clients.claim()`；fetch 忽略非 GET 与跨源，导航请求 network-first（成功时覆盖缓存 `index.html`，离线回退缓存 `index.html` / `./`），其余静态资源 cache-first 并在在线拿到后写入运行时缓存。`package.json` 的 `build` 追加 `&& node scripts/make-sw.mjs`。
+- **注册（`src/main.ts`）**：`registerServiceWorker()` 仅在 `import.meta.env.PROD`、`'serviceWorker' in navigator` 且协议为 `http:` / `https:` 时，在 `load` 事件后注册 `./sw.js`，失败静默忽略；开发服务器不注册（避免缓存干扰），`file://` 打开单文件也不注册。
+- **测试**：新增桌面 E2E「serves a web app manifest and keeps playing offline through the service worker」——校验 manifest / apple-touch-icon 链接、manifest 关键字段与全部图标可访问、`navigator.serviceWorker.ready` 且 `controller` 接管、`parity01-*` 缓存包含 `index.html` / manifest / 图标，随后 `context.setOffline(true)` 刷新页面仍显示标题页并进入每日第 1 扇区移动一步，最后恢复在线；E2E 共 19 项。
+
+### 为什么这样做
+
+- 路线图推荐顺序第二项 C4：项目已有单文件 `play.html` 可离线，但线上版本没有可安装性与断网刷新能力。加入 manifest + Service Worker 后，桌面 / 移动浏览器可以「安装应用」，首次打开后断网也能继续玩；同时保留单文件 `file://` 离线路径，两者互不依赖。
+- 预缓存列表用 `make-sw` 在构建末尾自动生成而不是手写：`dist/index.html` 是内联单文件，缓存名带内容哈希可在每次发版后自动淘汰旧缓存；只缓存 8 个实际需要的文件（不含冗余 `assets/` 与 `play.html`），离线安装体积最小。
+- 导航走 network-first 保证在线时总能拿到新版本，离线时回退缓存；图标资源 cache-first。仅在 http(s) 生产环境注册，避免 `vite dev` 的 HMR 被 SW 缓存，也避免 `file://` 单文件尝试注册。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **214 项**单元测试全绿；覆盖率语句 94.14%、分支 89.88%、函数 96.41%、行 97.12%。
+- `npm run build && npm run size`：`play.html` 248.4 KB（gzip 67.4 KB）；`dist/sw.js` 生成 8 项预缓存（hash `0323437d2e`）；体积预算 3/3 通过——JS 152.0 / 46.9 KB（95% / 90%）、CSS 45.9 / 9.0 KB（82% / 75%）、单文件 248.4 / 67.4 KB（96% / 91%），累计 gzip 123.3 KB。
+- `npm run test:e2e`：**19 项**全部通过（3.1m）；新 PWA 用例单独运行 4.0s 通过，完整套件确认 manifest / 图标 / SW 缓存与断网刷新均可工作，既有离线单文件、每日 6 层、试炼、回放、语言与移动端用例全部保持通过。
+
+### 下一步
+
+- 路线图只剩 **D6 升级 TypeScript 7**（等待 `typescript-eslint` 支持）；当前 `Unreleased` 已包含 14 项迭代，建议近期从 `develop` 切 `release/v0.5.0` 发版到 `main` 并触发 Release / Pages 更新。
+
+## 2026-12-24 · C3 英文界面（第 3 步，C3 完成）— 结算页、回放、分享与浮字双语
+
+### 做了什么
+
+- **文案核心（`content/strings.ts`）**：新增约 120 个键——`result.*`（眉题、四种标题、八种副标题分支、评级标签 / 层芯片、新成就、试炼统计、统计表、种子 / 模块、按钮、复制提示）、`replay.*`（区域 / 滑块 aria、步数、valuetext、播放 / 暂停 / 重播、上一 / 下一步、退出、十一种步骤文案与五种动作）、`rating.detail`、`share.*`（试炼 / 每日 / 自由三种文本块）、`fx.*`（传送 / 联动开启 / 出口解锁 / 缓冲 / 击破 / 分裂 / 湮灭 / 抵消）与 `toast.copied / copyFailed`。
+- **核心纯函数**：`formatGradeDetail(rating, lang = 'zh')`、`formatReplayFrame(frame, lang = 'zh')`（动作、扇区、装配模块、试炼文案全本地化；英文模块名取 `nameEn`）、`buildShareText(state, lang = 'zh')`（试炼 / 每日 / 自由、评级、每层评价、模块列表）均接受可选语言参数且默认中文，既有调用与单测不变；`formatModuleList` 传入 `lang`。
+- **渲染器浮字**：`Renderer` 新增 `language` 字段与 `setLanguage(lang)`，八处 `particles.text` 改用 `t(this.language, 'fx.*')`；`App.applyLanguage()` 同步主棋盘与标题页预览两个渲染器；`stepPreview()` 现在也会调用 `previewRenderer.handleEvents(events, next)`，标题页演示通关时出现收集 / 传送 / 出口解锁等浮字与粒子。
+- **结算页（`index.html` + `ui/app.ts`）**：静态标记加上 `result.*` 的 `data-i18n*`（评级标题、试炼统计标签、新纪录、最终得分、六项统计 dt、按钮），`showResult()` 全量改用 `t(lang, …)` 与 `localized()` 生成眉题 / 标题 / 副标题（试炼、每日、自由及各种失败 / 新纪录分支）、评级拆解与层芯片 title / aria、新成就（英文名称与描述）、种子与模块行（改用 DOM 构建而非 innerHTML）、「再试一次 / 再挑战 / 再来一局」与复制按钮；`handleCopy()` 复制当前语言文本并本地化 `Copied / Copy failed` 与 toast；`toggleLanguage()` 在结算页重新调用 `showResult()`，在回放中刷新 `updateReplayControls()`。
+- **回放控制条**：`#replay-bar` 区域 / 滑块 aria 与上一步 / 下一步 / 退出按钮接入 `data-i18n*`；`updateReplayControls()` 输出 `Step X / N`、本地化步骤说明、valuetext、播放 / 暂停 / 重播文案与 aria。
+- **测试**：`tests/rating.test.ts`、`tests/replay.test.ts`（含英文动作 / 模块 / 试炼帧）、`tests/share.test.ts`（新增英文试炼 / 自由 / 每日用例，使用独立 `makeFloor` 避免共享对象污染）、`tests/strings.test.ts` 补充英文断言；E2E `PARITY//01 language` 新增「英文试炼结算、复制战绩与回放控制条」用例（从标题页实时演示进入试炼 01、通关、核对 9 步 / 新纪录 / Spotless / 四个按钮 / 剪贴板文本 / 回放计数器与标签并步进一帧），E2E 共 18 项。
+
+### 为什么这样做
+
+- 路线图 C3 的最后一步：此前标题、游戏内与帮助已双语，但结算 / 回放 / 分享 / 浮字仍是中文，英文玩家通关后会掉回中文。这一步把剩余所有用户可见文案统一收进 `strings.ts` 并用可选 `lang` 参数保持全部既有中文函数签名与测试兼容。
+- 结算页与回放是信息密度最高的界面（评级、统计、按钮、回放步骤），专门加了一条英文端到端用例，真实走「实时演示 → 试炼通关 → 复制 → 回放」验证而不是只测函数。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **214 项**单元测试全绿；覆盖率语句 94.14%、分支 89.88%、函数 96.41%、行 97.12%。
+- `npm run build && npm run size`：`play.html` 248.0 KB（gzip 67.2 KB）；体积预算 3/3 通过——JS 151.9 / 46.8 KB（95% / 90%）、CSS 45.9 / 9.0 KB（82% / 75%）、单文件 248.0 / 67.2 KB（95% / 91%），累计 gzip 123.0 KB。
+- `npm run test:e2e`：**18 项**全部通过（2.3m）；新用例验证英文清层 `Trial cleared` / `View results`、结算 `TRIAL 01 · Twin Gates` / `Trial cleared` / `Trial 01 cleared · 9 steps` / `best 9 steps` / `New best` / `NEW ACHIEVEMENTS` / `Spotless` / 四个英文按钮、复制文本 `PARITY//01 · Trial 01 · Twin Gates` 与按钮回退、回放 `Step 1 / 11` / `Start · Trial` → `Step 2 / 11` / `Move down · Sector 01` / `← Prev` / `Next →` / `Exit replay` / `Play`。
+- 浏览器实测（开发服务器，英文）：试炼 01 结算页全部标签与按钮英文；结算页点 `#lang-btn` 即时切回中文（`试炼通过` / `TRIAL 01 · 双闸初试` / `再试一次` 等）再切回英文；回放控制条英文 `Step 1 / 11` / `Start · Trial` / `Play`，播放后切换为 `Pause` / `Pause replay`，截图确认回放条与纸面风格一致；控制台无报错。
+
+### 下一步
+
+- **C4 PWA / 离线可玩**：`manifest.webmanifest`、0/1 新图标、Service Worker 预缓存与离线 E2E；之后 **D6 升级 TypeScript 7**（等 typescript-eslint）或准备 `v0.5.0` 发布。
+
+## 2026-12-23 · E5 视觉再设计 — 印刷海报风 + 标题页实时演示棋盘
+
+### 做了什么
+
+- **重新定方向**：先读了 `anthropics/skills` 的 `frontend-design`、`vercel-labs/agent-skills` 的 `web-design-guidelines` 以及 GitHub 上 `taste-skill` / `hallmark` 等反模板化规则，对照发现 E4 虽已统一字号，但仍踩中多数“AI 默认”特征：深色近黑 + 亮色强调、等宽小标签、全大写眉题、按钮 `→`、一模一样的圆角卡片、大标题 + 卡片栈首屏。这轮改为按题目本身（主机深处的 0/1 比特解谜）做**印刷海报 / 操作手册 + 真实游戏演示**的方向。
+- **重写 `src/styles.css`**：
+  - 配色：冷调浅纸底 `--paper #EAECE4` + 32px 淡墨网格；纸面 `--paper-2 #DFE3D7` / `--paper-3 #CBD1C1`；墨黑 `--ink #131713` / `--ink-soft #586058` / `--ink-faint #8A9288`；双强调色蓝 `--blue #1F3FE0` 与橙 `--flame #FF5A2B`；圆角统一 `2px`；仅棋盘预览框、游戏棋盘、清层 / 模块弹层、结算卡与对话框带硬边偏移阴影（`6–8px` `var(--ink)`），其余为 1.5–2px 墨线边框。
+  - 双套语义值：纸面使用同色相深墨值（0 `#07857B`、1 `#BF650A`、危险 `#D22A52`、出口 `#4A8210`、传送门 `#6642D8`、联动 `#2857C7`），Canvas 保留亮色原值，暗色 NEXT 面板以 `--ink-panel / --on-ink` 与 `--zero-bright / --one-bright / --exit-bright` 显示亮色 0/1。
+  - 字体：`--font-display`（Bahnschrift）负责字标、Logo 数字、大号分数与 NEXT 数字；新增 `--font-serif`（Songti SC / Noto Serif CJK SC / SimSun）负责中文标语、标题与卡片 / 弹窗标题；系统无衬线负责正文与控件；等宽只用于数值 / 种子 / 按键 / 代码。9 级字号 token 调整为 12 / 13 / 15 / 19 / 24 / 32 与 `--text-title` / `--text-num` / `--text-hero`。
+  - 去模板化：`.mode-kicker` 装饰眉题全部隐藏（只保留 `#clear-kicker` / `#result-kicker` 做成带边框印章）；按钮 `.btn-arrow` 隐藏、主按钮改为墨黑实心块（hover 变蓝）、`btn-block` 居中；移除了规则条里的无意义 01/10/11 序号，改为彩色方块 + 三栏细线；帮助三步的 01/02/03 是真实顺序，改成蓝色 / 橙色 / 绿色大号 DIN 数字；结算统计改为印刷表格网格；`body` 网格、纸色 / 墨线 / 硬阴影替代一切渐变、模糊与发光。
+  - 布局：`.title-inner` 改为网格区域 `hero | stage` / `modes` / `trials` / `foot`；每日 / 自由卡片并排（蓝色 / 橙色 8px 顶条），成就卡片横跨两列；≤980px 单列（hero → 实时演示 → 模式 → 试炼 → 页脚）；游戏页 HUD / 侧栏 / 弹层 / 结算 / 帮助 / 对话框全部按新风格重做；高对比模式整体反转为纯黑底白线亮色语义并保留棋盘滤镜。
+- **标题页实时演示棋盘**：`index.html` 在 hero 与 modes 之间新增 `.hero-stage`（`#hero-board-canvas`、`.hero-live` 实时演示徽章、`.hero-cap` 说明与 `#hero-try` 「试玩这一关」按钮）；`App` 构造第二个 `Renderer` 绑定该画布，新增 `startPreview / stepPreview / restartPreview / stopPreview`：用 `createRun({ mode:'trial', trialId:'gates' })` 与 `solveFloor(...).path`（`down, wait, down, right×4, down×2`，9 步含翻转与出口解锁）按 620ms / 760ms 步进并循环，通关停 1.9s 重置；`showScreen` 非 title 时停表停渲染、`showTitle` / 构造时启动；`reducedMotion` 设置或系统偏好下只显示静态首帧；`#hero-try` 调 `startTrial('gates')`；切换语言时演示文案与 aria 随 `data-i18n*` 更新。新增 5 个 `title.preview.*` 双语键。
+- **其他**：`render/theme.ts` 的 `FONT_DISPLAY` 回到 Bahnschrift / DIN 栈；`index.html` `theme-color` 改为 `#eaece4`；`styles.css` 补上 `--exit-bright`（模块三选一图标在黑底上可见）；`.lede` 宽度调至 36em 消除中文孤字换行。E2E 离线背景色断言更新为 `rgb(234, 236, 228)`，新增「starts the live demo trial from the title preview」用例（共 17 项）。用 Playwright 脚本重新生成 `docs/screenshots/` 5 张截图；README、`ARCHITECTURE.md`、`ROADMAP.md`（新增 E5）、`CHANGELOG.md`、`CLAUDE.md` 同步。
+
+### 为什么这样做
+
+- 用户两次反馈：字号混乱、设计“太 AI”“完全没有让人有兴趣”。前端设计 skill 的反面清单几乎逐条命中 E4：暗底亮字、等宽小标签、全大写眉题、`→` 按钮、相同圆角卡片、大标题 + 卡片栈。仅换配色救不了“模板感”，需要换的是**身份**：用有出版物质感的纸 / 墨 / 双色印刷语言替代暗色 SaaS，并让首屏出现只有这个游戏才有的东西——真正在自动游玩的棋盘。
+- 实时演示使用现有 `Renderer` 与核心 `solveFloor`，几乎零新渲染代码，却把标题页从静态表单变成活的游戏画面；同时把 `#hero-try` 做成进入试炼 01 的最短路径。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **213 项**单元测试全绿；覆盖率语句 94.13%、分支 89.86%、函数 96.41%、行 97.11%。
+- `npm run build && npm run size`：`play.html` 238.3 KB（gzip 65.6 KB）；体积预算 3/3 通过——JS 143.4 / 45.5 KB（90% / 88%）、CSS 45.9 / 9.0 KB（82% / 75%）、单文件 238.3 / 65.6 KB（92% / 89%），累计 gzip 120.1 KB。
+- `npm run test:e2e`：**17 项**全部通过（1.1m）；新增实时演示用例确认画布可见且 > 200px、`实时演示` 徽章与 `试炼 01 · 双闸初试` 文案、点击 `#hero-try` 直接进入试炼 01（步数 0 / 翻转 3）；离线单文件新背景色、高对比滤镜、移动端无溢出与 NEXT 顺序、英语切换等全部通过。
+- 浏览器实测（开发服务器）：1280×800 中文 / 英文标题页（网格纸底、Bahnschrift 字标、宋体标语、实时演示棋盘实际推进到第 6 步、蓝 / 橙顶条模式卡）、标题下半（成就双列、5 张试炼卡、页脚）；每日第 1 扇区游戏页（纸面 HUD、墨框棋盘 + 硬阴影、黑色 NEXT 面板亮色 0/1、纸面统计 / 图例）、清层印章卡、模块三选一（修正 `--exit-bright` 后亮绿图标可见）、结算页（印章眉题、宋体标题、蓝色大分数、表格化统计）、帮助页（三色大序号）、设置弹窗；390×844 中文顶栏单行 51px、英文两行 93px，标题页与游戏页 `scrollWidth = 390`，实时演示棋盘 330px 且 `next` 在棋盘上方，高对比模式黑底白线正常，`#hero-try` 进入试炼后 `previewActive = false` 且回到标题恢复；控制台无报错。
+
+### 下一步
+
+- 回到路线图：**C3 第 3 步**（结算页与回放 / 分享 / 评级 / 渲染器浮字本地化），随后 C4 PWA / D6 TypeScript 7。
+- 若还想继续打磨视觉，可考虑为 `favicon.svg` / PWA 图标换成本轮 0/1 方块标记，并给标题页演示加可暂停/切换其它试炼的控件。
+
+## 2026-12-23 · E4 视觉系统重做 — 统一字号层级，去掉模板化的“AI 味”界面
+
+### 做了什么
+
+- **重写 `src/styles.css`**：以“终端操作手册”为方向重建整套样式，保留全部类名、布局结构与 JS 状态类（`.is-*`、`body.reduce-motion`、`body.high-contrast`、`body.replay-active`、`body.is-scrolled` 等）。
+  - **字号体系**：把原来 38 种零散字号（8 / 8.5 / 9 / 9.5 / 10 / 10.5 / 11 / 11.5 / 12 / 12.5 / 13 / 13.5 / 14 / 16 / 17 / 19–26 / 29–44 与 8 个不同的 clamp）收敛为 9 级 token：`--text-xs 12px`、`--text-sm 13px`、`--text-base 15px`、`--text-lg 18px`、`--text-xl 22px`、`--text-2xl 28px`、`--text-title clamp(28px,4vw,38px)`、`--text-num clamp(32px,4.6vw,44px)`、`--text-hero clamp(52px,8.4vw,104px)`；局部仅保留 logo 数字（em）、`kbd`（em）与移动端 logo 覆盖。现在样式表中除 3 个 em 与 1 个移动端 logo clamp 外，所有 `font-size` 都引用 token。
+  - **字体角色**：`--font-display` 改为与 `--font-body` 相同的系统 UI 无衬线栈（标题不再混用窄体 + 宽字距）；`--font-mono` 只用于数值、种子、按键、代码与结算码；新增 `--font-logo`（Bahnschrift）仅用于 `.logo` 与 `.brand-text`；`render/theme.ts` 的 `FONT_DISPLAY` 同步为界面同款无衬线栈，画布数字 / 浮字与页面统一。
+  - **配色与材质**：暖炭色背景 `--bg #121410`、扁平表面 `--surface #191c17` / `--surface-2 #22261f` / `--surface-3 #2c3128`、暖纸色文字 `--text #ece8dc` / `--muted #a8a497` / `--dim #777468`、细线 `--line` / `--line-strong`；语义色（0 / 1 / 危险 / 出口 / 传送门 / 联动）hex 与高对比覆盖保持不变。去掉全部玻璃模糊（13 处 `backdrop-filter`）、面板 / 按钮 / 徽章渐变、发光 `box-shadow` 与 `text-shadow`、CRT 扫描线（`body::after`）与氛围光（`body::before`）、巨型描边 `0/1` 背景字（`.title-bg` 隐藏）、卡片顶部渐变饰条与圆点光晕；胶囊按钮 / 标签改为 6–10px 小圆角，仅开关轨道与滚动条保留全圆。
+  - **组件重做**：顶栏改为文字按钮 + 细线；主按钮改为暖纸色实心块（`#ece8dc` 底、深色字），次按钮 / 幽灵 / 危险均为透明底细边框；标题页规则条改为三段式细线表格，模式卡片内的统计项改为顶部细线行；日历 / 成就 / 试炼 / 侧栏图例 / 结算统计统一为扁平细线块；`.mode-kicker` 保持唯一的等宽小标签；`#ambient` 画布、`.title-bg`、`.scanlines` 在 CSS 中停用。CSS 由 50.0 KB 降到 44.4 KB。
+- **停用旧版氛围背景动画（`ui/app.ts`）**：移除 `AmbientBackground` 的导入、字段、构造与 `applySettings` 调用，隐藏的 `#ambient` 画布不再在后台每帧重绘；`render/ambient.ts` 模块文件暂保留未删除。JS 由 144.6 KB 降到 141.3 KB。
+- **测试、截图与文档**：离线 E2E 的 `body` 背景色断言从 `rgb(5, 8, 15)` 更新为 `rgb(18, 20, 16)`；用 Playwright 脚本按新样式重新生成 `docs/screenshots/` 的 title / gameplay / help / mobile-title / mobile-game 五张截图；README、`ARCHITECTURE.md`（新增“视觉系统与多语言”小节）、`ROADMAP.md`（新增 E4 并标记完成）、`CHANGELOG.md`（`[Unreleased]` 新增 `### Changed`）、`CLAUDE.md`（UI 约定改为新设计 token 与字体规则）同步。
+
+### 为什么这样做
+
+- 用户反馈：界面“各种大小不一的字看得很烦”“很多地方的设计太 AI 了”。审计后确认原样式表有 38 种字号、13 处毛玻璃、32 处阴影、11 处胶囊圆角，以及典型的深蓝底 + 霓虹渐变 + 扫描线 + 大写宽字距微标签组合。
+- 直接用新设计系统重写样式表而不是继续叠加补丁：既彻底清掉零散字号与模板化装饰，又把 CSS 体积压小 11%；暖炭 / 纸白 / 细线的操作手册风格更贴合“主机深处的一枚比特”这一主题，也让界面与 Canvas 棋盘各自承担清晰的视觉角色（棋盘是唯一的彩色“屏幕”）。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **213 项**单元测试全绿；覆盖率语句 94.13%、分支 89.86%、函数 96.41%、行 97.11%。
+- `npm run build && npm run size`：`play.html` 234.1 KB（gzip 64.6 KB）；体积预算 3/3 通过——JS 141.3 / 44.9 KB（88% / 86%）、CSS 44.4 / 8.6 KB（79% / 72%）、单文件 234.1 / 64.6 KB（90% / 87%），累计 gzip 118.1 KB。
+- `npm run test:e2e`：**16 项**全部通过（32.9s）；离线单文件用例验证新背景色与棋盘移动，高对比 / 减少动态、移动端无横向溢出与 NEXT 卡片顺序、英语切换等全部通过。
+- 浏览器实测（开发服务器）：1280×800 中文标题页（暖炭底、扁平卡片、纸白主按钮、三段式规则条）、每日第 1 扇区游戏页（HUD 12px 标签 / 15px 数值、NEXT 卡片、本局记录、图例统一 13px）、清层面板与模块三选一、结算页（S 评级徽章、新成就、统计网格、得分）、帮助页、设置弹窗；英文标题 / 游戏 / 模块面板同样正常；390×844 中文顶栏单行 57px、英文两行 99px，标题页与游戏页 `scrollWidth = 390`，设置弹窗 354×646 完整可见，触屏方向键与 Flip 键正常；控制台无报错（中途的 `AmbientBackground` 报错来自分步编辑时的 HMR 中间态，最终构建干净）。
+
+### 下一步
+
+- 回到路线图：**C3 第 3 步**（结算页、回放控制条与步骤文案、分享 / 评级文案、渲染器浮字），随后 C4 PWA / D6 TypeScript 7。
+- 新截图已更新，可在 README 预览新视觉；如后续想换色或加纸纹质感，所有色值已集中到 `styles.css` 顶部的 token。
+
+## 2026-12-23 · C3 英文界面（第 2 步）— 游戏界面、HUD、清层 / 模块与核心名称双语
+
+### 做了什么
+
+- **游戏界面静态文案（`index.html`）**：`#screen-game` 全部接入 `data-i18n*`——HUD 标签（得分 / 完整度 / 翻转 / 校验位）、退出按钮、棋盘 aria、模块面板（标题 / 说明 / 按键提示）、触屏方向键 aria 与「翻转」文字、NEXT 卡片（行动后翻转 / 当前 / 下一次落点 / 规则说明）、本局记录（数据核 / 电容格 / 击破敌人 / 步数 / 模块）、侧栏 11 条图例（`game.legend.*Html`）、形状编码说明（复用 `help.board.shapeNoteHtml`）、键盘提示（3 条含 `<kbd>` 的 HTML）。回放控制条暂留第 3 步。
+- **游戏内动态文案（`ui/app.ts`）**：`updateGameUi` 全部走 `t()`（模式胶囊 `Daily Run` / `Trial` / `Replay · …`、扇区 / 试炼标签、主题 `${nameEn} · CODE`、完整度 aria、模块列表 `formatModuleList(state.modules, lang)`、剩余翻转、翻转按钮 aria、棋盘 `aria-label`）；`showClearOverlay` 拆为 `updateClearOverlayText` + 显示逻辑（试炼 / 终层 / 普通扇区标题、说明、下一步按钮与按键提示）；模块三选一选项名 / 描述 / aria；阻挡（闸门 / 联动闸门 / 敌人 / 翻转耗尽 / 墙）、出口锁定与解锁提示；种子非法与无法续玩 toast；`showFloorBanner` 使用英文教学标题与试炼名。
+- **切换语言即时刷新**：`toggleLanguage()` 在游戏界面时用当前状态（或回放帧状态）刷新 HUD，并在 `floorClear` 时刷新清层文案；若模块三选一面板已打开则重建选项并保留面板状态。
+- **核心内容英文**：`ModuleDef` 新增 `nameEn` / `descriptionEn`（Stabilizer / Pulse Capacitor / Data Greed / Hunter Protocol / Buffer Core），`formatModuleList(modules, lang = 'zh')` 支持英文与 `None`；`TutorialDef` 新增 `titleEn` / `briefEn`（Gates & Hazards / Flips & Glitches）；`SectorTheme` 新增 `nameEn`（Deep Space / Violet / Emerald / Copper）。
+- **测试与文档**：`strings.ts` 新增约 80 个 `game.*` / `hint.*` / `toast.*` 键；更新 `modules` / `tutorial` / `sector-theme` / `strings` 测试补充英文字段与插值断言（仍为 213 项）；README、`ARCHITECTURE.md`、`ROADMAP.md`（C3 第 2 步完成，剩余第 3 步）、`CHANGELOG.md`、`CLAUDE.md` 同步。
+
+### 为什么这样做
+
+- 延续 C3 第 1 步的同一套机制，把从开局到清层、选模块、下一扇区的完整游玩路径变成可切换的双语体验；结算 / 回放 / 分享属于下一屏，放到第 3 步一起处理保证结果页整体一致。
+- 内容实体继续用并列英文字段而非替换默认中文，既有中文测试与核心分享 / 回放（第 3 步再接入语言参数）保持兼容；`formatModuleList` 增加可选 `lang` 参数向后兼容。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **213 项**单元测试全绿；覆盖率语句 94.13%、分支 89.86%、函数 96.41%、行 97.11%。
+- `npm run build && npm run size`：`play.html` 242.9 KB（gzip 67.2 KB）；体积预算 3/3 通过——JS 144.6 / 45.7 KB（90% / 88%）、CSS 50.0 / 10.4 KB（89% / 86%）、单文件 242.9 / 67.2 KB（93% / 91%）。
+- `npm run test:e2e`：**16 项**全部通过（54.9s）；本地仍因 4174 端口遗留 preview 使用 `--bypass-lock` 启动 4173。
+- 浏览器实测（开发服务器）：1280×800 英文每日第 1 扇区——HUD `Daily Run / Sector 01 / 06 / Deep Space · SPACE / Score / Integrity / Flips / Shards / Exit run`、NEXT 卡片、Run stats、Legend 11 条、键盘提示、棋盘 aria 全英文；通关后 `SECTOR CLEAR / Sector 01 cleared / Pick a module before the next sector · integrity +1 / Choose a module / Press Enter / Space to choose a module`；模块面板 `Equip a module` 与 `Hunter Protocol / Data Greed / Stabilizer` 名称与描述；面板打开时切中文再切回英文，面板保持打开且 HUD / 清层 / 模块文案即时往返；选模块后横幅 `TUTORIAL 02 · Flips & Glitches`、模块栏 `Hunter Protocol`；390×844 英文游戏页 `scrollWidth = 390`（HUD、NEXT、Flip 键、D-pad 正常），阻挡提示 `Wall ahead`，控制台无报错。
+
+### 下一步
+
+- **C3 第 3 步**：`#screen-result` 静态与动态文案、回放控制条与 `formatReplayFrame`、`core/rating.ts` 拆解与 `ui/share.ts` 文案、渲染器浮字（传送 / 联动开启 / 出口解锁 / 缓冲 / 击破 / 分裂 / 湮灭 / 抵消）、英文完整流程 E2E 与截图，完成后勾选 C3。
+
+## 2026-12-23 · C3 英文界面（第 1 步）— i18n 引擎、语言切换与标题 / 帮助 / 弹窗双语
+
+### 做了什么
+
+- **多语言核心 `src/content/strings.ts`**：定义 `Language = 'zh' | 'en'`、`LanguagePreference = 'auto' | Language`，约 100 个文案键的 `STRINGS` 字典（`doc` / `topbar` / `toast` / `title` / `help` / `settings` / `confirm` 分组）；纯函数 `t(lang, key, vars?)`（`{name}` 占位符插值）、`resolveLanguage(preference, languages)`（`auto` 取首选语言：`zh*` → 中文、其余 → 英文、空列表 → 中文）、`htmlLang`（`zh-CN` / `en`）、`nextLanguage`、`localized(lang, zh, en)`、`isLanguagePreference`。
+- **静态 DOM 应用 `src/ui/i18n.ts`**：`applyI18n(root, lang)` 遍历 `data-i18n`（textContent）、`data-i18n-html`（受控静态 HTML，用于含 `<b>` / `<code>` / `<kbd>` 的段落）、`data-i18n-aria`、`data-i18n-placeholder`、`data-i18n-title`。
+- **设置与语言偏好**：`Settings` 新增 `language: 'auto' | 'zh' | 'en'`（默认 `'auto'`，`normalizeSave` 白名单校验并兼容旧存档）；`settings` 循环类型改为 `ToggleSetting = Exclude<keyof Settings, 'language'>`，避免把语言当布尔开关。`App` 构造时用 `navigator.languages` 解析 `auto`；新增顶栏 `#lang-btn`（中文界面显示 `EN`，英文界面显示 `中文`，带本地化 aria-label），`toggleLanguage()` 切换、持久化明确语言并重新 `applyLanguage()`（同步 `<html lang>`、`document.title`、data-i18n 文案、帮助按钮与音效按钮），标题页时重建 `renderTitle()`（日历 / 试炼 / 成就 / 续玩摘要）。
+- **双语范围（第 1 步）**：`index.html` 的顶栏、标题页（英雄区、规则芯片、继续上局、每日 / 自由卡片、日历、成就、试炼、页脚提示）、帮助页全部说明（3 步、11 条棋盘图例、形状编码、两种回路、5 个模块、操作 / 触屏 / 回放）、设置弹窗 4 个开关与关闭按钮、退出确认弹窗；`App.renderTitle / renderTrials / renderDailyCalendar / renderAchievements / toggleSound / updateSoundButton / showScreen` 全部改用 `t()` 与 `localized()`；`TrialDef` 增加 `nameEn / briefEn`、`AchievementDef` 增加 `nameEn / descriptionEn`（中文原字段不变，既有调用与测试兼容）；`formatMonthDay` / `formatDayLabel` 增加 `lang` 参数（英文月份缩写 `Dec` / `Dec 19`，非法月份回退原数字）；标题页动态 aria-label 与日历状态文案本地化。
+- **响应式**：390px 宽度下 4 个按钮在英文下会溢出，`@media (max-width: 600px)` 让 `.topbar` 可换行、`.top-actions` 右对齐，并略收紧移动端品牌 / 按钮字号与间距——中文保持单行（59px），英文自动折成两行（99px），两者 `scrollWidth = 390`。
+- **测试与体积**：新增 `tests/strings.test.ts` 2 项；更新 `tests/progress.test.ts` / `storage.test.ts`（`language` 默认 / 合法 / 非法 / 往返）、`daily.test.ts`（英文月份）、`trials.test.ts` / `achievements.test.ts`（英文字段非空且唯一）；`vite.config.ts` 覆盖率采集纳入 `src/content/**`；Playwright 配置固定 `locale: 'zh-CN'` 保持既有中文断言，并新增 `PARITY//01 language`（`locale: 'en-US'`）用例验证默认英文、切中文持久化、再切英文持久化。因双语字典使 JS / 单文件超出原预算，显式上调 `scripts/size-budget.json` 至 JS 160 / 52 KB、CSS 56 / 12 KB、单文件 260 / 74 KB（为 C3 第 2–3 步留约 10% 余量）。README、`ARCHITECTURE.md`、`ROADMAP.md`（C3 标记 `[~]` 并列出剩余步骤）、`CHANGELOG.md`、`CLAUDE.md` 同步。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 C3，并明确建议分 2–3 天：先把「字典 + 语言偏好 + 静态 / 动态切换机制 + 顶栏入口 + 从标题页可达的全部页面（标题、帮助、设置 / 退出确认）」做成完整可用的垂直切片，游戏内 HUD / 结算 / 核心内容名称在后续步骤沿用同一套机制接入，避免一次性改动过大。
+- `auto` 作为默认偏好而不是在 `normalizeSave` 里读 `navigator`：保持 `core` 纯函数；`resolveLanguage` 由 `App` 调用并可在单测中直接验证。浏览器语言为 `zh*` 时中文，其余语言先用英文兜底；用户手动切换后持久化为明确 `zh` / `en`，不再随系统语言变化。
+- 静态节点用 `data-i18n*` 而不是重写整页模板：保留现有 HTML 结构与可访问性属性；含内联 `<b>` / `<code>` / `<kbd>` 的说明用受控的 `data-i18n-html`，文案来自打包内的静态字典而非用户输入。动态内容通过 `t()` + `localized()`，英文月份放在 `core/daily.ts` 的纯函数参数中，保持确定性。
+- 中英文内容实体（试炼 / 成就）先加并列的英文默认字段而不是把 `name` 改为对象：核心与分享 / 测试对中文字段的既有引用保持不变，UI 按当前语言选择，后续模块 / 教学 / 评级可沿用同一模式。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **213 项**单元测试全绿；覆盖率语句 94.13%、分支 89.85%、函数 96.41%、行 97.11%（`content/strings.ts` 语句 / 函数 / 行 100%、分支 95.45%）。
+- `npm run build && npm run size`：`play.html` 231.2 KB（gzip 64.6 KB）；体积预算 3/3 通过——JS 135.7 / 43.5 KB（85% / 84%）、CSS 50.0 / 10.4 KB（89% / 86%）、单文件 231.2 / 64.6 KB（89% / 87%），累计 gzip 118.4 KB。
+- `npm run test:e2e`：**16 项**全部通过（45.3s）；新增语言用例确认 `en-US` 浏览器首次打开为英文（`<html lang="en">`、Daily Run / Free Run、Twin Gates、`0 / 8 unlocked`、Settings / Ambient audio / Done、Learn the loop in three steps、Start today's run），点击 `#lang-btn` 切到中文并写入 `settings.language = 'zh'`、刷新保持，再切回英文持久化 `'en'` 并刷新保持；其余 15 项中文用例在 `locale: 'zh-CN'` 下全部保持通过。（本地 E2E 因端口 4174 存在其他会话遗留的 Vite preview 触发项目锁，使用 `--bypass-lock` 单独启动 4173 预览后运行，未动遗留进程。）
+- 浏览器实测（开发服务器）：1280×800 中文标题页 / 英文标题页（动态续玩摘要 `Trial 05 · Zero-One Finale · Sector 01 / 01 · Score 0`、试炼 `Twin Gates`、成就 `First Stable`、日历 `No runs yet`、页脚提示、`Sound Off` / `Settings` / `How to play`）；设置弹窗英文 4 行（561px 高）与 `Done`；帮助页英文全部段落 / 图例 / 模块 / 操作、`<code>\</code>` 转义正确、无未翻译键残留；退出确认弹窗 `Abort this run?` / `Keep playing` / `Exit run`；390×844 中文顶栏单行 59px、英文顶栏两行 99px，均无横向溢出（`scrollWidth = 390`），英文帮助页无溢出；控制台无报错。游戏内与结算界面目前仍为中文（已写入文档与路线图剩余步骤）。
+
+### 下一步
+
+- **C3 第 2 步**：本地化 `#screen-game` 静态标记与 `app.ts` 动态文案（HUD 标签、提示 / toast、清层与模块选择、横幅、教学 / 主题名称），并为 `MODULES` / 教学 / 评级拆解 / 分享 / 回放步骤提供英文（沿用 `nameEn` 或 `Localized` 字段）。
+- **C3 第 3 步**：结算页静态与动态文案、渲染器浮字、英文完整流程 E2E 与截图，完成后勾选 C3。
+- 当前 `Unreleased` 包含 B4、D3、C2、A4、E1、D5、B5、A5、E2、E3、A6 与 C3 第 1 步共 12 项；v0.4.0 已发布，建议 C3 收尾后切 `release/v0.5.0`。
+
+## 2026-12-23 · A6 手作教学层 — 每日 / 自由模式前两扇区固定教学图
+
+### 做了什么
+
+- **固定教学图 `src/core/tutorial.ts`**：新增 `TUTORIAL_FLOORS`（2 张 9×9 手作地图）、`TUTORIAL_FLOOR_COUNT`、`tutorialForFloor(floorNumber)` 与 `tutorialFloorFor(floorNumber)`（第 1–2 层每次构建一份全新的 `FloorState` 并将 `index` 设为层号，其余层返回 `null`）。
+  - 第 1 扇区「闸门与干扰区」：起点在下中，出口在左上；2 扇闸门（0 / 1）+ 左下封闭干扰区口袋（`x` / `y` 两格，入口是校验位）+ 2 校验位 + 2 数据核 + 2 电容格，无敌人。最优清层 15 步、0 失血。
+  - 第 2 扇区「翻转与故障体」：起点左上、出口左下；1 只故障体 + 2 扇闸门 + 2 格干扰区 + 2 校验位 + 2 数据核 + 2 电容格；最优解必须用一次原地翻转，按真实规则规划可在首回合用「原地翻转 → 同形态击破」无伤清层（15 步、1 次翻转、击破 1）。
+- **共用解析器 `src/core/floor-map.ts`**：把原 `trials.ts` 内的 ASCII 地图 DSL 解析逻辑抽为 `buildFloorFromMap(map, { label, index })`，支持全部图块字符并保留原错误文案（`Trial "<id>" ...` 由 `label` 拼接）；`core/trials.ts` 的 `buildTrialFloor` 改为调用它，`core/tutorial.ts` 传 `label: "教学层 N"`。
+- **规则接入 `src/core/rules.ts`**：新增 `buildFloorFor(mode, seed, floorNumber)`——每日 / 自由模式第 1–2 层取 `tutorialFloorFor`，第 3 层起（以及试炼模式的非首层路径）继续调用 `generateFloor(seed, floorNumber)`；`createRun` 与 `advanceFloor` 统一走该入口。生成器 `generator.ts` 本身未改动，30 种子 × 6 层零兜底质量测试不变。
+- **界面与文档**：`App.showFloorBanner` 对每日 / 自由模式第 1–2 层显示 `TUTORIAL 01 · 闸门与干扰区` / `TUTORIAL 02 · 翻转与故障体`（试炼横幅与主题代码逻辑不变）；帮助页「两种回路」卡片补充「教学扇区」说明；README（玩法、两种模式、步数预算改为 15 枚 = 165 步、项目结构、平衡报告说明）、`docs/ARCHITECTURE.md`（数据模型、`advanceFloor` 取层、生成流程、横幅、测试清单）、`docs/ROADMAP.md`、`CHANGELOG.md`、`CLAUDE.md` 同步。
+- **测试**：新增 `tests/tutorial.test.ts` 6 项（元数据与 9×9 边界 / 确定性新对象 / 教学元素 / 零失血可解且第 2 层最优路径含 `wait` / 真实规则规划无伤通关并击破故障体 / 每日与自由前两层替换为教学图、第 3 层等于 `generateFloor(seed, 3)` 且试炼不受影响）；更新 `tests/generator.test.ts`（前两层固定教学图、第 3 层起随日期种子变化）、`tests/resume.test.ts`（非法出口校验坐标由 `(1,1)` 改为 `(2,1)`，避开教学图出口）、`e2e/game.desktop.spec.ts`（每日 6 层校验位 `14/14` → `15/15`）。
+
+### 为什么这样做
+
+- 路线图推荐顺序中 C3 英文界面需要 2–3 天拆分，A6 规模适合单次会话；且今日早间 E3 已合入（PR #30），本次定时迭代继续完成下一项。
+- 前两层固定为教学图，让新玩家依次认识「落点形态 → 闸门 → 干扰区」与「原地翻转 → 故障体同号击破」，不再在首层直接面对随机传送门与干扰；第 3 层起沿用原有种子派生（`deriveSeed(seed, "floor:<n>:<attempt>")`），既有第 3–6 层地图完全不变。
+- 抽共用解析器而不是复制一份：试炼与教学层共用同一套图块 DSL，后续调整字符或校验时只需改一处；错误文案通过 `label` 参数保持兼容，原有试炼解析测试无需修改。
+- 第 1 扇区的干扰区做成由校验位把守的封闭口袋：既能让玩家直观看到干扰区与「同号 −1」规则，又保证自由模式失败流程（`planGameOver`）在首层必然先拾取校验位再踩干扰区，从而仍得到正分并验证「新纪录」路径（`score 50`）。
+
+### 怎么验证的
+
+- `npm run check`：Prettier、ESLint（零警告）与类型检查通过；20 个测试文件 / **211 项**单元测试全绿；覆盖率语句 94.06%、分支 89.68%、函数 96.31%、行 97.08%（门槛 90 / 85 / 90 / 90）；生成器 30 种子 × 6 层零兜底全部可解保持通过。
+- `npm run build` + `npm run size`：单文件 `play.html` 202.9 KB（gzip 54.5 KB，预算 220 / 62 KB，92% / 88%）；JS 112.3 / 34.2 KB（94% / 90%）、CSS 49.9 / 10.3 KB（89% / 86%），3/3 通过。
+- `npm run test:e2e`：15 项全部通过（含每日 6 层通关与回放、自由模式首层失败结算与回放、移动端点击 / 翻转 / 滑动、`file://` 离线单文件）。
+- 浏览器实测（生产构建 + 无头 Chromium）：1280×800 下第 1 / 2 层横幅分别显示 `TUTORIAL 01 · 闸门与干扰区` 与 `TUTORIAL 02 · 翻转与故障体`，帮助页包含「教学扇区」说明；390×844 下横幅与棋盘完整显示；两处横向溢出均为 0，控制台零报错；截图确认教学图图块、形状编码与图例渲染正常。
+
+### 下一步
+
+- 推荐顺序下一项：C3 英文界面（i18n，抽出 `src/content/strings.ts` 与顶栏语言切换，建议拆 2–3 天）；随后 C4 PWA / 离线可玩、D6 升级 TypeScript 7（等 typescript-eslint 支持）。
+
+## 2026-12-23 · E3 可选环境音 — 低频 WebAudio pad，默认关闭
+
+### 做了什么
+
+- **环境音合成器 `src/audio/ambient-music.ts`**：新增 `AmbientMusic` 与纯函数 `ambientChord(theme)` / 常量 `AMBIENT_MASTER_GAIN = 0.05`、`AMBIENT_VOICE_GAINS = [0.55, 0.36, 0.28, 0.14]`。四组扇区主题各有独立低频四音和弦（深空 A1/E2/A2/E3、紫晶 B♭1/F2/B♭2/F3、翡翠 G1/D2/G2/D3、熔金 C2/G2/C3/G3），未知主题回退深空。
+- **音色与生命周期**：使用**独立的 `AudioContext` 与主增益**（与 `Sfx` 完全分离，音效开关不影响环境音）；首次手势 `unlock()` 且仅当 `ambient` 已开启时创建上下文，搭建 420 Hz 低通滤波器、0.045 Hz / ±110 Hz 慢速扫频 LFO 与 4 个声部（正弦 / 三角主振荡器 + 一架失谐 ±5 音分的正弦副振荡器，汇入低通），主增益由 0 用 `setTargetAtTime` 淡入；`setEnabled(false)` 淡出并在 600ms 后挂起上下文，再次开启恢复并淡入；`setTheme` 以 0.8s 时间常数平滑滑向新和弦。所有 WebAudio 调用包在 try/catch 中，音频失败不影响游戏。
+- **设置与存档**：`Settings` 新增 `ambient: boolean`，`defaultSave` 默认 `false`；`normalizeSave` 校验布尔值（非布尔 / 旧存档回退 `false`）；设置面板 `#settings-dialog` 在「音效」下新增「环境音」开关行（`#setting-ambient` / `#setting-ambient-label`），说明「默认关闭；与音效开关独立，首次操作后淡入」。
+- **App 接入**：新增 `App.music = new AmbientMusic()` 与 `unlockAudio()`（同时调用 `sfx.unlock()` 与 `music.unlock()`），替换所有原 `sfx.unlock()` 调用点（按钮点击、`onActivity` 首次手势、设置项变更）；`applySettings` 同步 `music.setEnabled(ambient)`；`updateSetting` 开启环境音时调用 `unlockAudio()`；`updateGameUi` 调用 `music.setTheme(runTheme(state).id)`（试炼使用试炼主题），`showTitle` 恢复 `space`。
+- **测试与文档**：新增 `tests/ambient-music.test.ts` 3 项（四组主题和弦长度 / 升序 / 频段 / 互异、未知主题回退、低音量与声部增益递减）；更新 `tests/progress.test.ts` 与 `tests/storage.test.ts` 的 `settings` 断言（含 `ambient` 默认值、合法值与非法值回退、读写往返）；桌面 E2E 设置面板用例扩展为四项开关（验证环境音默认关闭、与音效独立开启、保存与刷新保持、恢复默认）。README、`ARCHITECTURE.md`、`ROADMAP.md`、`CHANGELOG.md`、`CLAUDE.md` 同步。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 E3：为长时间解谜提供可选的氛围层，但默认关闭、不打扰只想听提示音的玩家；因此环境音必须独立于音效开关（独立 `AudioContext`，互不静音），且遵守浏览器自动播放策略——`ambient` 保存为开启时也要等到首次手势才创建上下文并淡入。
+- 用「一个和弦 + 慢 LFO + 失谐副振荡器」而非节拍：回合制解谜节奏由玩家决定，固定节拍容易与操作脱节；低频 pad 更耐听且资源占用低（8 个振荡器 + 1 个 LFO，全部为 WebAudio 原生节点，无定时器循环）。
+- 和弦复用现有 `SectorThemeId`（`runTheme(state)` 已统一试炼与扇区主题），每层切换主题时平滑滑音，不新增额外配置状态；`ambient` 字段只加在 `Settings`，不改 `RunState`，旧存档与续玩快照无需迁移。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；19 个测试文件 / **205 项**单元测试全绿；覆盖率语句 94.01%、分支 89.7%、函数 96.23%、行 97.05%。
+- `npm run build && npm run size`：`play.html` 201.8 KB（gzip 54.1 KB）；体积预算 3/3 通过——JS 111.6 / 33.9 KB（93% / 89%）、CSS 49.9 / 10.3 KB（89% / 86%）、单文件 201.8 / 54.1 KB（92% / 87%），累计 gzip 98.3 KB。
+- `npm run test:e2e`：**15 项**全部通过（41.7s）；设置面板用例验证环境音默认未勾选、开启后与关闭的音效共存（`{ sound: false, ambient: true, ... }`）、刷新后保持开启、关闭并恢复默认；其余每日 6 层、试炼、回放、离线单文件等用例保持通过。
+- 浏览器实测（开发服务器，检查 `window.__parityApp.music`）：桌面 1280×800 设置面板 4 行（高 544px，top 128 / bottom 672）；默认 `ambient=false`、无 AudioContext；勾选环境音后 `ctx.state = running`、4 声部、主增益从 0 淡入至 0.0493→0.05；随后关闭音效，`sfx.enabled=false` 而环境音仍 `running`；进入「零一终局」试炼（紫晶主题）后 `music.theme = violet`，声部频率在 1.6s 内滑向 `58.2 / 87.21 / 116.41 / 174.41`；关闭环境音后 900ms 内 `ctx.state = suspended`、增益 0.0003；保存 `ambient=true, sound=false` 刷新后，手势前 `ctx=null`（未自动播放），点击后创建上下文并淡入至 0.0499，`sfxEnabled` 保持 false。390×844 设置面板 354×561px（top 141 / bottom 703），无横向溢出（`scrollWidth = 390`），四行与开关显示正常；控制台无报错。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**C3** 英文界面（i18n）→ **A6** 手作教学层 → **C4** PWA / 离线可玩 → **D6** 升级 TypeScript 7。
+- 当前 `Unreleased` 包含 B4、D3、C2、A4、E1、D5、B5、A5、E2、E3 共 10 项；v0.4.0 已发布，体量已足够，建议近期切 `release/v0.5.0`。
+
+## 2026-12-23 · E2 试炼模式（手作关卡） — 5 张固定小地图与本地最佳
+
+### 做了什么
+
+- **试炼核心 `src/core/trials.ts`**：定义 `TRIALS`（5 张手作小地图，各自带 `TrialId`、索引、名称、简介、固定种子、扇区主题与字符地图）——双闸初试 7×7（两扇闸门 + 一次翻转）、干扰回廊 7×7（干扰区 / 电容 / 校验位与故障体）、相位跃迁 7×7（传送门连跳）、联动闸室 9×9（压力板 + 联动闸门 + 校验位）、零一终局 9×9（综合机关 + 哨兵）；`buildTrialFloor(trial)` 地图 DSL 解析器支持全部图块字符（`S E # . 0 1 x y c d a m g h s t p q 2 3 4 5 L M K N k n`），校验尺寸、行宽、未知字符、起点 / 出口与至少一枚校验位；`trialFlipsUsed(state)` 统计本层消耗的原地翻转；`runTheme(state)` 为试炼返回试炼主题、其余模式走 `sectorThemeFor(floorNumber)`；`isTrialId` / `trialById` 查询辅助。
+- **模式与规则**：`Mode` 新增 `'trial'`、`RunState` 新增 `trialId: TrialId | null`；`targetFloorsFor('trial') === 1`；`createRun({ mode: 'trial', trialId })` 用试炼种子与 `buildTrialFloor` 直接建局（单层目标、无强化模块），非法 `trialId` 回退第一张。
+- **进度与存档**：`Progress.trials: Partial<Record<TrialId, TrialRecord>>`（`{ bestSteps, bestFlips }`），`applyRunResult` 仅试炼通关时按最小值更新；`normalizeSave` 按已知 `TrialId` 白名单逐项校验并兼容旧存档；`defaultSave` 增加 `trials: {}`。
+- **续玩 / 回放 / 分享 / 成就**：`normalizeRunState` 接受 `trial` 模式（`trialId` 合法、`dayKey` 为 `null`、`targetFloors === 1`），旧快照缺 `trialId` 补 `null`；`isResumable` 试炼与自由模式始终可续；`replayRun` 传入 `trialId`，`formatReplayFrame` 为试炼输出「起点 · 试炼」「试炼完成」「试炼通过 · 结算」「试炼中断」；`buildShareText` 为试炼输出专属 3 行文案；`earnedAchievements` 的 `first-stable` 仅限每日通关（试炼通关不解锁），通用清层 / 击破类成就照常计入。
+- **界面（`ui/app.ts` / `index.html` / `styles.css`）**：标题页底部新增「试炼模式」区域（`#trials-list`，5 张 `.trial-card`：`TRIAL 0N` + 名称、简介、本地最佳步数 / 翻转或「尚未通过」、开始试炼 / 再次挑战，已通关带 `data-cleared`）；新增 `beginRun` 统一开局、`startTrial(trialId)`；HUD 显示「试炼模式」胶囊（`.is-trial`）与 `试炼 0N · 名称`，棋盘 `aria-label` 为试炼名；清层面板 `TRIAL CLEAR · 试炼完成`；结算页新增 `#result-trial`（本次 / 最佳步数与翻转，刷新最佳加 `is-new` 与「新纪录」），隐藏评级、种子与模块区，主按钮「再试一次」；渲染器与 HUD 主题改用 `runTheme(state)`；移动端压缩顶栏间距与主题标签字号，修复 390px 下试炼标题溢出。
+- **体积预算**：因试炼内容导致 JS / 单文件逼近原预算上限，在 `scripts/size-budget.json` 显式上调为 JS 120 / 38 KB、CSS 56 / 12 KB、单文件 `play.html` 220 / 62 KB（保留约 10% 余量）。
+- **测试与文档**：新增 `tests/trials.test.ts` 12 项（元数据、全部图块解析与非法地图、建局、主题与翻转统计、5 关真实可通关、回放 / 分享、最佳成绩合并与归一化、续玩校验、成就边界）；更新 `tests/helpers.ts` / `progress.test.ts` / `storage.test.ts` / `sector-theme.test.ts`；E2E 新增试炼通关并记录最佳成绩的桌面用例（15 项）；README、`ARCHITECTURE.md`、`ROADMAP.md`、`CHANGELOG.md`、`CLAUDE.md` 同步。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 E2：给游戏补一组不依赖随机生成、可反复刷最优解的手作关卡，既适合新玩家分步认识机关，也给老玩家「最少步数 / 最少翻转」的挑战目标。5 张图分别对应闸门、干扰区 / 电容 / 故障体、传送门、压力板联动与综合机制，难度递进。
+- 试炼作为独立 `Mode` 而不是自由种子特例：单层目标、无模块、主题可单独指定，进度记录与分享 / 回放 / 续玩校验都有清晰的模式分支；`buildTrialFloor` 复用同一套规则状态，手作地图也要通过真实 `applyAction` 规划验证可通关。
+- `runTheme(state)` 把「当前主题」从纯层号查找提升为状态驱动，避免渲染器与 UI 在试炼里各自判断；`trialFlipsUsed` 用初始翻转数减剩余翻转数，简单且不额外记录状态。
+- 体积预算显式上调而不是压缩试炼内容：试炼新增的 5 张地图、解析器与卡片/结算 UI 属于真实功能增量；上调后三项仍保持约 10% 余量，继续由 CI 的 `build` 检查守门。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；18 个测试文件 / **202 项**单元测试全绿；覆盖率语句 94.01%、分支 89.68%、函数 96.23%、行 97.05%（`core/trials.ts` 语句 / 函数 / 行 100%、分支 97.95%）。
+- `npm run build && npm run size`：`play.html` 198.8 KB（gzip 53.3 KB）；体积预算 3/3 通过——JS 109.1 / 33.1 KB（91% / 87%）、CSS 49.9 / 10.3 KB（89% / 86%）、单文件 198.8 / 53.3 KB（90% / 86%），累计 gzip 96.7 KB。
+- `npm run test:e2e`：**15 项**全部通过（47.8s）；新增试炼用例用规划器打通「双闸初试」，核对 5 张卡片、HUD「试炼模式」「试炼 01 · 双闸初试」、`TRIAL CLEAR · 试炼完成`、结算 `#result-trial` 本次 / 最佳成绩与「新纪录」、种子与模块行隐藏、「再试一次」、存档 `progress.trials.gates` 与返回标题后的 `data-cleared` / 最佳文案 / 「再次挑战」；原每日 6 层、回放、存档、日历、设置与离线单文件用例全部保持通过。
+- 浏览器实测（开发服务器）：1280×800 标题页试炼区 5 卡片无横向溢出（scrollWidth 1270 / 1280）；点击「双闸初试」进入试炼，HUD 显示「试炼模式」「试炼 01 · 双闸初试」「深空 · SPACE」，按真实动作序列 9 步 / 1 次翻转通关，弹出 `TRIAL CLEAR · 试炼完成`；结算页显示 `TRIAL 01 · 双闸初试`、「试炼通过」、本次 / 最佳 9 步 1 翻转与「新纪录」、得分 550，种子与模块区隐藏，按钮为「再试一次 / 重放本局 / 复制战绩 / 返回标题」；返回标题后卡片显示「最少步数 9 · 最少翻转 1」与「再次挑战」，存档 `progress.trials.gates = { bestSteps: 9, bestFlips: 1 }`；试炼 05「零一终局」紫晶主题棋盘渲染正常；390×844 标题页试炼卡片两列无横向溢出（scrollWidth 390，卡片宽 162px），试炼 05 游戏顶栏在样式微调后无溢出（主题标签右缘 345）；控制台无报错。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**E3** 可选环境音 → **C3** 英文界面（i18n）→ **A6** 手作教学层 → **C4** PWA / 离线可玩 → **D6** 升级 TypeScript 7。
+- 当前 `Unreleased` 包含 B4、D3、C2、A4、E1、D5、B5、A5、E2 共 9 项；v0.4.0 已发布，当前内容量足以切 `release/v0.5.0`，建议下次或近期择机发布。
+
+## 2026-12-22 · A5 一次性压力板与联动闸门 — 踩下开关，永久开路
+
+### 做了什么
+
+- **新图块与事件（`core/types.ts`）**：`TileType` 新增 `plate` 压力板与 `shutter` 联动闸门；`Tile` 新增 `linkId`（1 起编号）、`pressed`（压力板已按下）、`open`（联动闸门已开启）；`BlockReason` 新增 `'shutter'`；`GameEvent` 新增 `platePressed { pos, linkId, opened: Pos[] }`。
+- **规则（`core/rules.ts`）**：压力板与形态无关，落入（移动或原地翻转）即永久按下（一次性），把同 `linkId` 的全部联动闸门永久置为 `open=true` 并发出 `platePressed`；关闭的联动闸门像墙一样挡住玩家移动（`blocked: shutter`）与故障体寻路（`enemyPath`），并阻挡哨兵视线（`hasLineOfSight`），开启后可通行、可透视；分裂体子体不生成在联动闸门格（压力板可生成）。`previewMove` 新增 `pressesPlate` / `opensLinkId`；哨兵与故障体在开启闸门后恢复正常行为。
+- **求解器（`core/solver.ts`）**：状态编码扩展为 `(格子, 形态, 校验位掩码, 剩余翻转, 联动闸门位掩码)`——每个不同 `linkId` 占 1 位（最多 2 组 → 状态 ×4）；关闭联动闸门在对应位未置位时不可进入；落在压力板（移动或原地翻转）置位同编号；初始 `pressed=true` 的压力板与 `open=true` 的闸门同样生效。生成器 30 种子 × 6 层仍 100% 可解且 0 兜底。
+- **生成器（`core/generator.ts`）**：`floorParams.plates` 为第 3–5 层 1 组、第 6 层起 2 组（第 1–2 层不出现，前两层随机序列与每日开局保持稳定）。每组 1 块压力板（距起点 / 出口 ≥ 2、彼此间隔 ≥ 3）配 2 扇同编号联动闸门（优先贴墙 `wallNeighbors ≥ 2`，依次放宽到 ≥ 1 / 0；与压力板及其它闸门间隔 ≥ 2）；初始 `pressed=false` / `open=false`，放不下整层重试。
+- **续玩、楼层视图与平衡报告**：`normalizeRunState` 校验压力板 / 联动闸门的 `linkId` 与 `pressed` / `open` 字段并拒绝串用；`floor-view.ts` 新增字符 `L/M` 压力板、`K/N` 关闭 / `k/n` 开启联动闸门及统计；`simulate.ts` 新增 `avgPlates` 列与兜底识别；`tests/helpers.ts` 地图 DSL 同步新字符。
+- **渲染与音效**：`drawPlate`（圆角底座 + 内垫 + 向下箭头 + 编号，按下后点亮并带脉动）、`drawShutter`（关闭为三道水平卷帘叶片 + 编号圆徽，开启后叶片收起到上下边缘、保留虚线导轨与变暗徽章）；新语义色 `COLORS.linked` / CSS `--linked` `#9fc2ff`（高对比 `#d5e4ff`）。下一步会踩下未按下的压力板时，`drawHints` 用联动色描边压力板与同编号所有关闭闸门并用虚线相连；`platePressed` 事件在压力板与每扇开启的闸门处播放扩散环 / 粒子与「联动开启」飘字；`SfxName` 新增 `plate`（机械闷响 + 上行音阶）并映射 `platePressed`；`App.processUiEvents` 新增 `shutter` 阻挡提示「联动闸门关闭中 — 先找到同编号的压力板」。
+- **图例与文档**：侧栏图例与帮助页新增「压力板 / 联动闸门」条目（`.glyph-plate` `▾` / `.glyph-shutter` `☰`）；README、`ARCHITECTURE.md`、`ROADMAP.md`、`CHANGELOG.md`、`CLAUDE.md` 同步。
+- **E2E 规划器升级（`e2e/helpers.ts`）**：`stateKey` 记录每块压力板 / 每扇联动闸门的状态；原启发式在新增联动世界状态后导致每日第 6 层超过 40k 次展开无法通关；改为「玩家 + 出口 + 未收集校验位的最小生成树」下界，边权用考虑墙体、闸门开关与压力板的松弛最短路（BFS 距离场 + 最多 2 组联动的前缀递归），且收集校验位时启发式平滑下降。每日 6 层离线规划从 10–15 秒降到约 0.8 秒。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 A5：增加一种「改变地图连通性」的解谜元素。把压力板做成一次性、形态无关的触发开关，玩家踩上就永久打开同编号联动闸门；关闭的闸门兼作障碍与哨兵视线遮挡，让「先绕去踩板还是硬闯」成为新的路线决策。
+- 压力板不绑定形态，与出口、校验位一致作为「到达即结算」类图块，避免与闸门 / 干扰区 / 电容 / 传送门全都形态化的认知负担；编号 1 / 2 同时显示在板面与闸门上，配合下方配对圆点式的视觉语言。
+- 求解器扩展位掩码而不是把闸门当成静态墙：保证生成器只产出确实可解的楼层；`pressed` / `open` 直接保存在图块上（与电容 `spent` 一致），续玩快照天然持久化，只需补字段校验。
+- E2E 规划器的失败暴露了原启发式的问题：`剩余校验位数量 × 常数` 让「收集校验位」反而显著抬高启发值，形成局部极小；MST 在度量空间中对删点单调不增，配合墙体 / 联动感知的松弛距离，既保持可采纳性（下界）又平滑引导收集顺序。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；17 个测试文件 / **189 项**单元测试全绿；覆盖率语句 93.54%、分支 88.89%、函数 96.05%、行 96.77%（新增 13 项：规则 8、求解器 5，并更新生成器 / 续玩 / 楼层预览 / 模拟断言）。
+- `npm run build && npm run size`：`play.html` 186.0 KB（gzip 50.2 KB）；体积预算 3/3 通过——JS 100.5 / 30.6 KB（91% / 90%）、CSS 47.0 / 9.9 KB（90% / 83%）、单文件 186.0 / 50.2 KB（93% / 90%），累计 gzip 90.8 KB。
+- `npm run report`：30 种子 × 6 层 → 可解率 100%、兜底 0、失血样本 8.3%；第 1→6 层平均步数 14.9 → 29.9、平均翻转 0.2 → 1.3、平均失血 0.00 → 0.27；每层压力板数量精确为 0 / 0 / 1 / 1 / 1 / 2。`npm run floor -- --seed 123 --floor 4` 正确显示 `L` 压力板与 `K` 闸门并给出可解路径。
+- `npm run test:e2e`：**14 项**全部通过（45.2s）；每日 6 层真实键盘通关在含压力板 / 联动闸门的新地图上完成，验证成就、回放、存档、日历、设置与离线单文件均不受影响。
+- 浏览器实测（开发服务器，种子 7 自由模式第 6 层 11×11，2 组联动）：截图确认关闭闸门（三叶片 + 编号 2/1）与压力板（箭头 + 编号）；玩家移动到 (7,7) 时，下一步踩向 (8,7) 的 1 号压力板，画面用联动色描边压力板并用虚线连接同编号 (8,1) 与 (7,9) 两扇关闭闸门；实际执行右移后 `pressed=true`，该两扇闸门 `open=true` 并呈现收叶开启态，2 号闸门仍保持关闭；侧栏图例与帮助页新增条目渲染正常；1280×800 与 390×844 均无横向溢出，控制台无报错。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**E2** 试炼模式 → **E3** 可选环境音 → **C3** 英文界面（i18n）→ **A6** 手作教学层 → **C4** PWA / 离线可玩。
+- 当前 `Unreleased` 包含 B4、D3、C2、A4、E1、D5、B5、A5 共 8 项；v0.4.0 已发布，体量已足够，建议后续择机切 `release/v0.5.0`。
+
+## 2026-12-22 · B5 成就系统 — 8 项本地成就与解锁展示
+
+### 做了什么
+
+- **成就核心 `src/core/achievements.ts`**：定义 8 项本地成就——`first-stable` 初次稳定（首次通关每日 6 扇区）、`flawless-floor` 一尘不染（零损伤清除一个扇区）、`zero-flip-floor` 零翻转（不消耗原地翻转清除一个扇区）、`hunter-20` 故障克星（累计击破 20 个敌人）、`streak-7` 七日不断（每日连续完成 7 天）、`deep-free` 深潜者（自由回路抵达第 7 扇区）、`grade-s` S 级回路（每日获得 S 评级）、`iron-run` 钢铁回路（每日 6 扇区全部无伤）；阈值集中在 `BALANCE.achievements`。`earnedAchievements(progress, state)` 为纯函数：零翻转清层按 `floorLog[].steps` 把 `actions` 切成每层片段并检查不含 `wait`（旧快照缺 `actions` 时跳过该层，避免误判）；提供 `isAchievementId` / `achievementById` 供归一化与界面查询。
+- **存档扩展 `core/progress.ts`**：`Progress` 新增 `bestFreeFloor`、`totalKills` 与 `achievements: AchievementId[]`。`applyRunResult` 在原有成绩合并之外累计 `totalKills`（所有模式）与 `bestFreeFloor`（自由模式），随后调用 `earnedAchievements(next.progress, state)` 并把尚未拥有的成就按名册顺序幂等追加；`normalizeSave` 对计数取非负整数、对成就数组做白名单过滤与去重，旧存档缺失字段自动补 `0 / 0 / []`。
+- **界面**：标题页自由模式卡片下方新增可折叠「成就」卡片（`#achievements`，摘要 `#achievements-meta` 显示「N / 8 已解锁」，展开为 `#achievements-list` 双列 8 项徽章：已解锁带 `is-unlocked` / `data-unlocked="true"` 并以黄绿高亮，未解锁保持暗色但仍展示名称与条件作为目标指引）；结算页在评级下方新增 `#result-achievements`，展示本局新解锁的成就徽章（`NEW ACHIEVEMENTS · 新解锁`）。`App.recordResultIfNeeded` 比较 `applyRunResult` 前后的成就集合得到 `newAchievements`，`renderAchievements` 在每次返回标题时重建卡片。
+- **样式**：`.achievements-card` 玻璃卡片与折叠摘要、`.achievements-list` 双列网格、`.achievement-item` / `.achievement-glyph` / `.achievement-text` 的锁定与解锁状态，以及结算徽章 `.result-achievements` / `.achievement-chips` / `.achievement-chip`。
+- **测试与文档**：新增 `tests/achievements.test.ts` 8 项；更新 `tests/progress.test.ts`（默认存档、归一化、成就字段白名单与旧存档兼容）与 `tests/storage.test.ts`（新字段读写往返）；E2E 每日通关补充新解锁徽章、存档 `achievements` / `totalKills` 与标题页成就卡片断言，旧版存档日历用例断言 0 / 8。README 新增「成就」小节并更新体积与测试计数；`ARCHITECTURE.md` 更新 `SaveData` 结构、成就模块、UI 与测试说明；ROADMAP 勾选 B5 并调整推荐顺序；CHANGELOG `[Unreleased]` 追加条目；`CLAUDE.md` 更新计数与已完成迭代。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 B5：给每日与自由模式提供跨局的长期目标。成就条件全部从已有的纯函数状态推导，不新增规则状态：无伤 / 钢铁回路读取 `floorLog[].integrityLost`，S 级复用 `dailyRating`，累计类读取 `Progress` 计数。
+- 零翻转清层没有直接改 `FloorRecord` 或规则代码：`floorLog[].steps` 记录的是该层清除时累计行动数，而 `actions` 按接受顺序记录全部行动（被阻挡的尝试不入日志），因此可以按步数切出每层动作片段判断是否含 `wait`；旧版本续玩快照缺少 `actions` 时跳过该层，不让缺失数据误触发成就。
+- 阈值集中在 `BALANCE.achievements`，成就名册与判定在同一个纯函数模块中，方便单测与后续扩展（如新增成就只需加入 `ACHIEVEMENTS` 与 `earnedAchievements` 分支）。`applyRunResult` 幂等追加并用 `Set` 去重，重复提交同一结算结果不会产生重复 id；`normalizeSave` 只接受白名单 id，防止损坏存档显示不存在的成就。
+- UI 分工：标题页展示完整成就列表（含未解锁条件，作为目标提示），结算页只展示本次新解锁的徽章，避免结算页信息过载；新解锁样式沿用出口 / 正向的黄绿色语义。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；17 个测试文件 / **176 项**单元测试全绿；覆盖率语句 93.24%、分支 89.25%、函数 95.83%、行 96.50%（`core/achievements.ts` 语句 / 函数 / 行 100%、分支 96.66%；`core/progress.ts` 语句 / 函数 / 行 100%、分支 98%）。
+- `npm run build && npm run size`：`play.html` 178.2 KB（gzip 48.4 KB）；体积预算 3/3 通过——JS 94.3 / 29.1 KB（86% / 86%）、CSS 46.7 / 9.9 KB（90% / 82%）、单文件 178.2 / 48.4 KB（89% / 86%），累计 gzip 87.4 KB。
+- `npm run test:e2e`：**14 项**全部通过（59.1s）；每日通关用例核对存档 `achievements` / `totalKills` 与 `applyRunResult(defaultSave(), finalState)` 一致、结算页新解锁徽章数量与 `first-stable` 可见，返回标题后成就卡片显示 N / 8、共 8 项且 `first-stable` 高亮 / `streak-7` 未解锁；旧版存档日历用例显示 0 / 8。
+- 浏览器实测（开发服务器）：1280×800 标题页成就卡片折叠 / 展开（8 项双列、锁定暗色、6 项解锁高亮），结算页 6 枚新解锁徽章位于评级下方；390×844 标题页展开无横向溢出（`scrollWidth = 390 = innerWidth`），结算页 3 枚徽章排版正常；控制台无报错。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**A5** 压力板 / 联动闸门 → **E2** 试炼模式 → **E3** 可选环境音 → **C3** 英文界面（i18n）→ **A6** 手作教学层。
+- 当前 `Unreleased` 已累积 B4 回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就系统；v0.4.0 已发布，内容已相当丰富，建议后续择机切 `release/v0.5.0`。
+
+## 2026-12-22 · D5 性能与体积预算 — `npm run size` 守护构建体积
+
+### 做了什么
+
+- **预算评估核心 `src/core/size-budget.ts`**：`evaluateSizeBudget(measurements, budgets)` 按预算配置顺序生成逐项结果（原始 / gzip 是否达标、超限差值所需字段、累计大小），对缺失测量、重复 id、非法限值抛出明确错误；`formatSizeReport(report)` 输出带显示宽度对齐的中文表格（条目 / 原始 / gzip / 结果与占比），超限时列出每项超出明细，末尾给出「N/M 项通过 · 累计 gzip」；`formatBytes` 以 B 或保留一位小数的 KB 格式化。
+- **预算配置 `scripts/size-budget.json`**：JS 资源 110 KB 原始 / 34 KB gzip、CSS 资源 52 KB / 12 KB、单文件 `play.html` 200 KB / 56 KB（约为当前体积的 1.15–1.2 倍余量，可拦截引入大依赖或无意内联素材导致的膨胀）。
+- **CLI `scripts/size-check.ts` + `npm run size`**：读取 `dist/assets/*.js`（合并多文件）、`dist/assets/*.css` 与 `dist/play.html`，用 `node:zlib` 的 `gzipSync` 计算 gzip 大小；支持 `--budget <文件>` 临时套用其他预算与 `-h/--help`；缺 `dist/`、缺产物、未知参数、预算文件不可读或内容非法均清晰报错并以退出码 1 结束；任意一项超出预算时输出明细并以退出码 1 结束。
+- **CI 联动**：`.github/workflows/ci.yml` 的 `build` 检查在 `npm run build` 之后新增 `npm run size`，超出预算会直接让必需检查 `build` 失败而阻断合并；`package.json` 新增 `size` 脚本。
+- **测试与文档**：新增 `tests/size-budget.test.ts` 5 项（字节格式化、全部通过摘要、原始与 gzip 同时超限、仅 gzip 超限、缺失 / 重复 / 非法预算报错）；README 新增「构建体积预算」小节并更新体积与项目结构；`ARCHITECTURE.md` 构建章节与测试说明同步；ROADMAP 勾选 D5 并更新推荐顺序；CHANGELOG `[Unreleased]` 追加条目；`CLAUDE.md` 更新命令与测试计数。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 D5：项目一路新增功能与美术后，`play.html` 已从首发时的约 90 KB 增长到 170.6 KB；需要一个可重复、可进 CI 的体积守门员，防止某次改动无意引入大依赖、重复打包或内联大素材。
+- 同时约束「原始大小 + gzip 大小」：原始大小防止把巨型未压缩文本藏进单文件，gzip 大小更接近真实网络传输成本；单文件 `play.html` 单独设预算，因为它才是离线分发与 Release 附件的主体。
+- 纯函数放在 `core/`（`evaluateSizeBudget` / `formatSizeReport`）便于单测与覆盖率门槛，CLI 脚本只负责文件 IO、参数解析与退出码，与 `floor-view.ts` / `balance-report.ts` 的分工保持一致；`--budget` 覆盖参数让评审或实验性改动可以临时用更严格预算验证而不改仓库配置。
+- 把 `npm run size` 接入 CI 的 `build` 任务而不只是文档里的本地命令：超预算时退出码 1 会失败必需检查，真正起到闸门作用。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；16 个测试文件 / **168 项**单元测试全绿；覆盖率语句 92.98%、分支 88.94%、函数 95.67%、行 96.39%（`core/size-budget.ts` 语句 / 函数 / 行 100%、分支 93.33%）。
+- `npm run build && npm run size`：构建成功，`Standalone single-file build ready: dist/index.html, dist/play.html, play.html (170.6 KB)`；体积预算 **3/3 项通过**——JS 90.1 KB / gzip 27.9 KB（82% / 82%）、CSS 43.7 KB / gzip 9.5 KB（84% / 79%）、单文件 `play.html` 170.6 KB / gzip 46.7 KB（85% / 83%），累计 gzip 84.1 KB。
+- CLI 实测：`--help` 正常；用 `.scratch/tight-budget.json` 把 JS 与单文件限值压到 1000 B 时，正确列出 4 条超限明细并以退出码 1 结束（1/3 项通过）；未知参数、缺少 `--budget` 取值、预算文件不存在均退出码 1；`play.html` 构建后无差异，确认本次改动不影响浏览器产物。
+- 本项无界面 / 交互改动，未在本地重跑 E2E（CI 仍会运行 14 项，并新增 `build` 任务中的 `npm run size`）。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**B5** 成就系统 → **A5** 压力板 / 联动闸门 → **E2** 试炼模式 → **E3** 可选环境音 → **C3** 英文界面（i18n）。
+- 当前 `Unreleased` 包含 B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算；v0.4.0 已发布，后续可择机切 `release/v0.5.0`。
+
+## 2026-12-22 · E1 扇区主题变体与视觉打磨 — 每 3 层换一片「主机区域」
+
+### 做了什么
+
+- **扇区主题核心 `src/core/sector-theme.ts`**：`sectorThemeFor(floorNumber)` 每 3 层循环切换 4 组主题——`space` 深空 SPACE（点阵 `dots`）、`violet` 紫晶 VIOLET（斜纹 `diagonal`）、`emerald` 翡翠 EMERALD（菱形网格 `lattice`）、`copper` 熔金 COPPER（同心环 `rings`）；每组定义 `accent / accentRgb`、墙面（`wallFill / wallEdge / wallHighlight`）、`floorRgb`、`backdrop`、帧板渐变（`frameTop / frameBottom`）与 `texture`。非法层数（0 / 负数 / NaN / Infinity / 小数）安全钳制到第一档。
+- **棋盘渲染 `render/renderer.ts`**：`draw()` 读取当前层主题——帧板改用主题渐变与强调色描边；新增 `drawFrameBraces` 沿圆角帧板四角绘制 HUD 风强调色角标；新增 `drawBackdropTexture` 在图块下方绘制主题色径向辉光、中心暗部纵深与程序化纹理（点阵圆点 / 45° 斜线 / 菱形交叉网格 / 同心环）；墙面与地板染色改用主题色板。所有语义色（0 青、1 琥珀、危险粉红、出口黄绿、传送门紫）仍固定读取 `render/theme.ts`，不随主题变化。
+- **界面联动**：HUD 新增 `#game-theme` 主题标签（如「紫晶 · VIOLET」）；`App.updateGameUi` 同步 `body[data-sector-theme]`，`showTitle` 清除属性恢复默认；进场横幅追加主题代码（`SECTOR 04 / 06 · VIOLET`）。CSS 新增 `--theme-accent / --theme-accent-rgb` 与四档覆盖，驱动页面氛围光（`body::before` 双径向光斑）、`.board-wrap` 边框与辉光、`.theme-tag` 胶囊、`.floor-banner` 边框光晕与 `.panel-card h3` 强调条。
+- **整体美术打磨**：`body::after` 在全页背景叠加极轻的 CRT 扫描线 + 暗角；自由模式卡片补齐顶边渐饰线（与每日卡片呼应）；侧栏面板增加内高光与柔和投影；技能/图例等既有玻璃质感保持。无任何图片素材与运行时依赖，仍全部由 Canvas 与 CSS 生成。
+- **测试与文档**：新增 `tests/sector-theme.test.ts` 3 项；E2E 每日通关在每层循环中断言 `#game-theme` 与 `body[data-sector-theme]` 在第 3→4 层从「深空 · SPACE / space」切换为「紫晶 · VIOLET / violet」。README 新增「扇区主题与氛围」小节并更新体积与项目结构；`ARCHITECTURE.md` 渲染层新增「扇区主题」小节与测试说明；ROADMAP 勾选 E1 并调整推荐顺序；CHANGELOG `[Unreleased]` 追加条目；`CLAUDE.md` 更新测试计数与已完成迭代。
+
+### 为什么这样做
+
+- 用户提出「还是要点美工的，可以去 GitHub 看看有什么比较好的美术风格学习一下」。在 GitHub 上调研了几个零素材 / 程序化美术方向的开源项目：
+  - **Solstice-Cipher**（`REXREUS/Solstice-Cipher`）：磨砂玻璃 HUD、选中时脉冲的霓虹边框、CRT 磷光扫描线与复古暗角、背景二进制矩阵——学习其「终端 + 光学」的克制霓虹语言与玻璃质感；
+  - **circuit-breaker**（`fabioc-aloha/circuit-breaker`）：CRT 扫描线、色差闪光、电路迹背景与 reduced-effects 保留关键警告——学习其轻量 CSS/Canvas 特效分层与可访问性取舍；
+  - **neon-survivors**（`holynova/neon-survivors`）：零外部资源、程序化模型与 Bloom / 清晰霓虹轮廓——印证「代码即美术」在轻量浏览器游戏里完全可行；
+  - **Shattered Pixel Dungeon**（`00-Evan/shattered-pixel-dungeon`）与 **HyperRogue**：按区域 / 地带切换色板与视觉主题，为长线推进提供节奏感。
+- 结合本项目定位，选择最能落地的组合：路线图 E1 的「每 3 层换主题」承载区域色板（Shattered PD / HyperRogue 思路），叠加程序化背景纹理、帧板 HUD 角标、主题联动玻璃面板与全页 CRT 扫描线/暗角（Solstice-Cipher / circuit-breaker 思路）。全部保持零素材、纯 Canvas + CSS，且 0 / 1 / 危险 / 出口的语义色不随主题改动，避免影响解谜可读性。
+- 主题只改视觉、不碰 `core/` 规则与生成器；`sector-theme.ts` 放在纯函数核心中，让渲染层和 UI 共用同一份色板，也为后续 C3 主题化或 E2 手作关卡留出接口。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；15 个测试文件 / **163 项**单元测试全绿；覆盖率语句 92.71%、分支 88.80%、函数 95.28%、行 96.24%。
+- `npm run build`：成功，`Standalone single-file build ready: dist/index.html, dist/play.html, play.html (170.6 KB)`（gzip 46.4 KB；常规 JS 约 90.1 KB gzip 27.8 KB、CSS 约 43.7 KB gzip 9.5 KB）。
+- `npm run test:e2e`：**14 项**全部通过（44.1s）；每日 6 层真实键盘通关在每层检查主题标签与 `data-sector-theme`（1–3 层深空、4–6 层紫晶）。
+- 浏览器实测（开发服务器）：标题页截图确认背景 CRT 扫描线、深空蓝氛围光与自由模式顶边饰线；种子 7 自由模式第 2 / 5 / 8 / 10 层截图确认四档主题——深空点阵、紫晶斜纹、翡翠菱形网格、熔金同心环——以及帧板四角标、墙面 / 地板染色、HUD 主题标签与面板标题强调条；390×844 移动端第 10 层无横向溢出（`scrollWidth = 390 = innerWidth`），头部模式胶囊、扇区、主题标签与退出按钮排版完整；控制台无报错。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**D5** 性能与体积预算 → **B5** 成就系统 → **A5** 压力板 / 联动闸门 → **E2** 试炼模式 → **E3** 可选环境音。
+- 当前 `Unreleased` 包含 B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题；v0.4.0 已发布，后续可择机切 `release/v0.5.0`。
+
+## 2026-12-22 · A4 相位传送门 — 同号踏入入口，直达配对出口
+
+### 做了什么
+
+- **新图块 `portal`（成对、单向）**：`TileType` 增加 `portal`，`Tile` 增加 `role: 'entry' | 'exit'` 与 `pairId`（从 1 起），入口带开启形态 `parity`（出口不带形态号）。`GameEvent` 新增 `teleport`（`from`、`to`、`parity`、`pairId`）。
+- **规则（`core/rules.ts`）**：
+  - 落点结算（移动与原地翻转共用）按新形态处理：落在入口传送门且 `tile.parity === player.parity` 时，找到同 `pairId` 的出口格；若出口格没有敌人，玩家移到出口格（形态不变、不额外耗步）并产生 `teleport` 事件；出口缺失或被敌人占据时留在入口格（入口格等同普通地板）。传送发生在常规落点效果之后、拾取与出口检查之前，所以传送后按最终所在格结算拾取（实测击败站在入口上的故障体后同回合传送、并在出口格拾取数据核）。
+  - 错号落在入口格时等同地板站上去，之后原地翻转（`wait`）凑成同号即可触发传送；出口格可安全站立、不会反向传送。分裂体子体生成时排除传送门格；传送门不阻挡哨兵视线，故障体可正常走上传送门格。`previewMove` 新增 `teleports` 与 `teleportTo`（出口被占 / 无配对时 `teleports: false`）。
+- **求解器（`core/solver.ts`）**：新增局部 `resolveLanding`，把踏入开启入口的移动落点改写为配对出口格（若出口被 `blockedByEnemy` 占据则按普通格处理），原地翻转分支同样处理（可站在入口上 `wait` 开启）。传送不引入新状态维度，掩码拾取与代价均按最终落点计算。
+- **生成器（`core/generator.ts`）**：`FloorParams.portals`：第 1 层 0 对、第 2–5 层 1 对、第 6 层起 2 对。放置顺序在电容格之后、校验位之前（`used` 与 `type === 'floor'` 双重排除，后续物品 / 敌人不会占传送门格）：候选需距起点 ≥ 2、距出口格 ≥ 2、与已有传送门间隔 ≥ 2；入口随机、出口与入口优先相距 ≥ 4（退而求其次 3 / 2），入口形态随机；放不下返回 `null` 整层重试。第 1 层循环 0 次、不消耗 RNG，既有首层地图与手动 E2E 步骤保持不变。
+- **存档校验（`core/resume.ts`）**：接受 `portal` 图块并要求合法 `role`、正整数 `pairId`（1–99），入口必须带形态号；非传送门图块若出现 `role` / `pairId` 一律拒绝。
+- **表现**：
+  - `renderer.ts` 新增 `drawPortal`：入口沿用 C2 的 0 圆 / 1 棱形状编码（圆环 / `chamferRectPath`），中心显示形态号，两条旋转涡弧暗示向内吸引；输出为紫色虚线环 + 四向向外箭头 + 中心点；下缘 1 / 2 个小圆点表示配对编号。开启时入口按新形态发紫光。
+  - `drawHints`：`preview.teleports` 时入口描边改为紫色，并给配对出口加紫色描边、两端用虚线相连。
+  - `handleEvents` 新增 `teleport`：玩家平滑坐标直接对齐出口，入口 / 出口两端紫色扩散环与粒子，出口飘「传送」字样；`sfx.ts` 新增 `teleport` 上滑提示音。
+  - `theme.ts` 新增 `portal: '#b48cff'` / `portalRgb`；`styles.css` 新增 `--portal` / `--portal-rgb`（高对比 `#d0b8ff`）与 `.glyph-portal.in.z / .in.o / .out` 图例样本。侧栏与帮助页各新增「相位传送门」图例条目与说明，`next-rule` 文案补上传送门。
+- **CLI / 报告**：`core/floor-view.ts` 新增 `2→3`（第 1 对）、`4→5`（第 2 对）字符、图例第三行与「传送门 N 对」统计；`core/simulate.ts` 新增 `avgPortals` 列。`tests/helpers.ts` DSL 支持 `2 / 3 / 4 / 5`。
+- **测试**：`tests/rules.test.ts` 新增 7 项（同号传送只翻转一次、错号停在入口并可翻转开启、预览暴露 `teleports / teleportTo`、按对配对、出口被占取消、缺出口按普通格、分裂体不生在传送门格）；`tests/solver.test.ts` 新增 4 项（隔墙仅靠传送门连通且需 `wait`、同号直达、出口被敌占取消、无出口按普通地板）；`tests/resume.test.ts` 新增 2 项（传送门快照往返、非法 `role / pairId / 缺形态号 / 非传送门带字段` 拒绝）；生成器、楼层预览、模拟测试补充传送门数量 / 配对 / 统计 / 报告列断言。`tests/replay.test.ts` 的每日通关 / 失败铺路改用 `e2e/helpers.ts` 的敌人感知 A* 与 BFS 速死规划器——新地图让旧的「静态求解器反复重试」在 2026-12-22 第 6 层会掉血致死、2026-12-20 会卡在 `playing`，属于测试铺路脆弱而非规则问题。
+- **文档**：README 棋盘元素新增传送门行并更新提示、形状编码、体积、测试计数与报告基线；`ARCHITECTURE.md` 同步数据模型、结算管线、生成 / 求解、ASCII 视图、渲染 / 音效、测试策略；ROADMAP 勾选 A4 并更新推荐顺序；CHANGELOG `[Unreleased]` 追加条目；CLAUDE.md 更新测试计数与已完成迭代。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 A4。采用「单向入口 → 出口」而不是双向传送：路线图要求「入口与出口用不同标记」，单向让每个图块角色固定（入口显示形态号、出口是虚线箭头环），不会出现到达即被弹回的歧义；同时完全满足「落上传送门后按新形态结算并传送到配对门」。
+- 入口按形态号开启：与闸门（同号才可通过）、电容格（同号充能）、干扰区（同号受伤）保持同一套「按新形态结算」语言；错号时入口格等同地板，原地翻转即可开启，给翻转次数资源增加一种用法。入口轮廓沿用 C2 的 0 圆 / 1 棱形状编码，不看颜色也能读出形态号。
+- 求解器只改写落点格子，不增加状态维度，因此 0-1 BFS 的复杂度与生成器 48 次重试预算基本不变；30 种子 × 6 层继续零兜底 100% 可解。
+- 传送门从第 2 层起出现：第 1 层不消耗随机数，既有每日首层、移动端 / 桌面手动按键 E2E 与文档示例都不受扰动；第 6 层 2 对给每日终层增加一点「先看配对再走位」的思考量。
+- 出口被敌人占据时取消传送而不是踩进敌人格：规则上不存在「传送即击破」的模糊结算，求解器把初始敌人视为障碍时与规则行为一致（敌人格不可入，传送同样失败）。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；14 个测试文件 / **160 项**单元测试全绿；覆盖率语句 92.68%、分支 88.78%、函数 95.23%、行 96.22%（`rules.ts` 96.54% 语句、`solver.ts` 98.24%、`generator.ts` 90.12%、`floor-view.ts` 98.5%）。
+- `npm run build`：成功，`Standalone single-file build ready: dist/index.html, dist/play.html, play.html (165.5 KB)`（gzip 45.3 KB；常规 JS 88.86 KB gzip 27.64 KB、CSS 43.06 KB gzip 9.38 KB）。
+- `npm run report`（30 种子 × 6 层）：可解率 100%、兜底 0、失血样本 6.7%、平均失血 0.00→0.23、平均步数 14.9→28.0、平均翻转 0.2→1.4；第 2 层起传送门均值 1.0 / 1.0 / 1.0 / 1.0 / 2.0。`npm run floor -- --seed 123 --floor 4` 显示 `2` 在 (2,1)、`3` 在 (1,6) 且统计「传送门 1 对」，`--seed 1 --floor 1` 为 0 对。
+- `npm run test:e2e`：**14 项**全部通过（1.1m）；每日 6 层真实键盘通关用例耗时 53.9s，实际经过第 5 / 6 层传送门并走到胜利结算。
+- 浏览器实测（`.scratch/portal-shot.ts` 对生产构建 `dist/play.html`，Chromium；每日 2026-12-19 通关计划）：计划中第 5 层第 2 步（击败站在入口上的故障体后同回合传送到 (2,4) 并拾取出口格数据核）与第 6 层第 4 步（(2,7) 入口 → (7,6) 出口，2 对传送门同屏）触发传送；桌面 1280×800 与移动端 390×844 的步数分别 81→82、104→105，结算分数 4,150，帮助页含「相位传送门（入口 → 出口）」条目，两尺寸结算 / 帮助 / 游戏界面横向溢出均为 0，控制台零报错。截图确认：入口 0 为圆形紫环 + 形态号 0、入口 1 为切角方环 + 形态号 1、出口为紫色虚线环 + 四向外箭头、配对圆点 1 / 2 可辨；下一步传送时入口与出口同时紫色描边并有虚线相连；传送后出口出现「传送」飘字与紫色粒子；侧栏图例与帮助页图例新增条目排版正常，390px 下无溢出。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**D5** 性能与体积预算 → **B5** 成就系统 → **A5** 压力板 / 联动闸门 → **E1** 扇区主题变体 → **E2** 试炼模式（手作关卡）。
+- 当前 `Unreleased` 包含 B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门；v0.4.0 已发布，后续可择机切 `release/v0.5.0`。
+
+## 2026-12-22 · C2 色弱友好图案编码 — 不靠颜色也能分辨形态
+
+### 做了什么
+
+- **统一形状语言（0 偏圆 / 1 偏棱）**：在保留 0 / 1 数字与青 / 琥珀配色的基础上，为四类按形态结算的元素增加与颜色无关的轮廓差异：
+  - **闸门**：形态 0 为圆形舱门（半径 0.42 格，左右各一条水平闩线）；形态 1 为切角方棱门（`chamferRectPath` 切角 0.24 格，上下各一条竖直闩线）。
+  - **干扰区**：形态 0 为圆角框 + `/` 斜纹；形态 1 为切角框 + `\` 斜纹；同时把条纹从 5.5% 线宽 / 0.11 透明度（未激活）与 0.24（激活）提高到 7.5% 线宽 / 0.22 与 0.4，远看也能分辨方向。危险激活仍是粉红边框 + `-1`，不改变形状。
+  - **电容格**：形态 0 为圆形电池（半径 0.24 格），形态 1 为菱形电池（半对角 0.2 格）；已充能空壳分别保留小圆 / 小菱形轮廓并叠加斜线，空壳状态一眼可认。
+  - **故障体**：形态 0 为圆环体（外圆 + 0.72 半径内环，不旋转）；形态 1 为旋转 8 角尖刺星（尖角比 0.8）。两者都保留故障条与形态数字。
+- **渲染辅助**：`renderer.ts` 新增 `chamferRectPath`；`drawStatic` 用局部 `traceFrame()` 统一填充、斜纹裁剪与描边路径；`drawCapacitor` / `drawGate` / `drawEnemy` 按 `parity` 分支绘制轮廓。
+- **图例同步**：侧栏图例与帮助页图例中闸门、干扰区、电容格、故障体四项改用 `.glyph-pair` 并排展示 0 / 1 两个形状样本（CSS 圆形、切角方框、`135deg` / `45deg` 斜纹、伪元素圆 / 菱形、`clip-path` 星形），条目文案加入形状提示，并在两处图例末尾新增「形状编码」说明段；帮助页四条元素说明补充形状句子。
+- **文档**：README 棋盘元素后新增「形状编码（不依赖颜色）」说明并更新构建体积；`ARCHITECTURE.md` 渲染层补充形状编码细节；`ROADMAP.md` 勾选 C2 并更新推荐顺序；CHANGELOG `[Unreleased]` 追加条目；`CLAUDE.md` 更新已完成迭代（测试计数保持 148 项）。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 C2：原有画布已用颜色与数字区分形态，但对色觉差异玩家或低饱和屏幕，青 / 琥珀两色容易混淆；数字虽能读，但在 13×13 深层小格子里不够快。统一成「0 = 圆 / `/`，1 = 棱 / `\`」后，靠轮廓与纹理就能瞬间分辨，同时数字和颜色继续保留，三种线索互相印证。
+- 只改四类按形态结算的元素（闸门、干扰区、电容格、故障体）：哨兵与分裂体已有独特的类型轮廓（方形炮台 / 双叶圆形），且仍带数字；不额外改动它们以保持类型辨识度与本次范围收敛。
+- 干扰区条纹方向是最省像素的纹理编码，但原透明度太低；提高对比度后 `/` 与 `\` 在地板背景上清晰可见。电容空壳加斜线避免「小圆 / 小菱形」被误认成未激活电池。
+- 图例并排画两个形状样本，比只换颜色或只写文字更能直接教会玩家这套形状语言。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；14 个测试文件 / **148 项**单元测试全绿；覆盖率语句 92.36%、分支 88.50%、函数 95.00%、行 95.98%（本次为渲染层与图例样式改动，未新增单测）。
+- `npm run build`：成功，`Standalone single-file build ready: dist/index.html, dist/play.html, play.html (159.4 KB)`（gzip 43.5 KB；常规 JS 约 82.3 KB gzip 25.6 KB、CSS 约 41.7 KB gzip 9.1 KB）。
+- `npm run test:e2e`：**14 项**全部通过（43.7s）。
+- 浏览器实测（开发服务器，种子 7 自由模式第 10 层 13×13）：截图确认圆形 0 闸门 / 切角 1 闸门、`/` 与 `\` 干扰区（激活粉红 1 与未激活青色 0 均清晰）、圆形 0 / 菱形 1 电容格、圆环 0 / 星形 1 故障体；把一对 0 / 1 电容标记为 `spent` 后，截图确认空壳圆 + 斜线与空壳菱形 + 斜线；侧栏图例、帮助页图例与形状编码说明在 800px 与 390×844 移动端宽度下均无横向溢出（`scrollWidth === innerWidth`）。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**A4** 相位传送门 → **D5** 性能与体积预算 → **B5** 成就系统 → **A5** 压力板 / 联动闸门 → **E1** 扇区主题变体。
+- 当前 `Unreleased` 包含 B4 操作回放、D3 楼层预览、C2 形状编码；v0.4.0 已发布，后续可择机切 `release/v0.5.0`。
+
+## 2026-12-21 · D3 楼层可视化脚本 — `npm run floor` 终端看地图与可解性
+
+### 做了什么
+
+- **核心视图 `src/core/floor-view.ts`**：`renderFloorAscii(floor)` 把 `FloorState` 渲染为逐行 ASCII，字符与 `tests/helpers.ts` 的地图 DSL 完全一致（`S` 起点、`E` 出口、`#` 墙、`.` 地面、`0/1` 闸门、`x/y` 干扰区、`c/d` 电容格、`a` 校验位、`m` 数据核、`g/h` 故障体、`s/t` 哨兵、`p/q` 分裂体；成对字符前者形态 0、后者形态 1）；`void` 输出空格，已收集物品不显示。`formatPath(path)` 把动作序列转成 `↑ → ↓ ←`（原地翻转为 `·`），空路径输出「（无需移动）」。
+- **预览渲染 `renderFloorView({ seed, floorNumber, budget? })`**：调用 `generateFloor` 与 `solveFloor`（默认预算 `BALANCE.generator.maxSolveHpLoss`），输出标题、种子与种子码、尺寸 / 预算、起点状态（形态 / 完整度 / 翻转次数 / 出口锁定所需校验位）、ASCII 地图、两行图例、图块与敌人统计，以及「可解 / 不可解」、最小失血、路径步数（移动 / 原地翻转分开计数）和方向序列。
+- **CLI `scripts/floor-view.ts` + `npm run floor`**：只负责解析参数。`--seed` 接受非负 32 位整数或 1–7 位 36 进制种子码（十进制数字优先按数字解析）；`--floor` 为 1–999 的整数；默认种子 1 / 扇区 1；`-h / --help` 打印用法；缺少取值、未知参数、非法种子或越界扇区都输出用法并以退出码 1 结束。
+- **测试**：新增 `tests/floor-view.test.ts` 6 项——全部字符往返渲染、`void` 与已收集物品、`formatPath` 箭头与空路径、4 层（种子 123）预览确定性与地图 / 统计 / 求解摘要一致性、10 层 13×13 与分裂体数量、预算为 -1 时的不可解输出分支。
+- **文档**：README 质量命令与项目结构加入 `npm run floor`、`core/floor-view.ts`、`scripts/floor-view.ts`，新增「楼层预览脚本」小节；`ARCHITECTURE.md` 在「生成器与求解器」下新增「楼层可视化」小节并补充测试说明与覆盖率；`ROADMAP.md` 勾选 D3 并更新推荐顺序；CHANGELOG `[Unreleased]` 追加条目；`CLAUDE.md` 更新命令与测试计数。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 D3：设计评审或调数值时，需要一个不打开浏览器的确定性视图，直接把种子 → 地图 → 可解性链路展示出来。
+- 字符直接沿用测试地图 DSL：终端里看中的地图可以不改一个字符粘贴进 `makeFloor([...])` 复现；图例把容易混的 `x/y`、`c/d`、`g/h`、`s/t`、`p/q` 列清楚，并把闸门直接写作 `0/1`。
+- 视图逻辑放在 `core/`（纯函数、可单测、进覆盖率门槛），CLI 脚本只做参数解析与输出，和 `balance-report.ts` 的分工保持一致；`renderFloorView` 同时展示移动与原地翻转步数，便于判断关卡是否依赖翻转资源。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；14 个测试文件 / **148 项**单元测试全绿；覆盖率语句 92.36%、分支 88.50%、函数 95.00%、行 95.98%（`core/floor-view.ts` 98.36% 语句 / 97.43% 分支）。
+- `npm run build`：通过；`play.html` 内容未变化（新模块不被浏览器入口引用）。
+- CLI 实测：`npm run floor -- --seed 123 --floor 4` 输出 11×11 地图、统计（闸门 4 · 干扰区 8 · 电容格 3 · 校验位 3 · 数据核 6 · 故障体 2 · 哨兵 1 · 分裂体 0）与「可解（最小失血 0 / 3 · 路径 31 步：移动 31 · 原地翻转 0）」及方向序列；`--seed 000003F` 输出与 `--seed 123` 逐字节相同；`--seed 1 --floor 10` 输出 13×13、分裂体 2、路径 34 步（原地翻转 1）；`--help` 正常；`--seed bad-seed`、`--floor 0`、`--floor 1000`、`--seed 4294967296`、`--seed` 缺值、未知参数均返回退出码 1。
+- 本项无界面 / 输入改动，未在本地重跑 E2E（CI 仍会运行 14 项）。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**C2** 色弱友好图案编码 → **A4** 相位传送门 → **D5** 性能与体积预算 → **B5** 成就系统 → **A5** 压力板 / 联动闸门。
+- 当前 `Unreleased` 包含 B4 操作回放与 D3 楼层预览；v0.4.0 已发布，后续可择机切 `release/v0.5.0`。
+
+## 2026-12-21 · B4 操作记录与回放 — 结算页逐步重看整局
+
+### 做了什么
+
+- **操作日志与模块选择**：`RunState` 新增 `actions: Action[]` 与 `modulePicks: (ModuleId | null)[]`。`applyAction` 在行动通过校验后（落点结算与清层 / 死亡分支之前）把动作追加到 `next.actions`，所以被阻挡的尝试不入日志，而清层与致命一击的那一手会被记录；`advanceFloor` 在层间推进时把本次实际生效的模块（未提供或不在三选一候选中为 `null`）追加到 `next.modulePicks`，索引 0 对应第 1 层清除后；终层进入 `won` 不追加。所有原状态保持不可变。`normalizeRunState` 校验两个字段（操作名白名单、`null` 或合法模块 id），旧版本快照缺失时补为空数组，续玩不受影响。
+- **只读回放引擎 `src/core/replay.ts`**：`replayRun(source)` 用 `createRun({ mode, seed, dayKey })` 重建初始状态，按 `source.actions` 依次 `applyAction`，每当状态进入 `floorClear` 就按 `source.modulePicks[floorNumber - 1] ?? null` 调 `advanceFloor`，所有动作消费完后继续推进终层直到 `won`。返回 `ReplayFrame[]`（`kind: 'start' | 'action' | 'advance'`、`action`、`module`、`state`、`events`）；记录里已无法执行的动作会被跳过，结束后多余的动作被忽略。`formatReplayFrame(frame)` 输出中文步骤说明（起点 / 四个方向与原地翻转 / 清层 / 信号中断 / 进入扇区并装配模块 / 回路稳定 · 结算）。
+- **结算页「重放本局」与回放视图**：结算页行动区新增 `#btn-watch-replay`（「重放本局」，位于「再来一局」之后）；`App.startReplay()` 计算帧序列并存进 `App.replay = { frames, index, playing, timer }`，复用游戏屏幕、棋盘、HUD 与渲染器，但完全不改 `this.state`、不调用 `persistActiveRun`、不写存档。模式胶囊显示「回放 · 每日回路 / 自由回路」并加 `.is-replay` 样式；棋盘下方 `#replay-bar` 显示步数计数（第 X / N 步）、当前步骤说明、进度滑块 `#replay-scrub`，以及上一步 / 播放-暂停（末帧为「重播」）/ 下一步 / 退出回放按钮；回放时隐藏触屏方向键与 `#btn-exit`。向前逐步时触发 `renderer.handleEvents` 与 `sfx.playEvents`，后退或拖动只切换状态；自动播放每 420ms 一步并在末帧停止。键盘：`← →` 上一步 / 下一步、`Space` 播放 / 暂停、`Enter` 或点按棋盘下一步、`Esc` / 顶部品牌退出回放回到结算页；打开帮助 / 设置会暂停自动播放，帮助页关闭后回到回放视图。
+- **样式**：`.replay-bar` 玻璃卡片（桌面与 920px 以下单列），`.replay-btn` / `.replay-toggle` / `.replay-exit` 配色（退出用危险色、播放用出口黄绿），`body.replay-active .board-wrap` 把桌面棋盘从 `calc(100dvh - 238px)` 缩到 `calc(100dvh - 292px)`，让 1280×800 下回放控制条完整落在首屏内；`stopReplay()` 统一清掉残留的扇区横幅 `.show` 类。
+- **文档与帮助**：`index.html` 帮助页「操作」补充回放说明；README 新增「回放」小节、操作表两行，更新测试计数与体积；`ARCHITECTURE.md` 补充数据模型、`core/replay.ts`、`advanceFloor` 记录规则、回放 UI 流程与测试说明；`ROADMAP.md` 勾选 B4 并调整推荐顺序；CHANGELOG `[Unreleased]` 追加条目；`CLAUDE.md` 更新测试计数。
+
+### 为什么这样做
+
+- 路线图推荐顺序第一项 B4：核心是确定性的，`applyAction` / `advanceFloor` 又都是纯函数，只要把「被接受的操作」与「每层实际选择的模块」记进 `RunState`，就能用同一套规则逐帧重建整局，不需要另存快照序列。选择在 `applyAction` 落点结算之前记录动作，是为了不遗漏清层与致命一击这两类会提前返回的分支。
+- `modulePicks` 与 `actions` 分开记录：模块选择发生在两次行动之间（`advanceFloor`），显式记录每层是否真的选了模块、选了哪一个，比从 `modules` 长度反推更稳妥（快照里的 `modules` 可能来自更早的测试或旧存档）。
+- 回放直接复用游戏屏幕的渲染器、HUD 与输入拦截，而不是新建独立的迷你播放器：棋盘绘制、粒子、音效与「下一次落点」提示自动保持一致，移动端布局也只需给控制条排一次 `order`。
+- 回放期间只读：不调用 `persistActiveRun`、不碰 `resultRecorded`，退出回放只是切回已渲染好的结算页；`E2E` 直接断言 `parity01.run.v1` 为 `null` 且 `parity01.save.v1` 字节不变。
+- 桌面回放缩小棋盘：默认棋盘按 `100dvh - 238px` 计算，加上约 100px 高的回放控制条会在 1280×800 下把按钮挤出首屏；`body.replay-active` 只影响回放视图，退出即恢复。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；13 个测试文件 / **142 项**单元测试全绿；覆盖率语句 92.05%、分支 88.09%、函数 94.51%、行 95.82%（`core/replay.ts` 100% 语句 / 96.15% 分支）。
+- `npm run build`：成功，`Standalone single-file build ready: dist/index.html, dist/play.html, play.html (155.4 KB)`（gzip 42.9 KB）。
+- `npm run test:e2e`：**14 项**全部通过（26.9s）。每日 6 层真实键盘通关用例在结算后进入「重放本局」：核对模式胶囊、`第 1 / 151 步` 与「起点 · 扇区 01」、按钮与 `← →` 步进、`Space` 自动播放 / 暂停、拖动滑块到末帧后 HUD 分数 4,185 / 步数 / 模块与真实终局一致、按钮变为「重播」；`Esc` 退出回放回到结算页，`parity01.run.v1` 为 `null` 且 `parity01.save.v1` 字节未变。自由模式失败结算用例也完成回放步进与退出回放验证。
+- 浏览器实测（`.scratch/replay-shot.ts` 对生产构建 `dist/play.html`，Chromium）：桌面 1280×800 与移动端 390×844 均完成整局每日通关 → 结算 → 回放；桌面第 19 步显示「进入扇区 02 · 装配脉冲电容」、扇区 02、模块「脉冲电容」，末帧分数 4,185；两尺寸下结算页与回放页横向溢出均为 0，控制条（桌面 752px 宽、移动 358px 宽）与四个按钮（移动端单行宽 45–71px）完整可见，控制台零报错；回放时不再残留上一层的「SECTOR 06 / 06」横幅。截图确认桌面棋盘在回放时缩小后，步数 / 滑块 / 四个按钮全部落在 800px 首屏内；移动端 NEXT 卡片在棋盘上方、回放条紧随棋盘之后。
+
+### 下一步
+
+- 路线图推荐顺序更新为：**D3** 楼层可视化脚本 → **C2** 色弱友好图案编码 → **A4** 相位传送门 → **D5** 性能与体积预算 → **B5** 成就系统。
+- 当前 `Unreleased` 仅有 B4 操作记录与回放；v0.4.0 已发布，后续可按需要切 `release/v0.5.0` 或继续累积。
+
 ## 2026-12-21 · C1 设置面板 — 音效、减少动态效果与高对比配色
 
 ### 做了什么

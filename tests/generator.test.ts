@@ -5,6 +5,7 @@ import { floorParams, generateFloor } from '../src/core/generator';
 import { seedForDay } from '../src/core/daily';
 import { solveFloor } from '../src/core/solver';
 import { manhattan } from '../src/core/grid';
+import { tutorialFloorFor } from '../src/core/tutorial';
 
 const SEEDS = [1, 42, 20261219, 987654321, 0xdeadbeef];
 
@@ -15,6 +16,16 @@ describe('floor generator', () => {
     expect(floorParams(1).sentinels).toBe(0);
     expect(floorParams(1).splitters).toBe(0);
     expect(floorParams(1).shards).toBe(1);
+    expect(floorParams(1).portals).toBe(0);
+    expect(floorParams(1).plates).toBe(0);
+    expect(floorParams(2).plates).toBe(0);
+    expect(floorParams(3).plates).toBe(1);
+    expect(floorParams(5).plates).toBe(1);
+    expect(floorParams(6).plates).toBe(2);
+    expect(floorParams(7).plates).toBe(2);
+    expect(floorParams(2).portals).toBe(1);
+    expect(floorParams(5).portals).toBe(1);
+    expect(floorParams(6).portals).toBe(2);
     expect(floorParams(3).sentinels).toBe(0);
     expect(floorParams(4).sentinels).toBe(1);
     expect(floorParams(6).size).toBe(11);
@@ -61,10 +72,65 @@ describe('floor generator', () => {
         expect(player.flips).toBe(BALANCE.startFlips);
 
         for (const tile of tiles) {
-          if (tile.type === 'gate' || tile.type === 'static' || tile.type === 'capacitor') {
+          if (
+            tile.type === 'gate' ||
+            tile.type === 'static' ||
+            tile.type === 'capacitor' ||
+            (tile.type === 'portal' && tile.role === 'entry')
+          ) {
             expect([0, 1]).toContain(tile.parity);
           }
+          if (tile.type === 'portal' && tile.role === 'exit') expect(tile.parity).toBeUndefined();
           if (tile.type === 'capacitor') expect(tile.spent).toBe(false);
+          if (tile.type === 'plate') {
+            expect(tile.linkId).toBeGreaterThanOrEqual(1);
+            expect(tile.pressed).toBe(false);
+            expect(tile.open).toBeUndefined();
+          } else if (tile.type === 'shutter') {
+            expect(tile.linkId).toBeGreaterThanOrEqual(1);
+            expect(tile.open).toBe(false);
+            expect(tile.pressed).toBeUndefined();
+          } else {
+            expect(tile.linkId).toBeUndefined();
+            expect(tile.pressed).toBeUndefined();
+            expect(tile.open).toBeUndefined();
+          }
+        }
+
+        const portals: { role: string; pairId: number; parity?: number; x: number; y: number }[] = [];
+        for (let y = 0; y < height; y += 1) {
+          for (let x = 0; x < width; x += 1) {
+            const tile = tiles[y * width + x]!;
+            if (tile.type !== 'portal') {
+              expect(tile.role).toBeUndefined();
+              expect(tile.pairId).toBeUndefined();
+              continue;
+            }
+            expect(['entry', 'exit']).toContain(tile.role);
+            expect(tile.pairId).toBeGreaterThanOrEqual(1);
+            portals.push({ role: tile.role!, pairId: tile.pairId!, parity: tile.parity, x, y });
+          }
+        }
+        const entries = portals.filter((portal) => portal.role === 'entry');
+        const exits = portals.filter((portal) => portal.role === 'exit');
+        expect(entries).toHaveLength(params.portals);
+        expect(exits).toHaveLength(params.portals);
+        for (const entry of entries) {
+          expect([0, 1]).toContain(entry.parity);
+          const partner = exits.filter((door) => door.pairId === entry.pairId);
+          expect(partner).toHaveLength(1);
+          expect(manhattan(entry, partner[0]!)).toBeGreaterThanOrEqual(2);
+          expect(manhattan(entry, player.pos)).toBeGreaterThanOrEqual(2);
+          expect(manhattan(partner[0]!, exit)).toBeGreaterThanOrEqual(2);
+        }
+
+        const plates = tiles.filter((tile) => tile.type === 'plate');
+        const shutters = tiles.filter((tile) => tile.type === 'shutter');
+        expect(plates).toHaveLength(params.plates);
+        expect(shutters).toHaveLength(params.plates * 2);
+        for (let linkId = 1; linkId <= params.plates; linkId += 1) {
+          expect(plates.filter((tile) => tile.linkId === linkId)).toHaveLength(1);
+          expect(shutters.filter((tile) => tile.linkId === linkId)).toHaveLength(2);
         }
 
         const shards = floor.items.filter((item) => item.kind === 'shard');
@@ -111,8 +177,16 @@ describe('floor generator', () => {
         const params = floorParams(floorNumber);
         const gates = floor.tiles.filter((tile) => tile.type === 'gate').length;
         const statics = floor.tiles.filter((tile) => tile.type === 'static').length;
+        const portalEntries = floor.tiles.filter((tile) => tile.type === 'portal' && tile.role === 'entry');
+        const portalExits = floor.tiles.filter((tile) => tile.type === 'portal' && tile.role === 'exit');
+        const plates = floor.tiles.filter((tile) => tile.type === 'plate');
+        const shutters = floor.tiles.filter((tile) => tile.type === 'shutter');
         const shards = floor.items.filter((item) => item.kind === 'shard').length;
         expect(gates, `seed ${seed} floor ${floorNumber} gates`).toBe(params.gates);
+        expect(portalEntries.length, `seed ${seed} floor ${floorNumber} portals`).toBe(params.portals);
+        expect(portalExits.length, `seed ${seed} floor ${floorNumber} portal exits`).toBe(params.portals);
+        expect(plates.length, `seed ${seed} floor ${floorNumber} plates`).toBe(params.plates);
+        expect(shutters.length, `seed ${seed} floor ${floorNumber} shutters`).toBe(params.plates * 2);
         expect(floor.capacitorsTotal, `seed ${seed} floor ${floorNumber} caps`).toBe(params.capacitors);
         expect(statics, `seed ${seed} floor ${floorNumber} statics`).toBeGreaterThanOrEqual(
           params.hazardPatches,
@@ -136,9 +210,17 @@ describe('floor generator', () => {
         const floor = generateFloor(seed * 7919, floorNumber);
         const params = floorParams(floorNumber);
         const count = (kind: string): number => floor.enemies.filter((enemy) => enemy.kind === kind).length;
+        const portalPairs = floor.tiles.filter(
+          (tile) => tile.type === 'portal' && tile.role === 'entry',
+        ).length;
         expect(count('glitch'), `seed ${seed} floor ${floorNumber} glitches`).toBe(params.enemies);
         expect(count('sentinel'), `seed ${seed} floor ${floorNumber} sentinels`).toBe(params.sentinels);
         expect(count('splitter'), `seed ${seed} floor ${floorNumber} splitters`).toBe(params.splitters);
+        expect(portalPairs, `seed ${seed} floor ${floorNumber} portals`).toBe(params.portals);
+        const plateCount = floor.tiles.filter((tile) => tile.type === 'plate').length;
+        const shutterCount = floor.tiles.filter((tile) => tile.type === 'shutter').length;
+        expect(plateCount, `seed ${seed} floor ${floorNumber} plates`).toBe(params.plates);
+        expect(shutterCount, `seed ${seed} floor ${floorNumber} shutters`).toBe(params.plates * 2);
         expect(solveFloor(floor, BALANCE.generator.maxSolveHpLoss).solved).toBe(true);
       }
     }
@@ -150,20 +232,23 @@ describe('floor generator', () => {
     expect(a).not.toEqual(b);
   });
 
-  it('builds the same daily floor for the same date', () => {
+  it('starts daily and free runs on fixed tutorial floors, then builds from the seed', () => {
     const a = createRun({ mode: 'daily', dayKey: '2026-12-19' });
     const b = createRun({ mode: 'daily', dayKey: '2026-12-19' });
     expect(a.seed).toBe(seedForDay('2026-12-19'));
     expect(a.targetFloors).toBe(6);
     expect(a.floor).toEqual(b.floor);
+    expect(a.floor).toEqual(tutorialFloorFor(1));
 
     const nextDay = createRun({ mode: 'daily', dayKey: '2026-12-20' });
     expect(nextDay.seed).not.toBe(a.seed);
-    expect(nextDay.floor).not.toEqual(a.floor);
+    expect(nextDay.floor).toEqual(a.floor);
+    expect(generateFloor(a.seed, 3)).not.toEqual(generateFloor(nextDay.seed, 3));
 
     const free = createRun({ mode: 'free', seed: 42 });
     expect(free.targetFloors).toBeNull();
     expect(free.dayKey).toBeNull();
     expect(free.seed).toBe(42);
+    expect(free.floor).toEqual(tutorialFloorFor(1));
   });
 });

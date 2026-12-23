@@ -1,3 +1,4 @@
+import { localized, type Language } from '../content/strings';
 import { BALANCE } from './balance';
 import { deriveSeed, Rng } from './rng';
 import type { ModuleId } from './types';
@@ -5,8 +6,10 @@ import type { ModuleId } from './types';
 export interface ModuleDef {
   id: ModuleId;
   name: string;
+  nameEn: string;
   glyph: string;
   description: string;
+  descriptionEn: string;
 }
 
 export const MODULE_IDS: readonly ModuleId[] = ['stabilizer', 'pulse', 'greedy', 'hunter', 'buffer'];
@@ -15,32 +18,42 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
   stabilizer: {
     id: 'stabilizer',
     name: '稳压器',
+    nameEn: 'Stabilizer',
     glyph: '▣',
     description: '完整度上限 +1',
+    descriptionEn: 'Max integrity +1',
   },
   pulse: {
     id: 'pulse',
     name: '脉冲电容',
+    nameEn: 'Pulse Capacitor',
     glyph: '◈',
     description: '每扇区翻转次数 +1',
+    descriptionEn: '+1 flip per sector',
   },
   greedy: {
     id: 'greedy',
     name: '数据贪婪',
+    nameEn: 'Data Greed',
     glyph: '✦',
     description: '每颗数据核额外 +10 分',
+    descriptionEn: '+10 points per data mote',
   },
   hunter: {
     id: 'hunter',
     name: '猎手协议',
+    nameEn: 'Hunter Protocol',
     glyph: '◎',
     description: '击破敌人额外 +20 分',
+    descriptionEn: '+20 points per enemy destroyed',
   },
   buffer: {
     id: 'buffer',
     name: '缓冲核心',
+    nameEn: 'Buffer Core',
     glyph: '⬡',
     description: '每扇区首次受到的伤害 −1（最低 0）',
+    descriptionEn: 'First damage each sector −1 (min 0)',
   },
 };
 
@@ -82,11 +95,12 @@ export function splitterKillValueFor(modules: readonly ModuleId[]): number {
   return BALANCE.score.splitterKill + countModule(modules, 'hunter') * BALANCE.modules.hunterKillBonus;
 }
 
-export function formatModuleList(modules: readonly ModuleId[]): string {
-  if (modules.length === 0) return '未装配';
+export function formatModuleList(modules: readonly ModuleId[], lang: Language = 'zh'): string {
+  if (modules.length === 0) return localized(lang, '未装配', 'None');
   const counts = new Map<ModuleId, number>();
   for (const id of modules) counts.set(id, (counts.get(id) ?? 0) + 1);
-  return Array.from(counts, ([id, count]) =>
-    count > 1 ? `${MODULES[id].name} ×${count}` : MODULES[id].name,
-  ).join(' · ');
+  return Array.from(counts, ([id, count]) => {
+    const name = localized(lang, MODULES[id].name, MODULES[id].nameEn);
+    return count > 1 ? `${name} ×${count}` : name;
+  }).join(' · ');
 }

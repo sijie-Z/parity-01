@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest';
+import { ACHIEVEMENTS, achievementById, earnedAchievements, isAchievementId } from '../src/core/achievements';
+import { BALANCE } from '../src/core/balance';
+import { applyRunResult, defaultSave, type Progress } from '../src/core/progress';
+import type { FloorRecord, RunState } from '../src/core/types';
+import { makeFloor, makeRun } from './helpers';
+
+const floor = makeFloor(['#SaE#']);
+
+function record(overrides: Partial<FloorRecord> = {}): FloorRecord {
+  return {
+    floor: 1,
+    steps: 0,
+    integrityLost: 0,
+    motesCollected: 0,
+    motesTotal: 0,
+    shardsCollected: 0,
+    shardsTotal: 0,
+    ...overrides,
+  };
+}
+
+function progress(overrides: Partial<Progress> = {}): Progress {
+  return { ...defaultSave().progress, ...overrides };
+}
+
+function run(overrides: Partial<RunState> = {}): RunState {
+  return makeRun(floor, overrides);
+}
+
+function dailyWin(overrides: Partial<RunState> = {}): RunState {
+  return run({
+    mode: 'daily',
+    dayKey: '2026-12-19',
+    targetFloors: BALANCE.dailyFloors,
+    floorNumber: BALANCE.dailyFloors,
+    phase: 'won',
+    score: 3000,
+    ...overrides,
+  });
+}
+
+describe('achievements', () => {
+  it('defines unique, well-formed achievement metadata', () => {
+    expect(ACHIEVEMENTS).toHaveLength(8);
+    expect(new Set(ACHIEVEMENTS.map((item) => item.id)).size).toBe(8);
+    expect(new Set(ACHIEVEMENTS.map((item) => item.name)).size).toBe(8);
+    expect(new Set(ACHIEVEMENTS.map((item) => item.nameEn)).size).toBe(8);
+    expect(new Set(ACHIEVEMENTS.map((item) => item.glyph)).size).toBe(8);
+    for (const item of ACHIEVEMENTS) {
+      expect(item.name.length).toBeGreaterThan(0);
+      expect(item.description.length).toBeGreaterThan(0);
+      expect(item.nameEn.length).toBeGreaterThan(0);
+      expect(item.descriptionEn.length).toBeGreaterThan(0);
+      expect(isAchievementId(item.id)).toBe(true);
+      expect(achievementById(item.id)).toBe(item);
+    }
+    expect(isAchievementId('bogus')).toBe(false);
+    expect(isAchievementId(42)).toBe(false);
+    expect(isAchievementId(null)).toBe(false);
+  });
+
+  it('awards daily victory and S-grade achievements only for qualifying daily wins', () => {
+    const gradeS = dailyWin({
+      steps: 120,
+      motesCollected: 3,
+      motesAvailable: 5,
+      shardsAvailable: 14,
+      floorLog: [],
+    });
+    expect(earnedAchievements(progress(), gradeS)).toEqual(['first-stable', 'grade-s']);
+
+    const gradeA = dailyWin({
+      steps: 999,
+      motesCollected: 0,
+      motesAvailable: 5,
+      shardsAvailable: 14,
+      floorLog: [],
+    });
+    expect(earnedAchievements(progress(), gradeA)).toEqual(['first-stable']);
+
+    const freeLoss = run({ mode: 'free', phase: 'gameOver', floorLog: [] });
+    expect(earnedAchievements(progress(), freeLoss)).toEqual([]);
+  });
+
+  it('awards flawless-floor and iron-run from clean floor records', () => {
+    const clean = run({
+      floorLog: [record({ steps: 2, integrityLost: 0 })],
+      actions: ['wait', 'up'],
+    });
+    const earned = earnedAchievements(progress(), clean);
+    expect(earned).toContain('flawless-floor');
+    expect(earned).not.toContain('zero-flip-floor');
+
+    const damaged = run({
+      floorLog: [record({ steps: 2, integrityLost: 1 })],
+      actions: ['up', 'down'],
+    });
+    expect(earnedAchievements(progress(), damaged)).not.toContain('flawless-floor');
+
+    const cleanDaily = dailyWin({
+      floorLog: Array.from({ length: BALANCE.dailyFloors }, (_, index) =>
+        record({ floor: index + 1, steps: 2, integrityLost: 0 }),
+      ),
+      actions: Array.from({ length: BALANCE.dailyFloors * 2 }, () => 'wait' as const),
+    });
+    const iron = earnedAchievements(progress(), cleanDaily);
+    expect(iron).toContain('iron-run');
+    expect(iron).toContain('flawless-floor');
+    expect(iron).not.toContain('zero-flip-floor');
+
+    const scratched = dailyWin({
+      floorLog: [
+        record({ floor: 1, integrityLost: 1 }),
+        ...Array.from({ length: BALANCE.dailyFloors - 1 }, (_, index) => record({ floor: index + 2 })),
+      ],
+      actions: Array.from({ length: BALANCE.dailyFloors * 2 }, () => 'wait' as const),
+    });
+    expect(earnedAchievements(progress(), scratched)).not.toContain('iron-run');
+  });
+
+  it('detects zero-flip clears from segmented action logs', () => {
+    const secondClean = run({
+      floorLog: [record({ floor: 1, steps: 3 }), record({ floor: 2, steps: 2 })],
+      actions: ['wait', 'up', 'up', 'up', 'up'],
+    });
+    expect(earnedAchievements(progress(), secondClean)).toContain('zero-flip-floor');
+
+    const bothUsedFlip = run({
+      floorLog: [record({ floor: 1, steps: 2 }), record({ floor: 2, steps: 2 })],
+      actions: ['up', 'wait', 'wait', 'right'],
+    });
+    expect(earnedAchievements(progress(), bothUsedFlip)).not.toContain('zero-flip-floor');
+
+    const missingLog = run({
+      floorLog: [record({ floor: 1, steps: 2 })],
+      actions: [],
+    });
+    expect(earnedAchievements(progress(), missingLog)).not.toContain('zero-flip-floor');
+  });
+
+  it('unlocks cumulative achievements from progress counters', () => {
+    const blank = run();
+    expect(earnedAchievements(progress({ totalKills: 19 }), blank)).not.toContain('hunter-20');
+    expect(earnedAchievements(progress({ totalKills: 20 }), blank)).toContain('hunter-20');
+    expect(earnedAchievements(progress({ dailyStreak: 6 }), blank)).not.toContain('streak-7');
+    expect(earnedAchievements(progress({ dailyStreak: 7 }), blank)).toContain('streak-7');
+    expect(earnedAchievements(progress({ bestFreeFloor: 6 }), blank)).not.toContain('deep-free');
+    expect(earnedAchievements(progress({ bestFreeFloor: 7 }), blank)).toContain('deep-free');
+  });
+
+  it('merges cumulative counters and appends newly unlocked achievements once', () => {
+    const deepRun = run({
+      mode: 'free',
+      phase: 'gameOver',
+      score: 900,
+      floorNumber: 7,
+      kills: 22,
+      floorLog: [record({ floor: 1, steps: 1, integrityLost: 0 })],
+      actions: ['up'],
+    });
+    const first = applyRunResult(defaultSave(), deepRun);
+    expect(first.progress.totalKills).toBe(22);
+    expect(first.progress.bestFreeFloor).toBe(7);
+    expect(first.progress.bestFree).toBe(900);
+    expect(first.progress.achievements).toEqual([
+      'flawless-floor',
+      'zero-flip-floor',
+      'hunter-20',
+      'deep-free',
+    ]);
+    expect(deepRun.actions).toEqual(['up']);
+    expect(defaultSave().progress.achievements).toEqual([]);
+
+    const again = applyRunResult(first, deepRun);
+    expect(again.progress.totalKills).toBe(44);
+    expect(again.progress.achievements).toEqual(first.progress.achievements);
+
+    const win = applyRunResult(again, dailyWin());
+    expect(win.progress.achievements).toContain('first-stable');
+  });
+
+  it('unlocks streak-7 through consecutive daily wins', () => {
+    let save = defaultSave();
+    for (let day = 1; day <= 7; day += 1) {
+      const dayKey = `2026-12-${String(day).padStart(2, '0')}`;
+      save = applyRunResult(save, dailyWin({ dayKey, floorLog: [], actions: [] }));
+    }
+    expect(save.progress.dailyStreak).toBe(7);
+    expect(save.progress.achievements).toContain('streak-7');
+  });
+});

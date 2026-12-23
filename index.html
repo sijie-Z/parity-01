@@ -3,13 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#05080f" />
+    <meta name="theme-color" content="#eaece4" />
     <meta
       name="description"
       content="PARITY//01 零一回路：每一步都在 0 与 1 之间翻转的轻量回合制 Roguelike 解谜游戏。每日回路与自由模式。"
     />
     <title>PARITY//01 · 零一回路</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <script id="file-redirect">
       // Vite 开发入口不能通过 file:// 直接运行：本地双击时跳到单文件离线版 play.html。
       if (location.protocol === 'file:') location.replace('./play.html');
@@ -20,13 +22,28 @@
 
     <div id="app">
       <header class="topbar">
-        <button id="brand-btn" class="brand" type="button" aria-label="PARITY 01 · 返回标题">
+        <button
+          id="brand-btn"
+          class="brand"
+          type="button"
+          aria-label="PARITY 01 · 返回标题"
+          data-i18n-aria="topbar.brand"
+        >
           <span class="brand-mark" aria-hidden="true"><i class="z">0</i><i class="o">1</i></span>
           <span class="brand-text">PARITY<b>//01</b></span>
         </button>
         <div class="top-actions">
+          <button id="lang-btn" class="chip-btn" type="button" aria-label="切换到英文">EN</button>
           <button id="sound-btn" class="chip-btn" type="button" aria-pressed="true">音效 开</button>
-          <button id="settings-btn" class="chip-btn" type="button" aria-haspopup="dialog">设置</button>
+          <button
+            id="settings-btn"
+            class="chip-btn"
+            type="button"
+            aria-haspopup="dialog"
+            data-i18n="topbar.settings"
+          >
+            设置
+          </button>
           <button id="help-btn" class="chip-btn" type="button">玩法</button>
         </div>
       </header>
@@ -35,41 +52,55 @@
         <!-- ============================== TITLE ============================== -->
         <section id="screen-title" class="screen title-screen" aria-labelledby="title-heading">
           <div class="title-inner">
-            <div class="title-bg" aria-hidden="true">
-              <span class="ghost-bit z">0</span>
-              <span class="ghost-bit o">1</span>
-            </div>
-
             <section class="hero">
-              <p class="eyebrow"><span class="pulse-dot"></span> TURN-BASED MICRO-ROGUELIKE</p>
               <h1 id="title-heading" class="logo" aria-label="PARITY 01">
                 <span class="logo-word">PARITY</span>
                 <span class="logo-num"
                   ><span class="slash">//</span><span class="z">0</span><span class="o">1</span></span
                 >
               </h1>
-              <p class="logo-cn">零一回路</p>
-              <p class="tagline">每一步，都翻转世界。</p>
-              <p class="lede">
+              <p class="logo-cn" data-i18n="title.logoSub">零一回路</p>
+              <p class="tagline" data-i18n="title.tagline">每一步，都翻转世界。</p>
+              <p class="lede" data-i18n-html="title.ledeHtml">
                 你是主机深处一枚迷路的比特。每次行动都会在 <b class="z">0</b> 与 <b class="o">1</b> 之间翻转——
                 看准下一次形态，穿过闸门、避开干扰、击破故障体，带着校验位抵达出口。
               </p>
-              <ul class="rule-chips" aria-label="核心规则">
-                <li><b>01</b><span>行动即翻转</span></li>
-                <li><b>10</b><span>落点按新形态结算</span></li>
-                <li><b>11</b><span>集齐校验位，解锁出口</span></li>
+              <ul class="rule-chips" aria-label="核心规则" data-i18n-aria="title.rulesAria">
+                <li><span data-i18n="title.rule1">行动即翻转</span></li>
+                <li><span data-i18n="title.rule2">落点按新形态结算</span></li>
+                <li><span data-i18n="title.rule3">集齐校验位，解锁出口</span></li>
               </ul>
             </section>
 
-            <section class="modes" aria-label="选择模式">
+            <section class="hero-stage" aria-label="实时演示" data-i18n-aria="title.preview.aria">
+              <div class="hero-board">
+                <canvas
+                  id="hero-board-canvas"
+                  role="img"
+                  aria-label="试炼「双闸初试」实时演示棋盘"
+                  data-i18n-aria="title.preview.canvasAria"
+                ></canvas>
+                <span class="hero-live" aria-hidden="true"
+                  ><i></i><span data-i18n="title.preview.live">实时演示</span></span
+                >
+              </div>
+              <div class="hero-cap">
+                <span data-i18n="title.preview.caption">试炼 01 · 双闸初试</span>
+                <button id="hero-try" class="hero-try" type="button" data-i18n="title.preview.try">
+                  试玩这一关
+                </button>
+              </div>
+            </section>
+
+            <section class="modes" aria-label="选择模式" data-i18n-aria="title.modesAria">
               <article id="resume-card" class="resume-card" hidden>
                 <div class="resume-info">
                   <p class="mode-kicker">CONTINUE RUN</p>
-                  <h2>继续上局</h2>
+                  <h2 data-i18n="title.resume.title">继续上局</h2>
                   <p id="resume-summary" class="resume-summary">每日回路 · 扇区 01 / 06 · 得分 0</p>
                 </div>
                 <button id="btn-resume" class="btn btn-primary" type="button">
-                  <span>继续游戏</span>
+                  <span data-i18n="title.resume.button">继续游戏</span>
                   <span class="btn-arrow" aria-hidden="true">→</span>
                 </button>
               </article>
@@ -78,31 +109,38 @@
                 <header class="mode-head">
                   <div>
                     <p class="mode-kicker">DAILY RUN</p>
-                    <h2>每日回路</h2>
+                    <h2 data-i18n="title.daily.name">每日回路</h2>
                   </div>
                   <div class="date-badge" aria-hidden="true">
                     <span id="daily-date-month">12月</span>
                     <b id="daily-date-day">19</b>
                   </div>
                 </header>
-                <p class="mode-desc">每天同一颗种子，6 个扇区，同图竞技。</p>
+                <p class="mode-desc" data-i18n="title.daily.desc">每天同一颗种子，6 个扇区，同图竞技。</p>
                 <div class="mode-meta">
                   <div class="meta-item">
-                    <span>连续完成</span>
-                    <b><span id="daily-streak">0</span> 天</b>
+                    <span data-i18n="title.daily.streak">连续完成</span>
+                    <b><span id="daily-streak">0</span> <span data-i18n="title.daily.daysUnit">天</span></b>
                   </div>
                   <div class="meta-item">
-                    <span>今日最佳</span>
+                    <span data-i18n="title.daily.best">今日最佳</span>
                     <b id="daily-best">--</b>
                   </div>
                 </div>
-                <p id="daily-state" class="daily-state" hidden>今日回路已稳定 · 可再次挑战刷新分数</p>
+                <p id="daily-state" class="daily-state" hidden data-i18n="title.daily.done">
+                  今日回路已稳定 · 可再次挑战刷新分数
+                </p>
                 <details id="daily-calendar" class="daily-calendar">
                   <summary>
-                    <span class="calendar-title">每日记录 · 最近 14 天</span>
+                    <span class="calendar-title" data-i18n="title.calendar.title">每日记录 · 最近 14 天</span>
                     <span id="daily-calendar-meta" class="calendar-meta">尚无记录</span>
                   </summary>
-                  <ol id="daily-calendar-grid" class="calendar-grid" aria-label="最近 14 天每日回路记录"></ol>
+                  <ol
+                    id="daily-calendar-grid"
+                    class="calendar-grid"
+                    aria-label="最近 14 天每日回路记录"
+                    data-i18n-aria="title.calendar.aria"
+                  ></ol>
                 </details>
                 <button id="btn-daily" class="btn btn-primary btn-block" type="button">
                   <span id="btn-daily-label">开始今日回路</span>
@@ -114,23 +152,25 @@
                 <header class="mode-head">
                   <div>
                     <p class="mode-kicker">FREE RUN</p>
-                    <h2>自由回路</h2>
+                    <h2 data-i18n="title.free.name">自由回路</h2>
                   </div>
-                  <span class="mode-tag">无限扇区</span>
+                  <span class="mode-tag" data-i18n="title.free.tag">无限扇区</span>
                 </header>
-                <p class="mode-desc">随机种子，越走越深，看看你能撑到第几扇区。</p>
+                <p class="mode-desc" data-i18n="title.free.desc">
+                  随机种子，越走越深，看看你能撑到第几扇区。
+                </p>
                 <div class="mode-meta">
                   <div class="meta-item">
-                    <span>历史最高分</span>
+                    <span data-i18n="title.free.best">历史最高分</span>
                     <b id="free-best">0</b>
                   </div>
                   <div class="meta-item">
-                    <span>已运行</span>
-                    <b><span id="total-runs">0</span> 次</b>
+                    <span data-i18n="title.free.runs">已运行</span>
+                    <b><span id="total-runs">0</span> <span data-i18n="title.free.runsUnit">次</span></b>
                   </div>
                 </div>
                 <form id="seed-form" class="seed-form" autocomplete="off">
-                  <label class="sr-only" for="seed-input">自定义种子</label>
+                  <label class="sr-only" for="seed-input" data-i18n="title.free.seedLabel">自定义种子</label>
                   <input
                     id="seed-input"
                     class="seed-input"
@@ -138,57 +178,111 @@
                     inputmode="text"
                     maxlength="7"
                     placeholder="自定义种子（可选）"
+                    data-i18n-placeholder="title.free.seedPlaceholder"
                     spellcheck="false"
                   />
                   <button id="btn-free" class="btn btn-secondary" type="submit">
-                    <span>开始自由回路</span>
+                    <span data-i18n="title.free.start">开始自由回路</span>
                     <span class="btn-arrow" aria-hidden="true">→</span>
                   </button>
                 </form>
-                <p class="seed-note">输入好友分享的 1–7 位种子，可复现同一局地图。</p>
+                <p class="seed-note" data-i18n="title.free.seedNote">
+                  输入好友分享的 1–7 位种子，可复现同一局地图。
+                </p>
               </article>
+
+              <details id="achievements" class="achievements-card">
+                <summary>
+                  <span class="achievements-title" data-i18n="title.achievements.title">成就</span>
+                  <span id="achievements-meta" class="achievements-meta">0 / 8 已解锁</span>
+                </summary>
+                <ul
+                  id="achievements-list"
+                  class="achievements-list"
+                  aria-label="成就列表"
+                  data-i18n-aria="title.achievements.aria"
+                ></ul>
+              </details>
+            </section>
+
+            <section class="trials" aria-labelledby="trials-title">
+              <div class="trials-head">
+                <div>
+                  <p class="mode-kicker">TRIALS</p>
+                  <h2 id="trials-title" data-i18n="title.trials.name">试炼模式</h2>
+                </div>
+                <p class="trials-note" data-i18n="title.trials.note">
+                  5 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转
+                </p>
+              </div>
+              <ol
+                id="trials-list"
+                class="trials-list"
+                aria-label="试炼关卡"
+                data-i18n-aria="title.trials.aria"
+              ></ol>
             </section>
 
             <footer class="title-foot">
-              <span>v0.4.0 · MIT License</span>
+              <span>v0.5.0 · MIT License</span>
               <span class="sep">/</span>
-              <span>方向键或 WASD 移动 · 空格原地翻转 · 支持触屏滑动</span>
+              <span data-i18n="title.foot.hint">方向键或 WASD 移动 · 空格原地翻转 · 支持触屏滑动</span>
             </footer>
           </div>
         </section>
 
         <!-- ============================== GAME =============================== -->
-        <section id="screen-game" class="screen game-screen" aria-label="游戏进行中" hidden>
+        <section
+          id="screen-game"
+          class="screen game-screen"
+          aria-label="游戏进行中"
+          data-i18n-aria="game.aria"
+          hidden
+        >
           <div class="game-head">
             <div class="head-group">
               <span id="game-mode" class="mode-pill">每日回路</span>
               <span id="game-sector" class="sector-label">扇区 01 / 06</span>
+              <span id="game-theme" class="theme-tag">深空 · SPACE</span>
             </div>
             <div class="head-stats">
               <div class="hstat">
-                <span>得分</span>
+                <span data-i18n="game.hud.score">得分</span>
                 <b id="hud-score">0</b>
               </div>
               <div class="hstat">
-                <span>完整度</span>
+                <span data-i18n="game.hud.integrity">完整度</span>
                 <b id="hud-integrity" class="integrity" aria-label="完整度 4 / 4"></b>
               </div>
               <div class="hstat">
-                <span>翻转</span>
-                <b id="hud-flips" class="flips" title="本扇区剩余的原地翻转次数">3</b>
+                <span data-i18n="game.hud.flips">翻转</span>
+                <b
+                  id="hud-flips"
+                  class="flips"
+                  title="本扇区剩余的原地翻转次数"
+                  data-i18n-title="game.hud.flipsTitle"
+                  >3</b
+                >
               </div>
               <div class="hstat">
-                <span>校验位</span>
+                <span data-i18n="game.hud.shards">校验位</span>
                 <b id="hud-shards" class="shards">0/1</b>
               </div>
             </div>
-            <button id="btn-exit" class="chip-btn exit-btn" type="button">退出本局</button>
+            <button id="btn-exit" class="chip-btn exit-btn" type="button" data-i18n="game.exit">
+              退出本局
+            </button>
           </div>
 
           <div class="game-layout">
             <div class="play-col">
               <div class="board-wrap" id="board-wrap">
-                <canvas id="board" role="img" aria-label="零一回路游戏棋盘"></canvas>
+                <canvas
+                  id="board"
+                  role="img"
+                  aria-label="零一回路游戏棋盘"
+                  data-i18n-aria="game.boardAria"
+                ></canvas>
                 <div class="scanlines" aria-hidden="true"></div>
                 <div id="hurt-vignette" class="hurt-vignette" aria-hidden="true"></div>
                 <div id="floor-banner" class="floor-banner" aria-hidden="true"></div>
@@ -220,17 +314,84 @@
                     hidden
                   >
                     <p class="mode-kicker">CHOOSE MODULE</p>
-                    <h2 id="module-title">装配一个强化模块</h2>
-                    <p class="module-note">三选一，本局持续生效 · 按 1 / 2 / 3 或 ← → 选择</p>
+                    <h2 id="module-title" data-i18n="game.module.title">装配一个强化模块</h2>
+                    <p class="module-note" data-i18n="game.module.note">
+                      三选一，本局持续生效 · 按 1 / 2 / 3 或 ← → 选择
+                    </p>
                     <div id="module-options" class="module-options"></div>
-                    <p class="clear-keyhint">← → 切换 · Enter 确认 · 数字键 1–3 直接选择</p>
+                    <p class="clear-keyhint" data-i18n="game.module.keyhint">
+                      ← → 切换 · Enter 确认 · 数字键 1–3 直接选择
+                    </p>
                   </div>
                 </div>
               </div>
 
-              <div id="touch-controls" class="touch-controls" aria-label="触屏方向控制">
-                <button class="dpad dpad-up" data-action="up" type="button" aria-label="向上移动">▲</button>
-                <button class="dpad dpad-left" data-action="left" type="button" aria-label="向左移动">
+              <div
+                id="replay-bar"
+                class="replay-bar"
+                role="region"
+                aria-label="本局回放控制"
+                data-i18n-aria="replay.regionAria"
+                hidden
+              >
+                <div class="replay-head">
+                  <span id="replay-counter" class="replay-counter">第 1 / 1 步</span>
+                  <span id="replay-label" class="replay-label">起点</span>
+                </div>
+                <input
+                  id="replay-scrub"
+                  class="replay-scrub"
+                  type="range"
+                  min="0"
+                  max="0"
+                  step="1"
+                  value="0"
+                  aria-label="回放进度"
+                  data-i18n-aria="replay.scrubAria"
+                />
+                <div class="replay-actions">
+                  <button id="replay-prev" class="chip-btn replay-btn" type="button" data-i18n="replay.prev">
+                    ← 上一步
+                  </button>
+                  <button id="replay-toggle" class="chip-btn replay-btn replay-toggle" type="button">
+                    播放
+                  </button>
+                  <button id="replay-next" class="chip-btn replay-btn" type="button" data-i18n="replay.next">
+                    下一步 →
+                  </button>
+                  <button
+                    id="replay-exit"
+                    class="chip-btn replay-btn replay-exit"
+                    type="button"
+                    data-i18n="replay.exit"
+                  >
+                    退出回放
+                  </button>
+                </div>
+              </div>
+
+              <div
+                id="touch-controls"
+                class="touch-controls"
+                aria-label="触屏方向控制"
+                data-i18n-aria="game.touch.aria"
+              >
+                <button
+                  class="dpad dpad-up"
+                  data-action="up"
+                  type="button"
+                  aria-label="向上移动"
+                  data-i18n-aria="game.touch.up"
+                >
+                  ▲
+                </button>
+                <button
+                  class="dpad dpad-left"
+                  data-action="left"
+                  type="button"
+                  aria-label="向左移动"
+                  data-i18n-aria="game.touch.left"
+                >
                   ◀
                 </button>
                 <button
@@ -238,116 +399,177 @@
                   data-action="wait"
                   type="button"
                   aria-label="原地翻转，消耗 1 次翻转次数"
+                  data-i18n-aria="game.touch.flipAria"
                 >
-                  <span>翻转</span>
+                  <span data-i18n="game.touch.flip">翻转</span>
                   <small>WAIT</small>
                 </button>
-                <button class="dpad dpad-right" data-action="right" type="button" aria-label="向右移动">
+                <button
+                  class="dpad dpad-right"
+                  data-action="right"
+                  type="button"
+                  aria-label="向右移动"
+                  data-i18n-aria="game.touch.right"
+                >
                   ▶
                 </button>
-                <button class="dpad dpad-down" data-action="down" type="button" aria-label="向下移动">
+                <button
+                  class="dpad dpad-down"
+                  data-action="down"
+                  type="button"
+                  aria-label="向下移动"
+                  data-i18n-aria="game.touch.down"
+                >
                   ▼
                 </button>
               </div>
             </div>
 
-            <aside class="side-panel" aria-label="状态与图例">
+            <aside class="side-panel" aria-label="状态与图例" data-i18n-aria="game.panel.aria">
               <section id="next-card" class="next-card is-one" aria-live="polite">
                 <div class="next-head">
                   <span class="mode-kicker">NEXT FORM</span>
-                  <span class="next-note">行动后翻转</span>
+                  <span class="next-note" data-i18n="game.next.note">行动后翻转</span>
                 </div>
                 <div class="next-body">
                   <div class="next-current">
-                    <span>当前</span>
+                    <span data-i18n="game.next.current">当前</span>
                     <b id="next-current" data-parity="0">0</b>
                   </div>
                   <span class="next-arrow" aria-hidden="true">→</span>
                   <div class="next-target">
-                    <span>下一次落点</span>
+                    <span data-i18n="game.next.target">下一次落点</span>
                     <b id="next-target" data-parity="1">1</b>
                   </div>
                 </div>
                 <p class="next-rule">
-                  <span class="next-rule-text"
-                    >闸门、干扰区、电容格、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算。</span
+                  <span class="next-rule-text" data-i18n-html="game.next.ruleHtml"
+                    >闸门、干扰区、电容格、传送门、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算。</span
                   >
                   <span id="next-flips" class="next-flips">本扇区剩余翻转：3 次</span>
                 </p>
               </section>
 
               <section class="panel-card details-card">
-                <h3>本局记录</h3>
+                <h3 data-i18n="game.details.title">本局记录</h3>
                 <dl class="detail-grid">
                   <div>
-                    <dt>数据核</dt>
+                    <dt data-i18n="game.details.motes">数据核</dt>
                     <dd id="hud-motes">0</dd>
                   </div>
                   <div>
-                    <dt>电容格</dt>
+                    <dt data-i18n="game.details.caps">电容格</dt>
                     <dd id="hud-caps">0</dd>
                   </div>
                   <div>
-                    <dt>击破敌人</dt>
+                    <dt data-i18n="game.details.kills">击破敌人</dt>
                     <dd id="hud-kills">0</dd>
                   </div>
                   <div>
-                    <dt>步数</dt>
+                    <dt data-i18n="game.details.steps">步数</dt>
                     <dd id="hud-steps">0</dd>
                   </div>
                   <div class="detail-wide">
-                    <dt>模块</dt>
+                    <dt data-i18n="game.details.modules">模块</dt>
                     <dd id="hud-modules">未装配</dd>
                   </div>
                 </dl>
               </section>
 
               <section class="panel-card legend-card">
-                <h3>图例</h3>
+                <h3 data-i18n="game.legend.title">图例</h3>
                 <ul class="legend">
                   <li>
                     <span class="glyph glyph-shard" aria-hidden="true">◆</span>
-                    <span><b>校验位</b>：集齐后解锁出口，+50 分</span>
+                    <span data-i18n-html="game.legend.shardHtml"><b>校验位</b>：集齐后解锁出口，+50 分</span>
                   </li>
                   <li>
                     <span class="glyph glyph-exit" aria-hidden="true">⇥</span>
-                    <span><b>出口</b>：解锁后踏入即清除扇区</span>
+                    <span data-i18n-html="game.legend.exitHtml"><b>出口</b>：解锁后踏入即清除扇区</span>
                   </li>
                   <li>
-                    <span class="glyph glyph-gate z" aria-hidden="true">0</span>
-                    <span><b>闸门 0 / 1</b>：下一形态同号才可通过</span>
+                    <span class="glyph-pair" aria-hidden="true">
+                      <span class="glyph glyph-gate z">0</span>
+                      <span class="glyph glyph-gate o">1</span>
+                    </span>
+                    <span data-i18n-html="game.legend.gateHtml"
+                      ><b>闸门 0 / 1</b>：下一形态同号才可通过（圆环 0 · 方棱 1）</span
+                    >
                   </li>
                   <li>
-                    <span class="glyph glyph-static o" aria-hidden="true">1</span>
-                    <span><b>干扰区 0 / 1</b>：同号落入 −1 完整度</span>
+                    <span class="glyph-pair" aria-hidden="true">
+                      <span class="glyph glyph-static z">0</span>
+                      <span class="glyph glyph-static o">1</span>
+                    </span>
+                    <span data-i18n-html="game.legend.staticHtml"
+                      ><b>干扰区 0 / 1</b>：同号落入 −1 完整度（/ 斜纹 0 · \ 斜纹 1）</span
+                    >
                   </li>
                   <li>
-                    <span class="glyph glyph-cap z" aria-hidden="true">◇</span>
-                    <span><b>电容格 0 / 1</b>：首次同号落入 +20 分</span>
+                    <span class="glyph-pair" aria-hidden="true">
+                      <span class="glyph glyph-cap z">0</span>
+                      <span class="glyph glyph-cap o">1</span>
+                    </span>
+                    <span data-i18n-html="game.legend.capHtml"
+                      ><b>电容格 0 / 1</b>：首次同号落入 +20 分（圆 0 · 菱 1）</span
+                    >
                   </li>
                   <li>
-                    <span class="glyph glyph-glitch o" aria-hidden="true">1</span>
-                    <span><b>故障体 0 / 1</b>：同号走入击破；相邻且形态相同时会反击</span>
+                    <span class="glyph-pair" aria-hidden="true">
+                      <span class="glyph glyph-portal in z">0</span>
+                      <span class="glyph glyph-portal out">→</span>
+                    </span>
+                    <span data-i18n-html="game.legend.portalHtml"
+                      ><b>相位传送门</b>：同号踏入入口（圆 0 · 棱 1）即传送到配对出口（虚线箭头环）</span
+                    >
+                  </li>
+                  <li>
+                    <span class="glyph-pair" aria-hidden="true">
+                      <span class="glyph glyph-plate">▾</span>
+                      <span class="glyph glyph-shutter">☰</span>
+                    </span>
+                    <span data-i18n-html="game.legend.plateHtml"
+                      ><b>压力板 / 联动闸门</b>：落入压力板即永久开启同编号闸门（数字 1 / 2 对应）</span
+                    >
+                  </li>
+                  <li>
+                    <span class="glyph-pair" aria-hidden="true">
+                      <span class="glyph glyph-glitch z">0</span>
+                      <span class="glyph glyph-glitch o">1</span>
+                    </span>
+                    <span data-i18n-html="game.legend.glitchHtml"
+                      ><b>故障体 0 / 1</b>：同号走入击破；相邻且形态相同时会反击（圆环 0 · 星形 1）</span
+                    >
                   </li>
                   <li>
                     <span class="glyph glyph-sentinel o" aria-hidden="true">1</span>
-                    <span><b>哨兵 0 / 1</b>：不动；同行/列无遮挡且同号时射击 −1；同号走入击破 +50</span>
+                    <span data-i18n-html="game.legend.sentinelHtml"
+                      ><b>哨兵 0 / 1</b>：不动；同行/列无遮挡且同号时射击 −1；同号走入击破 +50</span
+                    >
                   </li>
                   <li>
                     <span class="glyph glyph-splitter o" aria-hidden="true">1</span>
-                    <span><b>分裂体 0 / 1</b>：不动；同号击破 +60，并在相邻空格分裂出 0 与 1 故障体</span>
+                    <span data-i18n-html="game.legend.splitterHtml"
+                      ><b>分裂体 0 / 1</b>：不动；同号击破 +60，并在相邻空格分裂出 0 与 1 故障体</span
+                    >
                   </li>
                   <li>
                     <span class="glyph glyph-mote" aria-hidden="true">✦</span>
-                    <span><b>数据核</b>：+25 分，可选收集</span>
+                    <span data-i18n-html="game.legend.moteHtml"><b>数据核</b>：+25 分，可选收集</span>
                   </li>
                 </ul>
+                <p class="legend-note" data-i18n-html="help.board.shapeNoteHtml">
+                  <b>形状编码</b>：不看颜色也能分辨——形态 0 偏圆（圆环 / 圆形 / <code>/</code> 斜纹），形态 1
+                  偏棱（方棱 / 菱形 / 星形 / <code>\</code> 斜纹）。
+                </p>
               </section>
 
-              <section class="key-hints" aria-label="键盘操作">
-                <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd> 移动</span>
-                <span><kbd>Space</kbd> 原地翻转（消耗 1 次）</span>
-                <span><kbd>Esc</kbd> 退出本局</span>
+              <section class="key-hints" aria-label="键盘操作" data-i18n-aria="game.hints.aria">
+                <span data-i18n-html="game.hints.moveHtml"
+                  ><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd> 移动</span
+                >
+                <span data-i18n-html="game.hints.flipHtml"><kbd>Space</kbd> 原地翻转（消耗 1 次）</span>
+                <span data-i18n-html="game.hints.exitHtml"><kbd>Esc</kbd> 退出本局</span>
               </section>
             </aside>
           </div>
@@ -363,40 +585,65 @@
             <div class="result-rating" id="result-rating" hidden>
               <div class="grade-badge" id="result-grade" data-grade="A" aria-hidden="true">A</div>
               <div class="rating-info">
-                <p class="rating-title">今日评级 <b id="result-grade-label">A</b></p>
+                <p class="rating-title">
+                  <span data-i18n="result.ratingTitle">今日评级</span> <b id="result-grade-label">A</b>
+                </p>
                 <p class="rating-detail" id="result-grade-detail"></p>
                 <p class="rating-floors" id="result-floor-grades"></p>
               </div>
             </div>
 
+            <div id="result-achievements" class="result-achievements" hidden></div>
+
+            <div id="result-trial" class="result-trial" hidden>
+              <div class="trial-stat">
+                <span data-i18n="result.stepNow">本次步数</span>
+                <b id="trial-steps">0</b>
+              </div>
+              <div class="trial-stat">
+                <span data-i18n="result.flipNow">本次翻转</span>
+                <b id="trial-flips">0</b>
+              </div>
+              <div class="trial-stat">
+                <span data-i18n="result.bestSteps">最少步数</span>
+                <b id="trial-best-steps">—</b>
+                <i id="trial-best-steps-new" class="trial-new" data-i18n="result.newRecord" hidden>新纪录</i>
+              </div>
+              <div class="trial-stat">
+                <span data-i18n="result.bestFlips">最少翻转</span>
+                <b id="trial-best-flips">—</b>
+                <i id="trial-best-flips-new" class="trial-new" data-i18n="result.newRecord" hidden>新纪录</i>
+              </div>
+            </div>
+
             <div class="result-score">
-              <span>最终得分</span>
+              <span data-i18n="result.finalScore">最终得分</span>
               <b id="result-score">0</b>
             </div>
 
             <dl class="result-stats">
               <div>
-                <dt>清除扇区</dt>
+                <dt data-i18n="result.stat.floors">清除扇区</dt>
                 <dd id="result-floors">0/6</dd>
               </div>
               <div>
-                <dt>校验位</dt>
+                <dt data-i18n="result.stat.shards">校验位</dt>
                 <dd id="result-shards">0/0</dd>
               </div>
               <div>
-                <dt>数据核</dt>
+                <dt data-i18n="result.stat.motes">数据核</dt>
                 <dd id="result-motes">0/0</dd>
               </div>
               <div>
-                <dt>击破敌人</dt>
+                <dt data-i18n="result.stat.kills">击破敌人</dt>
                 <dd id="result-kills">0</dd>
               </div>
               <div>
-                <dt>步数</dt>
+                <dt data-i18n="result.stat.steps">步数</dt>
                 <dd id="result-steps">0</dd>
               </div>
               <div>
-                <dt>剩余完整度</dt>
+                <dt data-i18n="result.stat.integrity">剩余完整度</dt>
                 <dd id="result-integrity">0/4</dd>
               </div>
             </dl>
@@ -405,9 +652,23 @@
             <p id="result-modules" class="result-modules">模块 · <b>未装配</b></p>
 
             <div class="result-actions">
-              <button id="btn-replay" class="btn btn-primary" type="button">再来一局</button>
-              <button id="btn-copy" class="btn btn-secondary" type="button">复制战绩</button>
-              <button id="btn-back" class="btn btn-ghost" type="button">返回标题</button>
+              <button id="btn-replay" class="btn btn-primary" type="button" data-i18n="result.btn.freeAgain">
+                再来一局
+              </button>
+              <button
+                id="btn-watch-replay"
+                class="btn btn-secondary"
+                type="button"
+                data-i18n="result.btn.replay"
+              >
+                重放本局
+              </button>
+              <button id="btn-copy" class="btn btn-secondary" type="button" data-i18n="result.btn.copy">
+                复制战绩
+              </button>
+              <button id="btn-back" class="btn btn-ghost" type="button" data-i18n="result.btn.back">
+                返回标题
+              </button>
             </div>
           </div>
         </section>
@@ -416,15 +677,15 @@
         <section id="screen-help" class="screen help-screen" aria-labelledby="help-title" hidden>
           <div class="help-head">
             <p class="mode-kicker">HOW TO PLAY</p>
-            <h1 id="help-title">三步读懂回路</h1>
-            <p class="help-lede">回合制、无时间压力。每一手都可以慢慢想。</p>
+            <h1 id="help-title" data-i18n="help.title">三步读懂回路</h1>
+            <p class="help-lede" data-i18n="help.lede">回合制、无时间压力。每一手都可以慢慢想。</p>
           </div>
 
           <div class="help-steps">
             <article class="help-step">
               <span class="step-no">01</span>
-              <h2>行动即翻转</h2>
-              <p>
+              <h2 data-i18n="help.step1.title">行动即翻转</h2>
+              <p data-i18n-html="help.step1.bodyHtml">
                 每次移动或原地翻转，形态都在 <b class="z">0</b> ↔
                 <b class="o">1</b>
                 互换。所有结算都用你<strong>行动后的新形态</strong>，也就是棋盘侧栏的「下一次落点」。
@@ -432,16 +693,16 @@
             </article>
             <article class="help-step">
               <span class="step-no">02</span>
-              <h2>翻转次数是资源</h2>
-              <p>
+              <h2 data-i18n="help.step2.title">翻转次数是资源</h2>
+              <p data-i18n-html="help.step2.bodyHtml">
                 棋盘上<b>移动</b>不耗次数；<b>原地翻转</b>每次消耗 1 次（每扇区只有 3
                 次）。形态不对时，是花一次翻转、绕一段路，还是干脆卖 1 点完整度，由你决定。
               </p>
             </article>
             <article class="help-step">
               <span class="step-no">03</span>
-              <h2>集齐校验位，抵达出口</h2>
-              <p>
+              <h2 data-i18n="help.step3.title">集齐校验位，抵达出口</h2>
+              <p data-i18n-html="help.step3.bodyHtml">
                 收集本扇区全部校验位后出口解锁，踏入即清除扇区。完整度归零则回路中断；每清一层恢复 1
                 点完整度，翻转次数回满。清除扇区后还可以从三个强化模块中选一个带进下一层。
               </p>
@@ -451,60 +712,112 @@
           <div class="help-grid">
             <section class="help-card">
               <p class="mode-kicker">BOARD</p>
-              <h2>棋盘上的东西</h2>
+              <h2 data-i18n="help.board.title">棋盘上的东西</h2>
               <ul class="help-legend">
                 <li>
                   <span class="glyph glyph-shard" aria-hidden="true">◆</span>
                   <div>
-                    <b>校验位</b><span>本扇区必须全部收集，每枚 +50 分；最后一枚入手时出口立刻解锁。</span>
+                    <b data-i18n="help.board.shard.title">校验位</b
+                    ><span data-i18n="help.board.shard.desc"
+                      >本扇区必须全部收集，每枚 +50 分；最后一枚入手时出口立刻解锁。</span
+                    >
                   </div>
                 </li>
                 <li>
                   <span class="glyph glyph-exit" aria-hidden="true">⇥</span>
                   <div>
-                    <b>出口</b
-                    ><span>锁定时只是普通地板；解锁后踏入即完成本扇区，并获得 100 × 扇区号 的分数。</span>
-                  </div>
-                </li>
-                <li>
-                  <span class="glyph glyph-gate z" aria-hidden="true">0</span>
-                  <div>
-                    <b>闸门 0 / 1</b
-                    ><span
-                      >下一形态与门号相同才可通过；门号不同会被挡下（不消耗回合）。闸门也会挡住故障体。</span
+                    <b data-i18n="help.board.exit.title">出口</b
+                    ><span data-i18n="help.board.exit.desc"
+                      >锁定时只是普通地板；解锁后踏入即完成本扇区，并获得 100 × 扇区号 的分数。</span
                     >
                   </div>
                 </li>
                 <li>
-                  <span class="glyph glyph-static o" aria-hidden="true">1</span>
+                  <span class="glyph-pair" aria-hidden="true">
+                    <span class="glyph glyph-gate z">0</span>
+                    <span class="glyph glyph-gate o">1</span>
+                  </span>
                   <div>
-                    <b>干扰区 0 / 1</b
-                    ><span>以相同形态落入 −1 完整度；形态不同则安全。站在干扰区上原地翻转也可能被电。</span>
+                    <b data-i18n="help.board.gate.title">闸门 0 / 1</b
+                    ><span data-i18n="help.board.gate.desc"
+                      >下一形态与门号相同才可通过；门号不同会被挡下（不消耗回合）。闸门也会挡住故障体。形状上形态
+                      0 是圆环门，形态 1 是方棱门。</span
+                    >
                   </div>
                 </li>
                 <li>
-                  <span class="glyph glyph-cap z" aria-hidden="true">◇</span>
+                  <span class="glyph-pair" aria-hidden="true">
+                    <span class="glyph glyph-static z">0</span>
+                    <span class="glyph glyph-static o">1</span>
+                  </span>
                   <div>
-                    <b>电容格 0 / 1</b
-                    ><span>首次以相同形态落入 +20 分，之后变成空壳。侧栏会标出当前可充能的电容。</span>
+                    <b data-i18n="help.board.static.title">干扰区 0 / 1</b
+                    ><span data-i18n-html="help.board.static.descHtml"
+                      >以相同形态落入 −1 完整度；形态不同则安全。站在干扰区上原地翻转也可能被电。形态 0 是
+                      <code>/</code> 斜纹，形态 1 是 <code>\</code> 斜纹。</span
+                    >
                   </div>
                 </li>
                 <li>
-                  <span class="glyph glyph-glitch o" aria-hidden="true">1</span>
+                  <span class="glyph-pair" aria-hidden="true">
+                    <span class="glyph glyph-cap z">0</span>
+                    <span class="glyph glyph-cap o">1</span>
+                  </span>
                   <div>
-                    <b>故障体 0 / 1</b
-                    ><span
+                    <b data-i18n="help.board.cap.title">电容格 0 / 1</b
+                    ><span data-i18n="help.board.cap.desc"
+                      >首次以相同形态落入 +20 分，之后变成空壳。侧栏会标出当前可充能的电容。形态 0
+                      是圆形电池，形态 1 是菱形电池。</span
+                    >
+                  </div>
+                </li>
+                <li>
+                  <span class="glyph-pair" aria-hidden="true">
+                    <span class="glyph glyph-portal in z">0</span>
+                    <span class="glyph glyph-portal out">→</span>
+                  </span>
+                  <div>
+                    <b data-i18n="help.board.portal.title">相位传送门（入口 → 出口）</b
+                    ><span data-i18n="help.board.portal.desc"
+                      >成对出现，入口显示形态号（圆 0 · 棱
+                      1），出口是紫色虚线箭头环。以与入口相同的形态踏入，会立即传送到配对的出口（不改变形态、不多耗步数）；形态不同则停在入口格上，原地翻转凑成同号也能开启。出口格可以安全站立。第
+                      2 扇区起出现，第 6 扇区起 2 对。</span
+                    >
+                  </div>
+                </li>
+                <li>
+                  <span class="glyph-pair" aria-hidden="true">
+                    <span class="glyph glyph-plate">▾</span>
+                    <span class="glyph glyph-shutter">☰</span>
+                  </span>
+                  <div>
+                    <b data-i18n="help.board.plate.title">压力板 / 联动闸门 1 / 2</b
+                    ><span data-i18n="help.board.plate.desc"
+                      >压力板按编号与联动闸门配对，板面与闸门上的数字表示编号。落入压力板即永久按下，同编号的全部联动闸门随之永久升起；关闭的联动闸门像墙一样挡住玩家与故障体、阻挡哨兵视线，升起后可正常通行。第
+                      3 扇区起出现，第 6 扇区起 2
+                      组。下一步会踩到压力板时，棋盘会以同色虚线标出将被开启的闸门。</span
+                    >
+                  </div>
+                </li>
+                <li>
+                  <span class="glyph-pair" aria-hidden="true">
+                    <span class="glyph glyph-glitch z">0</span>
+                    <span class="glyph glyph-glitch o">1</span>
+                  </span>
+                  <div>
+                    <b data-i18n="help.board.glitch.title">故障体 0 / 1</b
+                    ><span data-i18n="help.board.glitch.desc"
                       >以相同形态走入即击破 +40
                       分；形态不同则会被弹开。它每回合朝你走一步，相邻时若你的当前形态与它相同就会被攻击 −1
-                      完整度，不同则攻击抵消。</span
+                      完整度，不同则攻击抵消。形态 0 是圆环体，形态 1 是带尖刺的星形。</span
                     >
                   </div>
                 </li>
                 <li>
                   <span class="glyph glyph-sentinel o" aria-hidden="true">1</span>
                   <div>
-                    <b>哨兵 0 / 1</b
-                    ><span
+                    <b data-i18n="help.board.sentinel.title">哨兵 0 / 1</b
+                    ><span data-i18n="help.board.sentinel.desc"
                       >固定不动的炮台。与你同行或同列且中间没有墙或闸门时，若你回合结束的形态与它相同，它会射击造成
                       −1 完整度；以相同形态走入可击破 +50 分。第 4 扇区起出现，行动前会显示红色预射线。</span
                     >
@@ -513,8 +826,8 @@
                 <li>
                   <span class="glyph glyph-splitter o" aria-hidden="true">1</span>
                   <div>
-                    <b>分裂体 0 / 1</b
-                    ><span
+                    <b data-i18n="help.board.splitter.title">分裂体 0 / 1</b
+                    ><span data-i18n="help.board.splitter.desc"
                       >固定不动的双叶核心。以相同形态走入即可击破 +60
                       分，但它会立刻按「上、右、下、左」顺序在相邻空格分裂出两只故障体（先 0 后
                       1，当回合不行动）；四周没有可落脚的格子时直接湮灭。第 7
@@ -524,73 +837,106 @@
                 </li>
                 <li>
                   <span class="glyph glyph-mote" aria-hidden="true">✦</span>
-                  <div><b>数据核</b><span>可选收集品，每颗 +25 分。</span></div>
+                  <div>
+                    <b data-i18n="help.board.mote.title">数据核</b
+                    ><span data-i18n="help.board.mote.desc">可选收集品，每颗 +25 分。</span>
+                  </div>
                 </li>
               </ul>
+              <p class="legend-note" data-i18n-html="help.board.shapeNoteHtml">
+                <b>形状编码</b>：不看颜色也能分辨形态——0 偏圆（圆环 / 圆形 / <code>/</code> 斜纹），1
+                偏棱（方棱 / 菱形 / 星形 / <code>\</code> 斜纹）。
+              </p>
             </section>
 
             <div class="help-side">
               <section class="help-card">
                 <p class="mode-kicker">MODES</p>
-                <h2>两种回路</h2>
-                <p>
+                <h2 data-i18n="help.modes.title">两种回路</h2>
+                <p data-i18n-html="help.modes.dailyHtml">
                   <b>每日回路</b>：按本地日期生成固定种子，共 6
                   个扇区。同一天所有玩家拿到同一张地图；完成全部扇区可延续连续完成天数。
                 </p>
-                <p>
+                <p data-i18n-html="help.modes.freeHtml">
                   <b>自由回路</b>：无限扇区，越深越难，挑战最高分。可以留空随机开局，也可以输入 1–7
                   位种子复现好友的地图。
+                </p>
+                <p data-i18n-html="help.modes.tutorialHtml">
+                  <b>教学扇区</b>：每日与自由模式的前 2 个扇区是固定教学图——第 1 扇区认识闸门与干扰区，第 2
+                  扇区练习原地翻转并首次面对故障体；第 3 扇区起再按种子生成。
                 </p>
               </section>
               <section class="help-card">
                 <p class="mode-kicker">MODULES</p>
-                <h2>强化模块</h2>
-                <p>
+                <h2 data-i18n="help.modules.title">强化模块</h2>
+                <p data-i18n-html="help.modules.introHtml">
                   每清除一个扇区，在进入下一扇区前会按本局种子与扇区号给出三个模块，<b>三选一</b>，整局持续生效，同类模块可以叠加。
                 </p>
                 <ul class="help-legend">
                   <li>
                     <span class="glyph glyph-module" aria-hidden="true">▣</span>
-                    <div><b>稳压器</b><span>完整度上限 +1。</span></div>
+                    <div>
+                      <b data-i18n="help.modules.stabilizer.title">稳压器</b
+                      ><span data-i18n="help.modules.stabilizer.desc">完整度上限 +1。</span>
+                    </div>
                   </li>
                   <li>
                     <span class="glyph glyph-module" aria-hidden="true">◈</span>
-                    <div><b>脉冲电容</b><span>每扇区翻转次数 +1。</span></div>
+                    <div>
+                      <b data-i18n="help.modules.pulse.title">脉冲电容</b
+                      ><span data-i18n="help.modules.pulse.desc">每扇区翻转次数 +1。</span>
+                    </div>
                   </li>
                   <li>
                     <span class="glyph glyph-module" aria-hidden="true">✦</span>
-                    <div><b>数据贪婪</b><span>每颗数据核额外 +10 分。</span></div>
+                    <div>
+                      <b data-i18n="help.modules.greedy.title">数据贪婪</b
+                      ><span data-i18n="help.modules.greedy.desc">每颗数据核额外 +10 分。</span>
+                    </div>
                   </li>
                   <li>
                     <span class="glyph glyph-module" aria-hidden="true">◎</span>
-                    <div><b>猎手协议</b><span>击破敌人额外 +20 分。</span></div>
+                    <div>
+                      <b data-i18n="help.modules.hunter.title">猎手协议</b
+                      ><span data-i18n="help.modules.hunter.desc">击破敌人额外 +20 分。</span>
+                    </div>
                   </li>
                   <li>
                     <span class="glyph glyph-module" aria-hidden="true">⬡</span>
-                    <div><b>缓冲核心</b><span>每扇区首次受到的伤害 −1（最低 0）。</span></div>
+                    <div>
+                      <b data-i18n="help.modules.buffer.title">缓冲核心</b
+                      ><span data-i18n="help.modules.buffer.desc">每扇区首次受到的伤害 −1（最低 0）。</span>
+                    </div>
                   </li>
                 </ul>
               </section>
               <section class="help-card">
                 <p class="mode-kicker">CONTROLS</p>
-                <h2>操作</h2>
-                <p>
+                <h2 data-i18n="help.controls.title">操作</h2>
+                <p data-i18n-html="help.controls.keysHtml">
                   <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd
                   ><kbd>D</kbd> 移动；<kbd>Space</kbd> / <kbd>.</kbd> / <kbd>E</kbd> 原地翻转；<kbd>Esc</kbd>
                   退出本局。选择强化模块时可用 <kbd>←</kbd> <kbd>→</kbd> 与 <kbd>Enter</kbd>，或直接按
                   <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>。
                 </p>
-                <p>
+                <p data-i18n-html="help.controls.touchHtml">
                   触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地；顶栏「设置」可开关音效、减少动态效果与高对比配色。
+                </p>
+                <p data-i18n-html="help.controls.replayHtml">
+                  结算页的「重放本局」会用同一颗种子与记录下来的操作逐步重现整局：<kbd>←</kbd>
+                  <kbd>→</kbd> 切换步骤，<kbd>Space</kbd> 播放 / 暂停，<kbd>Esc</kbd>
+                  退出回放。回放只读，不影响存档。
                 </p>
               </section>
             </div>
           </div>
 
           <div class="help-actions">
-            <button id="help-back-btn" class="btn btn-ghost" type="button">← 返回</button>
+            <button id="help-back-btn" class="btn btn-ghost" type="button" data-i18n="help.back">
+              ← 返回
+            </button>
             <button id="help-start-btn" class="btn btn-primary" type="button">
-              <span>开始今日回路</span>
+              <span data-i18n="title.daily.start">开始今日回路</span>
               <span class="btn-arrow" aria-hidden="true">→</span>
             </button>
           </div>
@@ -603,23 +949,37 @@
     <dialog id="settings-dialog" class="dialog settings-dialog" aria-labelledby="settings-title">
       <form method="dialog">
         <p class="mode-kicker">SETTINGS</p>
-        <h2 id="settings-title">设置</h2>
-        <p class="dialog-text">调整会立即生效，并保存在本机浏览器中。</p>
+        <h2 id="settings-title" data-i18n="settings.title">设置</h2>
+        <p class="dialog-text" data-i18n="settings.text">调整会立即生效，并保存在本机浏览器中。</p>
         <div class="settings-list">
           <label class="setting-row" for="setting-sound">
             <span class="setting-text">
-              <b id="setting-sound-label">音效</b>
-              <small>移动、收集、击破与受击的合成提示音。</small>
+              <b id="setting-sound-label" data-i18n="settings.sound.title">音效</b>
+              <small data-i18n="settings.sound.desc">移动、收集、击破与受击的合成提示音。</small>
             </span>
             <span class="switch">
               <input id="setting-sound" type="checkbox" aria-labelledby="setting-sound-label" />
               <i aria-hidden="true"></i>
             </span>
           </label>
+          <label class="setting-row" for="setting-ambient">
+            <span class="setting-text">
+              <b id="setting-ambient-label" data-i18n="settings.ambient.title">环境音</b>
+              <small data-i18n="settings.ambient.desc"
+                >低频合成氛围音垫，默认关闭；与音效开关独立，首次操作后淡入。</small
+              >
+            </span>
+            <span class="switch">
+              <input id="setting-ambient" type="checkbox" aria-labelledby="setting-ambient-label" />
+              <i aria-hidden="true"></i>
+            </span>
+          </label>
           <label class="setting-row" for="setting-reduced-motion">
             <span class="setting-text">
-              <b id="setting-reduced-motion-label">减少动态效果</b>
-              <small>关闭震屏、环境背景漂移与界面过渡；系统偏好始终生效。</small>
+              <b id="setting-reduced-motion-label" data-i18n="settings.reducedMotion.title">减少动态效果</b>
+              <small data-i18n="settings.reducedMotion.desc"
+                >关闭震屏、环境背景漂移与界面过渡；系统偏好始终生效。</small
+              >
             </span>
             <span class="switch">
               <input
@@ -632,8 +992,10 @@
           </label>
           <label class="setting-row" for="setting-high-contrast">
             <span class="setting-text">
-              <b id="setting-high-contrast-label">高对比配色</b>
-              <small>加深背景、提亮形态色与边框，弱光或强光下更易辨认。</small>
+              <b id="setting-high-contrast-label" data-i18n="settings.highContrast.title">高对比配色</b>
+              <small data-i18n="settings.highContrast.desc"
+                >加深背景、提亮形态色与边框，弱光或强光下更易辨认。</small
+              >
             </span>
             <span class="switch">
               <input
@@ -646,7 +1008,15 @@
           </label>
         </div>
         <div class="dialog-actions">
-          <button id="settings-close" class="btn btn-primary" type="submit" value="close">完成</button>
+          <button
+            id="settings-close"
+            class="btn btn-primary"
+            type="submit"
+            value="close"
+            data-i18n="settings.close"
+          >
+            完成
+          </button>
         </div>
       </form>
     </dialog>
@@ -654,11 +1024,21 @@
     <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
       <form method="dialog">
         <p class="mode-kicker">ABORT RUN</p>
-        <h2 id="confirm-title">退出当前回路？</h2>
-        <p class="dialog-text">本局进度不会保存。</p>
+        <h2 id="confirm-title" data-i18n="confirm.title">退出当前回路？</h2>
+        <p class="dialog-text" data-i18n="confirm.text">本局进度不会保存。</p>
         <div class="dialog-actions">
-          <button id="confirm-cancel" class="btn btn-secondary" type="submit" value="cancel">继续游戏</button>
-          <button id="confirm-ok" class="btn btn-danger" type="submit" value="confirm">退出本局</button>
+          <button
+            id="confirm-cancel"
+            class="btn btn-secondary"
+            type="submit"
+            value="cancel"
+            data-i18n="confirm.cancel"
+          >
+            继续游戏
+          </button>
+          <button id="confirm-ok" class="btn btn-danger" type="submit" value="confirm" data-i18n="confirm.ok">
+            退出本局
+          </button>
         </div>
       </form>
     </dialog>

@@ -11,6 +11,8 @@ export interface FloorParams {
   hazardPatches: number;
   hazardSize: readonly [number, number];
   capacitors: number;
+  portals: number;
+  plates: number;
   motes: number;
   shards: number;
   enemies: number;
@@ -26,6 +28,8 @@ export function floorParams(floorNumber: number): FloorParams {
     hazardPatches: floorNumber <= 1 ? 1 : Math.min(4, 1 + Math.floor(floorNumber / 2)),
     hazardSize: [2, 3],
     capacitors: Math.min(5, 1 + Math.ceil(floorNumber / 2)),
+    portals: floorNumber <= 1 ? 0 : floorNumber <= 5 ? 1 : 2,
+    plates: floorNumber <= 2 ? 0 : floorNumber <= 5 ? 1 : 2,
     motes: Math.min(8, 2 + floorNumber),
     shards: floorNumber <= 1 ? 1 : floorNumber <= 3 ? 2 : 3,
     enemies: floorNumber <= 1 ? 0 : Math.min(7, Math.ceil(floorNumber / 2)),
@@ -212,7 +216,91 @@ function tryGenerate(rng: Rng, floorNumber: number): FloorState | null {
     placedCaps.push(chosen);
   }
 
-  // 7. Shards: spread across anchors (start, exit, other shards).
+  // 7. Phase portals: a parity-gated entry paired with an exit across the room (floor 2+).
+  const placedPortals: { entry: Pos; exit: Pos }[] = [];
+  for (let i = 0; i < params.portals; i += 1) {
+    const candidates = reachable.filter((c) => {
+      const cell = k(c.x, c.y);
+      return (
+        at(c.x, c.y).type === 'floor' &&
+        !used.has(cell) &&
+        dist[cell]! >= 2 &&
+        manhattan(c, exit) >= 2 &&
+        placedPortals.every((pair) => manhattan(pair.entry, c) >= 2 && manhattan(pair.exit, c) >= 2)
+      );
+    });
+    if (candidates.length === 0) return null;
+    const entry = clonePos(rng.pick(candidates));
+    let exitPool: Pos[] = [];
+    for (const minGap of [4, 3, 2]) {
+      exitPool = candidates.filter((c) => manhattan(c, entry) >= minGap);
+      if (exitPool.length > 0) break;
+    }
+    if (exitPool.length === 0) return null;
+    const portalExit = clonePos(rng.pick(exitPool));
+    const pairId = i + 1;
+    at(entry.x, entry.y).type = 'portal';
+    at(entry.x, entry.y).role = 'entry';
+    at(entry.x, entry.y).pairId = pairId;
+    at(entry.x, entry.y).parity = randomParity(rng);
+    at(portalExit.x, portalExit.y).type = 'portal';
+    at(portalExit.x, portalExit.y).role = 'exit';
+    at(portalExit.x, portalExit.y).pairId = pairId;
+    used.add(k(entry.x, entry.y));
+    used.add(k(portalExit.x, portalExit.y));
+    placedPortals.push({ entry, exit: portalExit });
+  }
+
+  // 8. Pressure plates with linked shutters (floor 3+): pressing a plate permanently opens its shutters.
+  const placedPlates: Pos[] = [];
+  const placedShutters: Pos[] = [];
+  for (let i = 0; i < params.plates; i += 1) {
+    const linkId = i + 1;
+    const plateCandidates = reachable.filter((c) => {
+      const cell = k(c.x, c.y);
+      return (
+        at(c.x, c.y).type === 'floor' &&
+        !used.has(cell) &&
+        dist[cell]! >= 2 &&
+        manhattan(c, exit) >= 2 &&
+        placedPlates.every((p) => manhattan(p, c) >= 3) &&
+        placedShutters.every((p) => manhattan(p, c) >= 2)
+      );
+    });
+    if (plateCandidates.length === 0) return null;
+    const plate = clonePos(rng.pick(plateCandidates));
+    at(plate.x, plate.y).type = 'plate';
+    at(plate.x, plate.y).linkId = linkId;
+    at(plate.x, plate.y).pressed = false;
+    used.add(k(plate.x, plate.y));
+    placedPlates.push(plate);
+
+    const shutterCandidates = (minWallNeighbors: number): Pos[] =>
+      reachable.filter((c) => {
+        const cell = k(c.x, c.y);
+        if (at(c.x, c.y).type !== 'floor' || used.has(cell)) return false;
+        if (dist[cell]! < 2) return false;
+        if (wallNeighbors(c.x, c.y) < minWallNeighbors) return false;
+        if (placedPlates.some((p) => manhattan(p, c) < 2)) return false;
+        return placedShutters.every((p) => manhattan(p, c) >= 2);
+      });
+    for (let s = 0; s < 2; s += 1) {
+      let pool: Pos[] = [];
+      for (const minWalls of [2, 1, 0]) {
+        pool = shutterCandidates(minWalls);
+        if (pool.length > 0) break;
+      }
+      if (pool.length === 0) return null;
+      const shutter = clonePos(rng.pick(pool));
+      at(shutter.x, shutter.y).type = 'shutter';
+      at(shutter.x, shutter.y).linkId = linkId;
+      at(shutter.x, shutter.y).open = false;
+      used.add(k(shutter.x, shutter.y));
+      placedShutters.push(shutter);
+    }
+  }
+
+  // 9. Shards: spread across anchors (start, exit, other shards).
   const items: Item[] = [];
   let nextItemId = 1;
   const shardPositions: Pos[] = [];
@@ -237,7 +325,7 @@ function tryGenerate(rng: Rng, floorNumber: number): FloorState | null {
     nextItemId += 1;
   }
 
-  // 8. Motes (optional score pickups).
+  // 10. Motes (optional score pickups).
   for (let i = 0; i < params.motes; i += 1) {
     const candidates = reachable.filter((c) => {
       const cellIndex = k(c.x, c.y);
@@ -250,7 +338,7 @@ function tryGenerate(rng: Rng, floorNumber: number): FloorState | null {
     nextItemId += 1;
   }
 
-  // 9. Glitches, far enough from the start and from each other.
+  // 11. Glitches, far enough from the start and from each other.
   const enemies: Enemy[] = [];
   const startParity = randomParity(rng);
   for (let i = 0; i < params.enemies; i += 1) {
@@ -273,7 +361,7 @@ function tryGenerate(rng: Rng, floorNumber: number): FloorState | null {
     used.add(k(chosen.x, chosen.y));
   }
 
-  // 10. Sentinels: stationary line-of-sight turrets from floor 4 onward.
+  // 12. Sentinels: stationary line-of-sight turrets from floor 4 onward.
   const sentinelParity = randomParity(rng);
   for (let i = 0; i < params.sentinels; i += 1) {
     const pickCandidates = (minDist: number): Pos[] =>
@@ -295,7 +383,7 @@ function tryGenerate(rng: Rng, floorNumber: number): FloorState | null {
     used.add(k(chosen.x, chosen.y));
   }
 
-  // 11. Splitters: stationary enemies that split into two opposite-parity glitches when defeated (floor 7+).
+  // 13. Splitters: stationary enemies that split into two opposite-parity glitches when defeated (floor 7+).
   const splitterParity = randomParity(rng);
   for (let i = 0; i < params.splitters; i += 1) {
     const pickCandidates = (minDist: number): Pos[] =>

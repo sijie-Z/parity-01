@@ -44,15 +44,22 @@ describe('save storage', () => {
     const storage = new MemoryStorage();
     const save = defaultSave();
     save.settings.sound = false;
+    save.settings.ambient = true;
     save.settings.reducedMotion = true;
     save.settings.highContrast = true;
+    save.settings.language = 'en';
     save.progress.bestFree = 1234;
+    save.progress.bestFreeFloor = 8;
     save.progress.dailyStreak = 5;
     save.progress.lastDailyDay = '2026-12-19';
     save.progress.dailyBest['2026-12-19'] = 2000;
+    save.progress.totalKills = 17;
+    save.progress.trials.gates = { bestSteps: 9, bestFlips: 1 };
+    save.progress.achievements = ['first-stable', 'hunter-20'];
 
     expect(persistSave(save, storage)).toBe(true);
     expect(storage.getItem(STORAGE_KEY)).toContain('"dailyStreak":5');
+    expect(storage.getItem(STORAGE_KEY)).toContain('"achievements":["first-stable","hunter-20"]');
     expect(loadSave(storage)).toEqual(save);
   });
 
@@ -69,7 +76,13 @@ describe('save storage', () => {
       JSON.stringify({ settings: { sound: 'yes' }, progress: { bestFree: 800, dailyStreak: -2 } }),
     );
     const loaded = loadSave(storage);
-    expect(loaded.settings).toEqual({ sound: true, reducedMotion: false, highContrast: false });
+    expect(loaded.settings).toEqual({
+      sound: true,
+      ambient: false,
+      reducedMotion: false,
+      highContrast: false,
+      language: 'auto',
+    });
     expect(loaded.progress.bestFree).toBe(800);
     expect(loaded.progress.dailyStreak).toBe(0);
   });

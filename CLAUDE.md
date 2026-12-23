@@ -10,7 +10,7 @@
 - **远端**：`origin` → `git@github.com:sijie-Z/parity-01.git`（SSH）；默认分支 `develop`（集成分支），`main` 只放稳定发布版本。
 - **在线地址**：https://sijie-z.github.io/parity-01/ （GitHub Pages，GitHub Actions 部署；推送到 `main` 后由 `deploy.yml` 自动发布）。
 - **仓库**：https://github.com/sijie-Z/parity-01 （public）。
-- **版本**：v0.4.0（2026-12-21 每日记录日历 B2 / 分裂体 A3 / 设置面板 C1；v0.3.1 单文件离线修复；v0.3.0 为模块 / 哨兵 / 评级 / 续玩 / 平衡报告；v0.2.0 工程基线；v0.1.0 首发）。
+- **版本**：v0.5.0（2026-12-24：B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就、A5 压力板、E2 试炼模式、E3 环境音、A6 教学层、C3 中英双语、E4/E5 视觉重做、C4 PWA；v0.4.0 为每日记录日历 B2 / 分裂体 A3 / 设置面板 C1；v0.3.1 单文件离线修复；v0.3.0 模块 / 哨兵 / 评级 / 续玩 / 平衡报告；v0.2.0 工程基线；v0.1.0 首发）。
 - **分支保护**：`main` 与 `develop` 都禁止直接推送，PR 必须通过 `lint` / `unit` / `build` / `e2e` 四个必需检查（严格同步基线）才能合并。
 
 ## 每日迭代流程（默认工作方式，Git Flow）
@@ -40,11 +40,13 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（132 项）
+npm test               # 仅单元测试（214 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（14 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（19 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
+npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor 或 --help）
+npm run size           # 构建体积预算检查（先 build；支持 --budget <文件> 或 --help）
 npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 ```
 
@@ -67,13 +69,13 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - **生成器红线**：`tests/generator.test.ts` 的「30 种子 × 6 层零兜底 + 全部可解」测试必须一直通过。若调整数值或放置逻辑，保持或加强该测试；`BALANCE.generator.maxSolveHpLoss` 预算与 `solveFloor` 判定不要放宽到失去意义。
 - **事件驱动表现**：渲染器与音效只消费状态和事件，不反向写规则状态；DOM 覆盖层由 `ui/app.ts` 管理。
 - **数值集中**：分数、初始完整度 / 翻转次数、生成参数放 `core/balance.ts`；不要在规则或 UI 里散落魔法数字。
-- **UI 约定**：中文界面，语气简洁克制；0 = 青色 `#3ff2d2`、1 = 琥珀 `#ffb454`、危险 = 粉红 `#ff4d7a`、出口 / 正向 = 黄绿 `#c9ff5e`；颜色定义同时存在于 `render/theme.ts` 与 `styles.css`，改色要两边一致。
+- **UI 约定**：中文界面，语气简洁克制；视觉为“印刷海报 / 操作手册”风格——冷调浅纸底 `--paper #EAECE4`（32px 淡墨网格）+ 墨黑 `--ink #131713` 2px 边框 + 蓝 `#1F3FE0` / 橙 `#FF5A2B` 双强调色 + 纸色实心主按钮，仅画框 / 弹层 / 结算卡 / 对话框用 `box-shadow: Npx Npx 0 var(--ink)` 硬边阴影；禁用玻璃模糊 / 渐变 / 发光 / CRT 扫描线 / 胶囊按钮 / 装饰性眉题 / 按钮箭头。字体三角色：`--font-display`（Bahnschrift）用于字标与数字、`--font-serif`（Songti / SimSun）用于中文标题与标语、`--font-body` 用于正文控件，等宽只用于数值 / 种子 / 按键；字号只能用 9 级 token（`--text-xs/sm/base/lg/xl/2xl` 与 `--text-title/num/hero`）。纸面语义色用深墨值（`styles.css` 顶部：0 `#07857B`、1 `#BF650A`、危险 `#D22A52`、出口 `#4A8210`、传送门 `#6642D8`、联动 `#2857C7`），棋盘画布与暗色 NEXT 面板保留亮色原值（0 `#3ff2d2`、1 `#ffb454`、出口 `#c9ff5e`）；`render/theme.ts` 与 `styles.css` 语义 hex 需同步。标题页实时演示棋盘（`#hero-board-canvas`，`App.previewRenderer`）用真实规则循环播放试炼 01，改动相关玩法 / 渲染时确保它仍能运行或静态降级。`render/ambient.ts` 已停用（App 不再实例化）。
 - **可访问性与响应式**：保留键盘可达、`aria-label`、`prefers-reduced-motion` 支持；界面改动后在 1280×800 与 ~390px 宽度都检查。
 - **依赖纪律**：默认不新增运行时依赖；新增开发依赖时说明理由，并确认 `npm run check`、`npm run build`、`npm run test:e2e` 都通过。
 - **文案与代码风格**：Prettier 统一格式（单引号、110 列、尾随逗号），ESLint 零警告；提交前 `npm run format`。测试的固定点：核心覆盖率门槛不可降低，生成器质量测试不可放松。
 - **调试句柄**：`window.__parityApp` 只在 `import.meta.env.DEV` 下挂载；E2E 走生产构建与真实用户输入，不依赖该句柄。
 - **文档同步**：玩法、计分、操作、图块、项目结构变化时同步 README 与 `docs/ARCHITECTURE.md`；必要时更新 `docs/screenshots/` 截图。
-- **单文件离线版**：`npm run build` 会调用 `scripts/make-standalone.mjs` 生成 `dist/index.html`、`dist/play.html` 与根目录 `play.html`（内联 JS/CSS 的单文件离线构建）。修改 `src/`、`index.html`、`styles.css` 后务必重新 `npm run build` 并提交更新后的 `play.html`；不要手工编辑 `play.html`。根目录 `index.html` 仍是 Vite 源码入口，`file://` 下会自动跳转到 `play.html`。
+- **单文件离线版**：`npm run build` 会调用 `scripts/make-standalone.mjs` 生成 `dist/index.html`、`dist/play.html` 与根目录 `play.html`（内联 JS/CSS 的单文件离线构建），随后调用 `scripts/make-sw.mjs` 生成 `dist/sw.js`（PWA 预缓存；`public/` 的 manifest、图标与 favicon 由 Vite 复制到 `dist/`）。修改 `src/`、`index.html`、`styles.css` 后务必重新 `npm run build` 并提交更新后的 `play.html`；不要手工编辑 `play.html` 或 `dist/sw.js`。根目录 `index.html` 仍是 Vite 源码入口，`file://` 下会自动跳转到 `play.html`。
 
 ## 操作纪律
 
@@ -95,3 +97,18 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-20：B2 每日记录日历 —— `core/daily.ts` 新增 `dailyCalendar` / `dayKeyFromNumber` / `shiftDayKey`；标题页每日卡片可展开最近 14 天（7×2）记录日历（完成分数 / 未完成 / 今日待挑战）；单元测试 123 项、E2E 13 项。
 - 2026-12-21：A3 分裂体 —— 新增 `splitter` 敌人（固定不动，同号击破 +60，按上/右/下/左顺序分裂出先 0 后 1 的故障体，新故障体当回合不行动，无空格湮灭；第 7–9 层 1 个、10 层起 2 个）；新增 `enemiesSpawned` 事件与 `split` 音效、双叶渲染；单元测试 131 项。
 - 2026-12-21：C1 设置面板 —— 顶栏「设置」原生 `<dialog>`（音效 / 减少动态效果 / 高对比配色）；`Settings` 新增 `reducedMotion` 与 `highContrast`（`normalizeSave` 兼容旧存档）；`AmbientBackground` / `Renderer` 支持运行时强制减少动态；`body.reduce-motion` / `body.high-contrast` 样式；单元测试 132 项、E2E 14 项。
+- 2026-12-21：B4 操作记录与回放 —— `RunState` 新增 `actions: Action[]` 与 `modulePicks: (ModuleId | null)[]`（`applyAction` / `advanceFloor` 自动记录，`normalizeRunState` 兼容旧快照）；新增纯函数 `core/replay.ts`（`replayRun` / `formatReplayFrame`）；结算页「重放本局」进入只读回放视图（棋盘下方 `#replay-bar`：步数计数、步骤说明、进度滑块、上一步 / 播放-暂停 / 下一步 / 退出回放，键盘 `← →`、`Space`、`Enter`、`Esc`）；单元测试 142 项、E2E 14 项（每日通关与失败结算含回放断言）。
+- 2026-12-21：D3 楼层可视化脚本 —— 新增 `core/floor-view.ts`（`renderFloorAscii` / `formatPath` / `renderFloorView`）与 `scripts/floor-view.ts`，`npm run floor -- --seed 123 --floor 4` 输出 ASCII 地图、图例、统计与静态可解性（最小失血 / 步数 / 方向序列）；`--seed` 支持数字或种子码，`--floor` 1–999；单元测试 148 项。
+- 2026-12-22：C2 色弱友好图案编码 —— 棋盘上闸门 / 干扰区 / 电容格 / 故障体增加与颜色无关的形态轮廓编码（0 偏圆、1 偏棱：圆形与切角闸门、`/` 与 `\` 斜纹、圆形与菱形电容、圆环与尖刺星故障体）；侧栏与帮助页图例改为并排展示 0 / 1 形状样本并加「形状编码」说明；`play.html` 159.4 KB；单元测试 148 项、E2E 14 项。
+- 2026-12-22：A4 相位传送门 —— 新增成对单向 `portal` 图块（`role: 'entry' | 'exit'`、`pairId`，入口带开启形态 `parity`）：落入后新形态与入口同号即传送到配对出口格（`teleport` 事件、形态不变、不额外耗步），错号停在入口格、原地翻转凑成同号也能开启，出口被敌人占据时取消；第 2–5 层 1 对、第 6 层起 2 对（第 1 层不变）；求解器落点改写但不增状态维度；入口 0 圆 / 1 棱 + 旋转涡弧、出口紫色虚线环 + 向外箭头 + 配对圆点，传送提示虚线、粒子与 `teleport` 音效；`npm run floor` 新增 `2→3`/`4→5` 与传送门统计、`npm run report` 新增传送门列；`play.html` 165.5 KB；单元测试 160 项、E2E 14 项。
+- 2026-12-22：E1 扇区主题变体与视觉打磨 —— 新增 `core/sector-theme.ts`（每 3 层循环：深空点阵 / 紫晶斜纹 / 翡翠菱形网格 / 熔金同心环）；棋盘帧板与角标、背景纹理、墙面 / 地板染色随主题变化，HUD 主题标签 `#game-theme`、横幅主题代码、`body[data-sector-theme]` 驱动氛围光与面板强调条；全页 CRT 扫描线、面板高光与自由模式卡片饰线；`play.html` 170.6 KB；单元测试 163 项、E2E 14 项。
+- 2026-12-22：D5 性能与体积预算 —— 新增 `core/size-budget.ts`（`evaluateSizeBudget` / `formatSizeReport` / `formatBytes`）、`scripts/size-check.ts` 与 `scripts/size-budget.json`；`npm run size` 检查 JS / CSS / `play.html` 的原始与 gzip 大小（预算 110/34、52/12、200/56 KB，当前均在 82% 以下或附近），超限退出码 1；CI `build` 检查自动运行 `npm run size`；单元测试 168 项。
+- 2026-12-22：B5 成就系统 —— 新增 `core/achievements.ts`（8 项成就：初次稳定 / 一尘不染 / 零翻转 / 故障克星 / 七日不断 / 深潜者 / S 级回路 / 钢铁回路）与 `earnedAchievements`；`Progress` 新增 `bestFreeFloor` / `totalKills` / `achievements`（`normalizeSave` 白名单过滤去重并兼容旧存档）；标题页可折叠成就卡片 `#achievements`、结算页新解锁徽章 `#result-achievements`；`play.html` 178.2 KB；单元测试 176 项、E2E 14 项。
+- 2026-12-22：A5 压力板 / 联动闸门 —— 新增 `plate` 与 `shutter` 图块（`linkId` / `pressed` / `open`）：落入压力板（含原地翻转）永久开启同编号全部联动闸门；关闭时挡玩家 / 故障体 / 哨兵视线；第 3–5 层 1 组、第 6 层起 2 组；求解器状态加入联动位掩码；`platePressed` 事件与 `plate` 音效，联动色 `#9fc2ff`；`npm run floor` 新字符 `L/M/K/N/k/n`、`npm run report` 压力板列；`play.html` 186.0 KB；单元测试 189 项、E2E 14 项。
+- 2026-12-23：E2 试炼模式 —— 新增 `core/trials.ts`：5 张手作小地图（双闸初试 / 干扰回廊 / 相位跃迁 / 联动闸室 / 零一终局）与地图 DSL 解析器；`Mode` 新增 `'trial'`、`RunState.trialId`；`Progress.trials` 记录 `bestSteps` / `bestFlips`（`normalizeSave` 兼容旧存档）；标题页 5 卡片试炼入口、`#result-trial` 结算块与「新纪录」，续玩 / 回放 / 分享 / 成就适配；体积预算上调至 120/38、56/12、220/62 KB（`play.html` 198.8 KB）；单元测试 202 项、E2E 15 项。
+- 2026-12-23：E3 可选环境音 —— 新增 `audio/ambient-music.ts`（`AmbientMusic` 独立 AudioContext 的低频 pad + `ambientChord` 按扇区主题切换和弦）；`Settings.ambient` 默认关闭并兼容旧存档；设置面板新增「环境音」开关（与音效独立）；首次手势后淡入、关闭淡出挂起、随 `runTheme` 平滑换和弦；`play.html` 201.8 KB；单元测试 205 项、E2E 15 项。
+- 2026-12-23：A6 手作教学层 —— 新增 `core/tutorial.ts`（每日 / 自由模式前 2 扇区固定 9×9 教学图「闸门与干扰区」「翻转与故障体」）与共用 `core/floor-map.ts` 地图 DSL 解析器；`createRun` / `advanceFloor` 经 `buildFloorFor` 取层，第 3 扇区起沿用种子生成器；教学层横幅 `TUTORIAL 01/02 · 名称`；帮助页同步说明；`play.html` 202.9 KB；单元测试 211 项、E2E 15 项。
+- 2026-12-23：E4 视觉系统重做 —— 重写 `styles.css`：38 种零散字号收敛为 9 级 token，暖炭底 + 扁平表面 + 细线 + 暖纸色主按钮的“终端操作手册”风格；移除玻璃模糊 / 渐变 / 发光 / CRT 扫描线 / 描边背景字 / 胶囊按钮，停用 `ambient.ts` 的后台动画并统一画布字体；扇区主题仅保留外框 / 标签 / 标题竖条强调色；刷新 `docs/screenshots/`；CSS 44.4 KB、JS 141.3 KB、`play.html` 234.1 KB；单元测试 213 项、E2E 16 项。
+- 2026-12-23：E5 视觉再设计 —— 用户反馈 E4 仍偏模板化：改为冷调浅纸底 `#EAECE4` + 网格 + 墨黑 2px 边框 + 蓝 / 橙双强调色 + 纸色主按钮 + 硬边阴影的“印刷海报 / 操作手册”风格；中文标题用宋体、Bahnschrift 留给字标数字；隐藏装饰眉题与按钮箭头；标题页新增**实时演示棋盘**（第二 `Renderer` + `solveFloor` 路径循环演示试炼 01，可一键进入，减少动态下静态）；纸面语义色改深墨值，暗色 NEXT 面板保留亮色；E2E 新增实时演示用例（17 项）；CSS 45.9 KB、JS 143.4 KB、`play.html` 238.3 KB；刷新截图与背景色断言；单元测试 213 项。
+- 2026-12-24：C3 第 3 步（C3 完成）—— 结算页静态 + 动态文案、回放控制条与 `formatReplayFrame(frame, lang)`、`formatGradeDetail(rating, lang)`、`buildShareText(state, lang)`、`Renderer.setLanguage` 八种浮字全部双语；结算页 / 回放中切语言即时刷新；标题页预览步进触发粒子浮字；新增约 120 个文案键；单元测试 214 项、E2E 18 项（英文试炼结算 / 复制 / 回放用例）；`play.html` 248.0 KB（预算 3/3 通过）。
+- 2026-12-24：C4 PWA / 离线可玩 —— `public/manifest.webmanifest` + 新 0/1 图标（SVG / 192 / 512 / maskable 512 / apple-touch-icon）；`scripts/make-sw.mjs` 生成 `dist/sw.js`（`parity01-<hash>` 预缓存 8 项、导航 network-first 回退、静态资源 cache-first、旧缓存清理）；`main.ts` 仅生产 http(s) 注册；E2E 新增 manifest + 断网刷新用例（共 19 项）；`play.html` 248.4 KB；单元测试 214 项。

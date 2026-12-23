@@ -1,5 +1,8 @@
+import { t, type Language } from '../content/strings';
 import { CARDINALS, DIR_VECTORS, idx, manhattan } from '../core/grid';
 import { flip, hasLineOfSight, previewMove } from '../core/rules';
+import type { SectorTheme } from '../core/sector-theme';
+import { runTheme } from '../core/trials';
 import type { Enemy, FloorState, GameEvent, Item, Parity, Pos, RunState, Tile } from '../core/types';
 import { ParticleSystem } from './particles';
 import { COLORS, FONT_DISPLAY, FONT_MONO, parityAlpha, parityColor } from './theme';
@@ -30,6 +33,27 @@ function roundRectPath(
   ctx.arcTo(x + w, y + h, x, y + h, radius);
   ctx.arcTo(x, y + h, x, y, radius);
   ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function chamferRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  cut: number,
+): void {
+  const c = Math.max(0, Math.min(cut, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + c, y);
+  ctx.lineTo(x + w - c, y);
+  ctx.lineTo(x + w, y + c);
+  ctx.lineTo(x + w, y + h - c);
+  ctx.lineTo(x + w - c, y + h);
+  ctx.lineTo(x + c, y + h);
+  ctx.lineTo(x, y + h - c);
+  ctx.lineTo(x, y + c);
   ctx.closePath();
 }
 
@@ -64,6 +88,7 @@ export class Renderer {
   private systemReducedMotion = false;
   private forcedReducedMotion = false;
   private reducedMotion = false;
+  private language: Language = 'zh';
 
   private state: RunState | null = null;
   private key = '';
@@ -106,6 +131,10 @@ export class Renderer {
   setForcedReducedMotion(forced: boolean): void {
     this.forcedReducedMotion = forced;
     this.reducedMotion = this.systemReducedMotion || this.forcedReducedMotion;
+  }
+
+  setLanguage(lang: Language): void {
+    this.language = lang;
   }
 
   attach(state: RunState): void {
@@ -234,6 +263,31 @@ export class Renderer {
           this.particles.burst(pos.x, pos.y, color, 7, { speed: 2.3, size: 0.055, life: 0.4 });
           break;
         }
+        case 'teleport': {
+          const color = COLORS.portal;
+          const parity = parityColor(event.parity);
+          this.playerV = { ...event.to };
+          this.particles.ring(event.from.x, event.from.y, color, { size: 1.05, life: 0.42 });
+          this.particles.burst(event.from.x, event.from.y, color, 9, {
+            speed: 2.2,
+            size: 0.06,
+            life: 0.4,
+            colors: [color, parity],
+          });
+          this.particles.ring(event.to.x, event.to.y, color, { size: 1.3, life: 0.52 });
+          this.particles.burst(event.to.x, event.to.y, color, 12, {
+            speed: 2.8,
+            size: 0.065,
+            life: 0.5,
+            colors: [color, parity, COLORS.white],
+          });
+          this.particles.text(event.to.x, event.to.y - 0.12, t(this.language, 'fx.teleport'), color, {
+            size: 0.24,
+            life: 0.8,
+            rise: 0.45,
+          });
+          break;
+        }
         case 'blocked': {
           if (event.dir) {
             const p = floor.player.pos;
@@ -245,6 +299,33 @@ export class Renderer {
             });
           }
           this.shake = Math.max(this.shake, 2.6);
+          break;
+        }
+        case 'platePressed': {
+          const color = COLORS.linked;
+          this.particles.ring(event.pos.x, event.pos.y, color, { size: 1.05, life: 0.46 });
+          this.particles.burst(event.pos.x, event.pos.y, color, 10, {
+            speed: 2.4,
+            size: 0.06,
+            life: 0.45,
+            colors: [color, COLORS.white],
+          });
+          for (const opened of event.opened) {
+            this.particles.ring(opened.x, opened.y, color, { size: 1.28, life: 0.56 });
+            this.particles.burst(opened.x, opened.y, color, 12, {
+              speed: 2.8,
+              size: 0.065,
+              life: 0.5,
+              colors: [color, COLORS.white],
+            });
+          }
+          const labelAt = event.opened[0] ?? event.pos;
+          this.particles.text(labelAt.x, labelAt.y - 0.18, t(this.language, 'fx.linked'), color, {
+            size: 0.24,
+            life: 0.85,
+            rise: 0.45,
+          });
+          this.shake = Math.max(this.shake, 2.2);
           break;
         }
         case 'shard': {
@@ -289,11 +370,17 @@ export class Renderer {
             size: 0.07,
             life: 0.65,
           });
-          this.particles.text(floor.exit.x, floor.exit.y - 0.7, '出口解锁', COLORS.exit, {
-            size: 0.24,
-            life: 1.2,
-            rise: 0.32,
-          });
+          this.particles.text(
+            floor.exit.x,
+            floor.exit.y - 0.7,
+            t(this.language, 'fx.exitOpen'),
+            COLORS.exit,
+            {
+              size: 0.24,
+              life: 1.2,
+              rise: 0.32,
+            },
+          );
           break;
         }
         case 'hurt': {
@@ -319,7 +406,7 @@ export class Renderer {
             life: 0.45,
             colors: [COLORS.zero, COLORS.white],
           });
-          this.particles.text(event.pos.x, event.pos.y - 0.1, '缓冲', COLORS.zero, {
+          this.particles.text(event.pos.x, event.pos.y - 0.1, t(this.language, 'fx.buffer'), COLORS.zero, {
             size: 0.24,
             life: 0.75,
             rise: 0.42,
@@ -335,7 +422,9 @@ export class Renderer {
             colors: [color, COLORS.danger, COLORS.white],
           });
           this.particles.ring(event.pos.x, event.pos.y, color, { size: 1.2, life: 0.5 });
-          this.particles.text(event.pos.x, event.pos.y - 0.25, '击破', color, { size: 0.26 });
+          this.particles.text(event.pos.x, event.pos.y - 0.25, t(this.language, 'fx.kill'), color, {
+            size: 0.26,
+          });
           this.shake = Math.max(this.shake, 5);
           break;
         }
@@ -359,7 +448,7 @@ export class Renderer {
           this.particles.text(
             event.from.x,
             event.from.y + 0.18,
-            event.spawned.length > 0 ? '分裂' : '湮灭',
+            event.spawned.length > 0 ? t(this.language, 'fx.split') : t(this.language, 'fx.fizzle'),
             event.spawned.length > 0 ? '#ffd3dd' : COLORS.muted,
             { size: 0.25, life: 0.9, rise: 0.55 },
           );
@@ -370,7 +459,7 @@ export class Renderer {
           const enemy = floor.enemies.find((e) => e.id === event.enemyId);
           const color = enemy ? parityColor(enemy.parity) : COLORS.muted;
           this.particles.ring(event.pos.x, event.pos.y, color, { size: 0.55, life: 0.3 });
-          this.particles.text(event.pos.x, event.pos.y - 0.02, '抵消', COLORS.muted, {
+          this.particles.text(event.pos.x, event.pos.y - 0.02, t(this.language, 'fx.block'), COLORS.muted, {
             size: 0.19,
             life: 0.62,
             rise: 0.35,
@@ -440,37 +529,39 @@ export class Renderer {
     const boardH = floor.height * g.cell;
     const nextParity = flip(floor.player.parity);
     const framePad = Math.max(6, g.cell * 0.22);
+    const theme = runTheme(state);
 
-    // Frame plate with a faint tint matching the upcoming parity.
-    roundRectPath(
-      ctx,
-      boardX - framePad,
-      boardY - framePad,
-      boardW + framePad * 2,
-      boardH + framePad * 2,
-      Math.max(14, g.cell * 0.42),
-    );
-    const plate = ctx.createLinearGradient(boardX, boardY - framePad, boardX, boardY + boardH + framePad);
-    plate.addColorStop(0, 'rgba(20, 34, 62, 0.92)');
-    plate.addColorStop(1, 'rgba(6, 10, 20, 0.96)');
+    // Frame plate tinted by the sector palette, with accent corner braces.
+    const plateX = boardX - framePad;
+    const plateY = boardY - framePad;
+    const plateW = boardW + framePad * 2;
+    const plateH = boardH + framePad * 2;
+    const plateRadius = Math.max(14, g.cell * 0.42);
+    roundRectPath(ctx, plateX, plateY, plateW, plateH, plateRadius);
+    const plate = ctx.createLinearGradient(boardX, plateY, boardX, boardY + boardH + framePad);
+    plate.addColorStop(0, theme.frameTop);
+    plate.addColorStop(1, theme.frameBottom);
     ctx.fillStyle = plate;
     ctx.fill();
     ctx.lineWidth = 1.4;
-    ctx.strokeStyle = parityAlpha(nextParity, 0.26);
+    ctx.strokeStyle = `rgba(${theme.accentRgb}, 0.42)`;
     ctx.stroke();
+    this.drawFrameBraces(ctx, theme, plateX, plateY, plateW, plateH, plateRadius);
 
     // Board content, clipped to a rounded square.
     ctx.save();
-    roundRectPath(ctx, boardX, boardY, boardW, boardH, Math.max(10, g.cell * 0.3));
+    const boardRadius = Math.max(10, g.cell * 0.3);
+    roundRectPath(ctx, boardX, boardY, boardW, boardH, boardRadius);
     ctx.clip();
-    ctx.fillStyle = '#060a14';
+    ctx.fillStyle = theme.backdrop;
     ctx.fillRect(boardX, boardY, boardW, boardH);
+    this.drawBackdropTexture(ctx, theme, boardX, boardY, boardW, boardH);
 
     for (let y = 0; y < floor.height; y += 1) {
       for (let x = 0; x < floor.width; x += 1) {
         const tile = floor.tiles[y * floor.width + x]!;
         if (tile.type === 'void') continue;
-        this.drawTile(ctx, floor, tile, x, y, nextParity, t);
+        this.drawTile(ctx, theme, floor, tile, x, y, nextParity, t);
       }
     }
 
@@ -488,8 +579,11 @@ export class Renderer {
 
     if (this.intro < 1) {
       const fade = (1 - this.intro) * (1 - this.intro);
-      ctx.fillStyle = `rgba(5, 8, 15, ${(fade * 0.88).toFixed(3)})`;
+      ctx.save();
+      ctx.globalAlpha = fade * 0.88;
+      ctx.fillStyle = theme.backdrop;
       ctx.fillRect(boardX, boardY, boardW, boardH);
+      ctx.restore();
     }
     ctx.restore();
 
@@ -497,8 +591,125 @@ export class Renderer {
     ctx.restore();
   }
 
+  private drawFrameBraces(
+    ctx: CanvasRenderingContext2D,
+    theme: SectorTheme,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    radius: number,
+  ): void {
+    const { cell } = this.geom;
+    const r = Math.min(radius, w / 2, h / 2);
+    const arm = Math.max(7, cell * 0.38);
+    ctx.save();
+    ctx.strokeStyle = `rgba(${theme.accentRgb}, 0.9)`;
+    ctx.lineWidth = Math.max(1.8, cell * 0.052);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x + r + arm, y);
+    ctx.lineTo(x + r, y);
+    ctx.arc(x + r, y + r, r, -Math.PI / 2, -Math.PI, true);
+    ctx.lineTo(x, y + r + arm);
+    ctx.moveTo(x + w - r - arm, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arc(x + w - r, y + r, r, -Math.PI / 2, 0, false);
+    ctx.lineTo(x + w, y + r + arm);
+    ctx.moveTo(x + w, y + h - r - arm);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arc(x + w - r, y + h - r, r, 0, Math.PI / 2, false);
+    ctx.lineTo(x + w - r - arm, y + h);
+    ctx.moveTo(x + r + arm, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false);
+    ctx.lineTo(x, y + h - r - arm);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Sector palette wash plus a procedural backdrop texture drawn behind the tiles. */
+  private drawBackdropTexture(
+    ctx: CanvasRenderingContext2D,
+    theme: SectorTheme,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ): void {
+    const { cell } = this.geom;
+    const accent = (alpha: number): string => `rgba(${theme.accentRgb}, ${alpha})`;
+
+    const glow = ctx.createRadialGradient(
+      x + w * 0.16,
+      y + h * 0.06,
+      0,
+      x + w * 0.16,
+      y + h * 0.06,
+      w * 1.02,
+    );
+    glow.addColorStop(0, accent(0.17));
+    glow.addColorStop(0.5, accent(0.05));
+    glow.addColorStop(1, accent(0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(x, y, w, h);
+
+    const depth = ctx.createRadialGradient(x + w / 2, y + h / 2, w * 0.32, x + w / 2, y + h / 2, w * 0.8);
+    depth.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    depth.addColorStop(1, 'rgba(0, 0, 0, 0.34)');
+    ctx.fillStyle = depth;
+    ctx.fillRect(x, y, w, h);
+
+    ctx.save();
+    ctx.fillStyle = accent(0.17);
+    ctx.lineWidth = 1;
+    if (theme.texture === 'dots') {
+      const step = cell * 0.5;
+      const dot = Math.max(0.7, cell * 0.022);
+      for (let py = y + step / 2; py < y + h; py += step) {
+        for (let px = x + step / 2; px < x + w; px += step) {
+          ctx.beginPath();
+          ctx.arc(px, py, dot, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (theme.texture === 'diagonal') {
+      const step = cell * 0.55;
+      ctx.strokeStyle = accent(0.13);
+      ctx.beginPath();
+      for (let d = -h; d < w + h; d += step) {
+        ctx.moveTo(x + d, y);
+        ctx.lineTo(x + d + h, y + h);
+      }
+      ctx.stroke();
+    } else if (theme.texture === 'lattice') {
+      const step = cell * 0.8;
+      ctx.strokeStyle = accent(0.095);
+      ctx.beginPath();
+      for (let d = -h; d < w + h; d += step) {
+        ctx.moveTo(x + d, y);
+        ctx.lineTo(x + d + h, y + h);
+        ctx.moveTo(x + d, y + h);
+        ctx.lineTo(x + d + h, y);
+      }
+      ctx.stroke();
+    } else {
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      const step = cell * 0.95;
+      ctx.strokeStyle = accent(0.15);
+      for (let radius = step; radius < Math.max(w, h) * 0.78; radius += step) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   private drawTile(
     ctx: CanvasRenderingContext2D,
+    theme: SectorTheme,
     floor: FloorState,
     tile: Tile,
     x: number,
@@ -514,12 +725,12 @@ export class Renderer {
     switch (tile.type) {
       case 'wall': {
         roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.14);
-        ctx.fillStyle = '#101c34';
+        ctx.fillStyle = theme.wallFill;
         ctx.fill();
         ctx.lineWidth = Math.max(1, cell * 0.024);
-        ctx.strokeStyle = 'rgba(126, 160, 220, 0.17)';
+        ctx.strokeStyle = theme.wallEdge;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.strokeStyle = theme.wallHighlight;
         ctx.lineWidth = Math.max(1, cell * 0.02);
         ctx.beginPath();
         ctx.moveTo(px + inset + cell * 0.16, py + inset + Math.max(1.5, cell * 0.055));
@@ -528,9 +739,9 @@ export class Renderer {
         break;
       }
       case 'floor': {
-        const base = (x + y) % 2 === 0 ? 0.022 : 0.062;
+        const base = (x + y) % 2 === 0 ? 0.028 : 0.074;
         roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.12);
-        ctx.fillStyle = `rgba(255, 255, 255, ${base})`;
+        ctx.fillStyle = `rgba(${theme.floorRgb}, ${base})`;
         ctx.fill();
         break;
       }
@@ -544,6 +755,18 @@ export class Renderer {
       }
       case 'capacitor': {
         this.drawCapacitor(ctx, tile, px, py, nextParity, t);
+        break;
+      }
+      case 'portal': {
+        this.drawPortal(ctx, tile, px, py, nextParity, t);
+        break;
+      }
+      case 'plate': {
+        this.drawPlate(ctx, tile, px, py, t);
+        break;
+      }
+      case 'shutter': {
+        this.drawShutter(ctx, tile, px, py, t);
         break;
       }
       case 'exit': {
@@ -567,36 +790,51 @@ export class Renderer {
     const parity = tile.parity ?? 0;
     const armed = parity === nextParity;
     const inset = cell * 0.105;
+    const cx = px + cell / 2;
+    const cy = py + cell / 2;
 
-    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
-    ctx.fillStyle = parityAlpha(parity, armed ? 0.13 : 0.045);
-    ctx.fill();
+    // Shape code: parity 0 is a round hatch, parity 1 is a chamfered door.
     ctx.save();
     if (armed) {
       ctx.shadowColor = parityAlpha(parity, 0.65);
       ctx.shadowBlur = cell * 0.28 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 3));
     }
+    ctx.fillStyle = parityAlpha(parity, armed ? 0.13 : 0.045);
     ctx.lineWidth = Math.max(1.6, cell * 0.045);
     ctx.strokeStyle = parityAlpha(parity, armed ? 0.95 : 0.5);
+    if (parity === 0) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, cell * 0.42, 0, Math.PI * 2);
+    } else {
+      chamferRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.24);
+    }
+    ctx.fill();
     ctx.stroke();
     ctx.restore();
 
-    // Door seam marks.
+    // Seam marks: horizontal hatch bars for parity 0, vertical door ticks for parity 1.
     ctx.strokeStyle = parityAlpha(parity, armed ? 0.7 : 0.32);
     ctx.lineWidth = Math.max(1, cell * 0.028);
     ctx.beginPath();
-    ctx.moveTo(px + cell / 2, py + inset * 1.35);
-    ctx.lineTo(px + cell / 2, py + inset * 2.05);
-    ctx.moveTo(px + cell / 2, py + cell - inset * 1.35);
-    ctx.lineTo(px + cell / 2, py + cell - inset * 2.05);
+    if (parity === 0) {
+      ctx.moveTo(px + inset * 1.35, cy);
+      ctx.lineTo(px + inset * 2.05, cy);
+      ctx.moveTo(px + cell - inset * 1.35, cy);
+      ctx.lineTo(px + cell - inset * 2.05, cy);
+    } else {
+      ctx.moveTo(cx, py + inset * 1.35);
+      ctx.lineTo(cx, py + inset * 2.05);
+      ctx.moveTo(cx, py + cell - inset * 1.35);
+      ctx.lineTo(cx, py + cell - inset * 2.05);
+    }
     ctx.stroke();
 
     drawText(
       ctx,
       String(parity),
-      px + cell / 2,
-      py + cell / 2 + cell * 0.02,
-      `700 ${Math.round(cell * 0.42)}px ${FONT_DISPLAY}`,
+      cx,
+      cy + cell * 0.02,
+      `700 ${Math.round(cell * 0.4)}px ${FONT_DISPLAY}`,
       parityAlpha(parity, armed ? 1 : 0.62),
     );
   }
@@ -614,20 +852,34 @@ export class Renderer {
     const armed = parity === nextParity;
     const inset = cell * 0.105;
 
-    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+    // Shape code: parity 0 keeps rounded corners with "/" stripes; parity 1 is chamfered with "\" stripes.
+    const traceFrame = (): void => {
+      if (parity === 0) {
+        roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+      } else {
+        chamferRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.24);
+      }
+    };
+
+    traceFrame();
     ctx.fillStyle = '#0b1222';
     ctx.fill();
 
     ctx.save();
-    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+    traceFrame();
     ctx.clip();
-    ctx.strokeStyle = parityAlpha(parity, armed ? 0.24 : 0.11);
-    ctx.lineWidth = Math.max(2, cell * 0.055);
+    ctx.strokeStyle = parityAlpha(parity, armed ? 0.4 : 0.22);
+    ctx.lineWidth = Math.max(2.4, cell * 0.075);
     ctx.beginPath();
-    for (let k = -2; k <= 4; k += 1) {
-      const offset = k * cell * 0.3;
-      ctx.moveTo(px + offset, py + cell);
-      ctx.lineTo(px + offset + cell, py);
+    for (let k = -2; k <= 5; k += 1) {
+      const offset = k * cell * 0.26;
+      if (parity === 0) {
+        ctx.moveTo(px + offset, py + cell);
+        ctx.lineTo(px + offset + cell, py);
+      } else {
+        ctx.moveTo(px + offset, py);
+        ctx.lineTo(px + offset + cell, py + cell);
+      }
     }
     ctx.stroke();
     ctx.restore();
@@ -637,7 +889,7 @@ export class Renderer {
       ctx.shadowColor = `rgba(${COLORS.dangerRgb}, 0.7)`;
       ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 5));
     }
-    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+    traceFrame();
     ctx.lineWidth = Math.max(1.6, cell * 0.045);
     ctx.strokeStyle = armed ? `rgba(${COLORS.dangerRgb}, 0.95)` : parityAlpha(parity, 0.42);
     ctx.stroke();
@@ -678,33 +930,52 @@ export class Renderer {
     const parity = tile.parity ?? 0;
     const cx = px + cell / 2;
     const cy = py + cell / 2;
-    const r = cell * 0.21;
+    const r = parity === 0 ? cell * 0.24 : cell * 0.2;
 
     if (tile.spent) {
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(Math.PI / 4);
       ctx.strokeStyle = 'rgba(133, 149, 180, 0.28)';
       ctx.lineWidth = Math.max(1.2, cell * 0.028);
       const s = r * 0.55;
-      ctx.strokeRect(-s, -s, s * 2, s * 2);
+      if (parity === 0) {
+        ctx.beginPath();
+        ctx.arc(0, 0, s, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeRect(-s, -s, s * 2, s * 2);
+        ctx.rotate(-Math.PI / 4);
+      }
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.9, s * 0.9);
+      ctx.lineTo(s * 0.9, -s * 0.9);
+      ctx.stroke();
       ctx.restore();
       return;
     }
 
+    // Shape code: parity 0 is a round cell, parity 1 is a diamond.
     const armed = parity === nextParity;
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(Math.PI / 4);
     if (armed) {
       ctx.shadowColor = parityAlpha(parity, 0.75);
       ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 4));
     }
     ctx.fillStyle = parityAlpha(parity, armed ? 0.26 : 0.09);
-    ctx.fillRect(-r, -r, r * 2, r * 2);
     ctx.lineWidth = Math.max(1.4, cell * 0.04);
     ctx.strokeStyle = parityAlpha(parity, armed ? 1 : 0.62);
-    ctx.strokeRect(-r, -r, r * 2, r * 2);
+    if (parity === 0) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      ctx.strokeRect(-r, -r, r * 2, r * 2);
+    }
     ctx.restore();
 
     drawText(
@@ -725,6 +996,249 @@ export class Renderer {
         parityColor(parity),
       );
     }
+  }
+
+  private drawPortal(
+    ctx: CanvasRenderingContext2D,
+    tile: Tile,
+    px: number,
+    py: number,
+    nextParity: Parity,
+    t: number,
+  ): void {
+    const { cell } = this.geom;
+    const cx = px + cell / 2;
+    const cy = py + cell / 2;
+    const inset = cell * 0.105;
+    const isEntry = tile.role === 'entry';
+    const parity = tile.parity ?? 0;
+    const armed = isEntry && parity === nextParity;
+    const spin = this.reducedMotion ? 0 : t * 1.5;
+
+    ctx.save();
+    if (armed) {
+      ctx.shadowColor = `rgba(${COLORS.portalRgb}, 0.78)`;
+      ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 4));
+    }
+    ctx.fillStyle = `rgba(${COLORS.portalRgb}, ${armed ? 0.2 : 0.07})`;
+    ctx.lineWidth = Math.max(1.5, cell * 0.042);
+    ctx.strokeStyle = `rgba(${COLORS.portalRgb}, ${armed ? 0.98 : 0.72})`;
+    if (isEntry) {
+      // Shape code: entry silhouettes follow parity (round 0 / chamfered 1), like gates.
+      if (parity === 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, cell * 0.42, 0, Math.PI * 2);
+      } else {
+        chamferRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.24);
+      }
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Exit: dashed ring with outward chevrons and no parity digit.
+      ctx.setLineDash([Math.max(2.5, cell * 0.09), Math.max(2, cell * 0.07)]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, cell * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    if (isEntry) {
+      // Swirling arcs hint at the inward pull.
+      ctx.save();
+      ctx.strokeStyle = `rgba(${COLORS.portalRgb}, ${armed ? 0.9 : 0.52})`;
+      ctx.lineWidth = Math.max(1.2, cell * 0.034);
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 2; i += 1) {
+        const start = spin + i * Math.PI;
+        ctx.beginPath();
+        ctx.arc(cx, cy, cell * 0.29, start, start + Math.PI * 0.62);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      drawText(
+        ctx,
+        String(parity),
+        cx,
+        cy + cell * 0.02,
+        `700 ${Math.round(cell * 0.36)}px ${FONT_DISPLAY}`,
+        parityAlpha(parity, armed ? 1 : 0.75),
+      );
+    } else {
+      // Outward chevrons: the exit door pushes travellers away from the ring.
+      ctx.save();
+      ctx.strokeStyle = `rgba(${COLORS.portalRgb}, 0.86)`;
+      ctx.lineWidth = Math.max(1.2, cell * 0.034);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const inner = cell * 0.16;
+      const outer = cell * 0.3;
+      const tip = cell * 0.075;
+      const baseAngle = this.reducedMotion ? Math.PI / 4 : spin * 0.3;
+      for (let i = 0; i < 4; i += 1) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(baseAngle + (Math.PI / 2) * i);
+        ctx.beginPath();
+        ctx.moveTo(inner, 0);
+        ctx.lineTo(outer, 0);
+        ctx.moveTo(outer - tip * 0.9, -tip);
+        ctx.lineTo(outer, 0);
+        ctx.lineTo(outer - tip * 0.9, tip);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      ctx.fillStyle = COLORS.portal;
+      ctx.beginPath();
+      ctx.arc(cx, cy, cell * 0.065, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Pair pips on the lower rim: one dot for pair 1, two for pair 2.
+    const pairId = Math.max(1, Math.min(3, tile.pairId ?? 1));
+    ctx.fillStyle = `rgba(${COLORS.portalRgb}, 0.92)`;
+    for (let i = 0; i < pairId; i += 1) {
+      const dotX = cx + (i - (pairId - 1) / 2) * cell * 0.12;
+      const dotY = py + cell * 0.9;
+      ctx.beginPath();
+      ctx.arc(dotX, dotY, cell * 0.04, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  private drawPlate(ctx: CanvasRenderingContext2D, tile: Tile, px: number, py: number, t: number): void {
+    const { cell } = this.geom;
+    const cx = px + cell / 2;
+    const cy = py + cell / 2;
+    const inset = cell * 0.1;
+    const pressed = tile.pressed === true;
+    const linkId = tile.linkId ?? 1;
+
+    ctx.save();
+    if (pressed) {
+      ctx.shadowColor = `rgba(${COLORS.linkedRgb}, 0.72)`;
+      ctx.shadowBlur = cell * 0.26 * (this.reducedMotion ? 0.6 : 0.9 + 0.1 * Math.sin(t * 3));
+    }
+    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+    ctx.fillStyle = `rgba(${COLORS.linkedRgb}, ${pressed ? 0.16 : 0.05})`;
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.4, cell * 0.04);
+    ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, ${pressed ? 0.95 : 0.5})`;
+    ctx.stroke();
+    ctx.restore();
+
+    const padInset = cell * 0.25;
+    roundRectPath(ctx, px + padInset, py + padInset, cell - padInset * 2, cell - padInset * 2, cell * 0.1);
+    ctx.fillStyle = pressed ? `rgba(${COLORS.linkedRgb}, 0.28)` : 'rgba(6, 11, 22, 0.55)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.1, cell * 0.028);
+    ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, ${pressed ? 0.92 : 0.38})`;
+    ctx.stroke();
+
+    // Downward chevron marks the pad as pressable; it brightens once pressed.
+    const chevronY = py + cell * 0.135;
+    ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, ${pressed ? 1 : 0.62})`;
+    ctx.lineWidth = Math.max(1.2, cell * 0.034);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - cell * 0.08, chevronY);
+    ctx.lineTo(cx, chevronY + cell * 0.06);
+    ctx.lineTo(cx + cell * 0.08, chevronY);
+    ctx.stroke();
+
+    drawText(
+      ctx,
+      String(linkId),
+      cx,
+      cy + cell * 0.1,
+      `700 ${Math.round(cell * 0.27)}px ${FONT_DISPLAY}`,
+      `rgba(${COLORS.linkedRgb}, ${pressed ? 1 : 0.8})`,
+    );
+  }
+
+  private drawShutter(ctx: CanvasRenderingContext2D, tile: Tile, px: number, py: number, t: number): void {
+    const { cell } = this.geom;
+    const cx = px + cell / 2;
+    const cy = py + cell / 2;
+    const inset = cell * 0.1;
+    const open = tile.open === true;
+    const linkId = tile.linkId ?? 1;
+
+    ctx.save();
+    if (!open) {
+      ctx.shadowColor = `rgba(${COLORS.linkedRgb}, 0.45)`;
+      ctx.shadowBlur = cell * 0.22 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 3.4));
+    }
+    roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.14);
+    ctx.fillStyle = open ? 'rgba(6, 11, 22, 0.35)' : 'rgba(8, 14, 26, 0.94)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, cell * 0.042);
+    ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, ${open ? 0.5 : 0.8})`;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    if (open) {
+      // Retracted slats: two short stubs at the top and bottom edges leave the middle clear.
+      ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, 0.7)`;
+      ctx.lineWidth = Math.max(1.6, cell * 0.05);
+      for (const edgeY of [py + inset + cell * 0.12, py + cell - inset - cell * 0.12]) {
+        ctx.beginPath();
+        ctx.moveTo(px + inset + cell * 0.22, edgeY);
+        ctx.lineTo(px + cell - inset - cell * 0.22, edgeY);
+        ctx.stroke();
+      }
+      ctx.setLineDash([Math.max(2, cell * 0.07), Math.max(2, cell * 0.06)]);
+      ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, 0.32)`;
+      ctx.lineWidth = Math.max(1, cell * 0.026);
+      for (const railX of [px + inset + cell * 0.17, px + cell - inset - cell * 0.17]) {
+        ctx.beginPath();
+        ctx.moveTo(railX, py + inset + cell * 0.22);
+        ctx.lineTo(railX, py + cell - inset - cell * 0.22);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    } else {
+      // Closed roller shutter: three horizontal slats fill the frame.
+      const slatX = px + inset + cell * 0.1;
+      const slatW = cell - (inset + cell * 0.1) * 2;
+      const slatH = cell * 0.105;
+      const gapY = cell * 0.075;
+      const startY = cy - (slatH * 3 + gapY * 2) / 2;
+      ctx.fillStyle = `rgba(${COLORS.linkedRgb}, 0.26)`;
+      ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, 0.72)`;
+      ctx.lineWidth = Math.max(1.1, cell * 0.028);
+      for (let i = 0; i < 3; i += 1) {
+        const sy = startY + i * (slatH + gapY);
+        roundRectPath(ctx, slatX, sy, slatW, slatH, cell * 0.045);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Link badge: digit 1 or 2 matching its plate; dimmer once open.
+    const badgeR = cell * 0.16;
+    ctx.beginPath();
+    ctx.arc(cx, cy, badgeR, 0, Math.PI * 2);
+    ctx.fillStyle = open ? 'rgba(6, 11, 22, 0.55)' : '#0a0f1e';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, cell * 0.028);
+    ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, ${open ? 0.42 : 0.9})`;
+    ctx.stroke();
+    drawText(
+      ctx,
+      String(linkId),
+      cx,
+      cy + cell * 0.015,
+      `700 ${Math.round(cell * 0.25)}px ${FONT_DISPLAY}`,
+      `rgba(${COLORS.linkedRgb}, ${open ? 0.55 : 0.98})`,
+    );
   }
 
   private drawExit(ctx: CanvasRenderingContext2D, open: boolean, px: number, py: number, t: number): void {
@@ -827,10 +1341,61 @@ export class Renderer {
         color = `rgba(${COLORS.exitRgb}, 0.86)`;
         width = Math.max(1.8, cell * 0.045);
       }
+      if (preview.teleports) {
+        color = `rgba(${COLORS.portalRgb}, 0.86)`;
+        width = Math.max(1.8, cell * 0.045);
+      }
+      if (preview.pressesPlate) {
+        color = `rgba(${COLORS.linkedRgb}, 0.9)`;
+        width = Math.max(1.8, cell * 0.045);
+      }
       roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
       ctx.stroke();
+
+      if (preview.teleports && preview.teleportTo) {
+        const tx = ox + preview.teleportTo.x * cell;
+        const ty = oy + preview.teleportTo.y * cell;
+        ctx.save();
+        roundRectPath(ctx, tx + inset, ty + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+        ctx.strokeStyle = `rgba(${COLORS.portalRgb}, 0.86)`;
+        ctx.lineWidth = Math.max(1.8, cell * 0.045);
+        ctx.stroke();
+        ctx.setLineDash([Math.max(3, cell * 0.1), Math.max(2, cell * 0.08)]);
+        ctx.strokeStyle = `rgba(${COLORS.portalRgb}, 0.62)`;
+        ctx.lineWidth = Math.max(1.2, cell * 0.032);
+        ctx.beginPath();
+        ctx.moveTo(px + cell / 2, py + cell / 2);
+        ctx.lineTo(tx + cell / 2, ty + cell / 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (preview.pressesPlate && preview.opensLinkId !== undefined) {
+        const linkId = preview.opensLinkId;
+        ctx.save();
+        ctx.setLineDash([Math.max(3, cell * 0.1), Math.max(2, cell * 0.08)]);
+        ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, 0.62)`;
+        ctx.lineWidth = Math.max(1.2, cell * 0.032);
+        for (let index = 0; index < floor.tiles.length; index += 1) {
+          const tile = floor.tiles[index]!;
+          if (tile.type !== 'shutter' || tile.open === true || (tile.linkId ?? 0) !== linkId) continue;
+          const sx = ox + (index % floor.width) * cell;
+          const sy = oy + Math.floor(index / floor.width) * cell;
+          ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, 0.86)`;
+          ctx.lineWidth = Math.max(1.8, cell * 0.045);
+          roundRectPath(ctx, sx + inset, sy + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(${COLORS.linkedRgb}, 0.62)`;
+          ctx.lineWidth = Math.max(1.2, cell * 0.032);
+          ctx.beginPath();
+          ctx.moveTo(px + cell / 2, py + cell / 2);
+          ctx.lineTo(sx + cell / 2, sy + cell / 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     }
   }
 
@@ -919,31 +1484,43 @@ export class Renderer {
     } else if (enemy.kind === 'splitter') {
       this.drawSplitterBody(ctx, enemy, parity, armed, cx, cy, t);
     } else {
+      // Shape code: parity 0 is a smooth round ring, parity 1 is a rotating spiky star.
       const radius = cell * 0.32;
-      const rot = t * 0.5 + enemy.id * 0.7;
 
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.beginPath();
-      for (let i = 0; i < 8; i += 1) {
-        const angle = rot + (i / 8) * Math.PI * 2;
-        const rr = radius * (i % 2 === 0 ? 1 : 0.82);
-        const x = Math.cos(angle) * rr;
-        const y = Math.sin(angle) * rr;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.closePath();
       ctx.fillStyle = '#0a0f1e';
       if (armed) {
         ctx.shadowColor = parityAlpha(parity, 0.8);
         ctx.shadowBlur = cell * 0.3 * (this.reducedMotion ? 0.6 : 0.85 + 0.15 * Math.sin(t * 4 + enemy.id));
+      }
+      ctx.beginPath();
+      if (parity === 0) {
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      } else {
+        const rot = t * 0.5 + enemy.id * 0.7;
+        for (let i = 0; i < 8; i += 1) {
+          const angle = rot + (i / 8) * Math.PI * 2;
+          const rr = radius * (i % 2 === 0 ? 1 : 0.8);
+          const x = Math.cos(angle) * rr;
+          const y = Math.sin(angle) * rr;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
       }
       ctx.fill();
       ctx.shadowBlur = 0;
       ctx.lineWidth = Math.max(1.8, cell * 0.045);
       ctx.strokeStyle = parityAlpha(parity, armed ? 1 : 0.65);
       ctx.stroke();
+      if (parity === 0) {
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.72, 0, Math.PI * 2);
+        ctx.strokeStyle = parityAlpha(parity, armed ? 0.45 : 0.26);
+        ctx.lineWidth = Math.max(1, cell * 0.026);
+        ctx.stroke();
+      }
 
       const flicker = Math.abs(Math.sin(t * 9 + enemy.id * 3.1));
       const barW = cell * 0.16;

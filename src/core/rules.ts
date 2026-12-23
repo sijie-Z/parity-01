@@ -1,6 +1,6 @@
 import { BALANCE, targetFloorsFor } from './balance';
 import { localDayKey, seedForDay } from './daily';
-import { CARDINALS, DIR_VECTORS, idx, inBounds } from './grid';
+import { CARDINALS, DIR_VECTORS, idx, inBounds, portalExitCell } from './grid';
 import { generateFloor } from './generator';
 import {
   countModule,
@@ -13,6 +13,8 @@ import {
   startFlipsFor,
 } from './modules';
 import { randomSeed } from './rng';
+import { buildTrialFloor, isTrialId, trialById, TRIALS, type TrialId } from './trials';
+import { tutorialFloorFor } from './tutorial';
 import type {
   Action,
   BlockReason,
@@ -49,7 +51,7 @@ export function remainingShards(floor: FloorState): number {
 }
 
 /**
- * True when `from` and `to` share a row or column and no wall, void or gate sits between them.
+ * True when `from` and `to` share a row or column and no wall, void, gate or closed shutter sits between them.
  * The target tile itself never blocks sight, so a player standing on a gate can still be seen.
  */
 export function hasLineOfSight(floor: FloorState, from: Pos, to: Pos): boolean {
@@ -62,6 +64,7 @@ export function hasLineOfSight(floor: FloorState, from: Pos, to: Pos): boolean {
   while (x !== to.x || y !== to.y) {
     const tile = tileAt(floor, x, y);
     if (!tile || tile.type === 'wall' || tile.type === 'void' || tile.type === 'gate') return false;
+    if (tile.type === 'shutter' && tile.open !== true) return false;
     x += dx;
     y += dy;
   }
@@ -74,7 +77,14 @@ function canHostSplitChild(floor: FloorState, pos: Pos): boolean {
   if (!inBounds(pos.x, pos.y, floor.width, floor.height)) return false;
   const tile = tileAt(floor, pos.x, pos.y);
   if (!tile) return false;
-  if (tile.type === 'wall' || tile.type === 'void' || tile.type === 'gate' || tile.type === 'exit') {
+  if (
+    tile.type === 'wall' ||
+    tile.type === 'void' ||
+    tile.type === 'gate' ||
+    tile.type === 'portal' ||
+    tile.type === 'shutter' ||
+    tile.type === 'exit'
+  ) {
     return false;
   }
   if (floor.player.pos.x === pos.x && floor.player.pos.y === pos.y) return false;
@@ -113,18 +123,31 @@ export interface CreateRunOptions {
   mode: Mode;
   seed?: number;
   dayKey?: string | null;
+  trialId?: TrialId;
+}
+
+function buildFloorFor(mode: Mode, seed: number, floorNumber: number): FloorState {
+  if (mode !== 'trial') {
+    const tutorial = tutorialFloorFor(floorNumber);
+    if (tutorial) return tutorial;
+  }
+  return generateFloor(seed, floorNumber);
 }
 
 export function createRun(options: CreateRunOptions): RunState {
   const mode = options.mode;
+  const trial =
+    mode === 'trial' ? trialById(isTrialId(options.trialId) ? options.trialId : TRIALS[0]!.id) : null;
   const dayKey = mode === 'daily' ? (options.dayKey ?? localDayKey()) : null;
-  const seed = mode === 'daily' ? seedForDay(dayKey!) : (options.seed ?? randomSeed()) >>> 0;
-  const floor = generateFloor(seed, 1);
+  const seed =
+    mode === 'daily' ? seedForDay(dayKey!) : trial ? trial.seed : (options.seed ?? randomSeed()) >>> 0;
+  const floor = trial ? buildTrialFloor(trial) : buildFloorFor(mode, seed, 1);
   return {
     version: 1,
     mode,
     seed,
     dayKey,
+    trialId: trial ? trial.id : null,
     floorNumber: 1,
     targetFloors: targetFloorsFor(mode),
     floor,
@@ -132,6 +155,8 @@ export function createRun(options: CreateRunOptions): RunState {
     modules: [],
     bufferUsed: false,
     floorLog: [],
+    actions: [],
+    modulePicks: [],
     score: 0,
     steps: 0,
     shardsCollected: 0,
@@ -156,6 +181,20 @@ export interface MovePreview {
   willCharge: boolean;
   willHurt: boolean;
   clearsFloor: boolean;
+  teleports: boolean;
+  teleportTo?: Pos;
+  pressesPlate: boolean;
+  opensLinkId?: number;
+}
+
+/** Paired exit cell for a portal pair, unless an enemy occupies it (teleport is then cancelled). */
+function teleportDestination(floor: FloorState, pairId: number): Pos | null {
+  const cell = portalExitCell(floor, pairId);
+  if (cell < 0) return null;
+  const x = cell % floor.width;
+  const y = Math.floor(cell / floor.width);
+  if (floor.enemies.some((enemy) => enemy.pos.x === x && enemy.pos.y === y)) return null;
+  return { x, y };
 }
 
 export function previewMove(floor: FloorState, dir: Direction): MovePreview {
@@ -173,6 +212,8 @@ export function previewMove(floor: FloorState, dir: Direction): MovePreview {
     willCharge: false,
     willHurt: false,
     clearsFloor: false,
+    teleports: false,
+    pressesPlate: false,
   };
 
   if (!tile || tile.type === 'wall' || tile.type === 'void') {
@@ -180,6 +221,9 @@ export function previewMove(floor: FloorState, dir: Direction): MovePreview {
   }
   if (tile.type === 'gate' && tile.parity !== nextParity) {
     return { ...base, reason: 'gate' };
+  }
+  if (tile.type === 'shutter' && tile.open !== true) {
+    return { ...base, reason: 'shutter' };
   }
   const enemy = floor.enemies.find((e) => e.pos.x === to.x && e.pos.y === to.y);
   if (enemy && enemy.parity !== nextParity) {
@@ -189,12 +233,17 @@ export function previewMove(floor: FloorState, dir: Direction): MovePreview {
   const kills = Boolean(enemy);
   const willHurt = tile.type === 'static' && tile.parity === nextParity;
   const willCharge = tile.type === 'capacitor' && tile.parity === nextParity && !tile.spent;
+  const pressesPlate = tile.type === 'plate' && tile.pressed !== true;
   const collectsLastShard =
     floor.items.some(
       (item) => item.kind === 'shard' && !item.collected && item.pos.x === to.x && item.pos.y === to.y,
     ) && remainingShards(floor) === 1;
   const exitOpenAfterMove = floor.exitOpen || collectsLastShard;
   const clearsFloor = to.x === floor.exit.x && to.y === floor.exit.y && exitOpenAfterMove;
+  const teleportTo =
+    tile.type === 'portal' && tile.role === 'entry' && tile.parity === nextParity
+      ? teleportDestination(floor, tile.pairId ?? 0)
+      : null;
 
   return {
     ...base,
@@ -205,6 +254,10 @@ export function previewMove(floor: FloorState, dir: Direction): MovePreview {
     willCharge,
     willHurt,
     clearsFloor,
+    teleports: teleportTo !== null,
+    teleportTo: teleportTo ?? undefined,
+    pressesPlate,
+    opensLinkId: pressesPlate ? (tile.linkId ?? 0) : undefined,
   };
 }
 
@@ -311,7 +364,15 @@ function enemyPath(floor: FloorState, enemy: Enemy, occupied: Set<number>): Pos[
       if (prev[ni] !== -2) continue;
       const tile = floor.tiles[ni]!;
       const isGoal = ni === goalCell;
-      if ((tile.type === 'wall' || tile.type === 'void' || tile.type === 'gate') && !isGoal) continue;
+      if (
+        (tile.type === 'wall' ||
+          tile.type === 'void' ||
+          tile.type === 'gate' ||
+          (tile.type === 'shutter' && tile.open !== true)) &&
+        !isGoal
+      ) {
+        continue;
+      }
       if (!isGoal && occupied.has(ni)) continue;
       prev[ni] = cur;
       queue.push(ni);
@@ -393,6 +454,7 @@ export function applyAction(state: RunState, action: Action): Transition {
       events.push({ type: 'enemiesSpawned', from: { ...splitterOrigin }, spawned });
     }
   }
+  next.actions.push(action);
 
   // Tile effect at the landing cell, resolved against the new parity.
   const landed = tileAt(floor, player.pos.x, player.pos.y)!;
@@ -403,6 +465,32 @@ export function applyAction(state: RunState, action: Action): Transition {
     next.capacitorsCharged += 1;
     next.score += BALANCE.score.capacitor;
     events.push({ type: 'charge', pos: { ...player.pos }, value: BALANCE.score.capacitor });
+  } else if (landed.type === 'portal' && landed.role === 'entry' && landed.parity === player.parity) {
+    // Phase portal: an entry opened by the landing parity sends the player to its paired exit.
+    const destination = teleportDestination(floor, landed.pairId ?? 0);
+    if (destination) {
+      const portalFrom = { ...player.pos };
+      player.pos = destination;
+      events.push({
+        type: 'teleport',
+        from: portalFrom,
+        to: { ...destination },
+        parity: player.parity,
+        pairId: landed.pairId ?? 0,
+      });
+    }
+  } else if (landed.type === 'plate' && landed.pressed !== true) {
+    // Pressure plate: one-shot trigger that permanently opens every linked shutter.
+    landed.pressed = true;
+    const linkId = landed.linkId ?? 0;
+    const opened: Pos[] = [];
+    for (let cell = 0; cell < floor.tiles.length; cell += 1) {
+      const tile = floor.tiles[cell]!;
+      if (tile.type !== 'shutter' || tile.open === true || (tile.linkId ?? 0) !== linkId) continue;
+      tile.open = true;
+      opened.push({ x: cell % floor.width, y: Math.floor(cell / floor.width) });
+    }
+    events.push({ type: 'platePressed', pos: { ...player.pos }, linkId, opened });
   }
 
   // Item pickup.
@@ -475,14 +563,18 @@ export function advanceFloor(state: RunState, moduleChoice?: ModuleId): Transiti
     return { state: next, events };
   }
 
+  let picked: ModuleId | null = null;
   if (moduleChoice) {
     const choices = rollModuleChoices(next.seed, next.floorNumber);
-    if (choices.includes(moduleChoice)) next.modules.push(moduleChoice);
+    if (choices.includes(moduleChoice)) {
+      next.modules.push(moduleChoice);
+      picked = moduleChoice;
+    }
   }
 
   const previousPlayer = next.floor.player;
   const nextFloorNumber = next.floorNumber + 1;
-  const newFloor = generateFloor(next.seed, nextFloorNumber);
+  const newFloor = buildFloorFor(next.mode, next.seed, nextFloorNumber);
   const maxIntegrity = maxIntegrityFor(next.modules);
   const healedIntegrity = Math.min(maxIntegrity, previousPlayer.integrity + BALANCE.healOnFloorClear);
   newFloor.player = {
@@ -497,6 +589,7 @@ export function advanceFloor(state: RunState, moduleChoice?: ModuleId): Transiti
   next.floor = newFloor;
   next.phase = 'playing';
   next.bufferUsed = false;
+  next.modulePicks.push(picked);
   next.shardsAvailable += newFloor.shardsTotal;
   next.motesAvailable += newFloor.motesTotal;
   return { state: next, events };

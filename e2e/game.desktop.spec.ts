@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { ACHIEVEMENTS } from '../src/core/achievements';
 import { formatModuleList } from '../src/core/modules';
+import { applyRunResult, defaultSave } from '../src/core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../src/core/rating';
 import { parseSeedCode } from '../src/core/rng';
 import { createRun } from '../src/core/rules';
+import { TRIALS } from '../src/core/trials';
 import {
   buildDailyPlan,
   FIXED_DAY_KEY,
@@ -32,6 +35,77 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#touch-controls')).toBeHidden();
   });
 
+  test('starts the live demo trial from the title preview', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#hero-board-canvas')).toBeVisible();
+    await expect(page.locator('.hero-live')).toHaveText('实时演示');
+    await expect(page.locator('.hero-cap')).toContainText('试炼 01 · 双闸初试');
+    const box = await page.locator('#hero-board-canvas').boundingBox();
+    expect(box && box.width > 200 && box.height > 200).toBe(true);
+    await page.click('#hero-try');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('试炼模式');
+    await expect(page.locator('#game-sector')).toHaveText('试炼 01 · 双闸初试');
+    await expect(page.locator('#hud-steps')).toHaveText('0');
+    await expect(page.locator('#hud-flips')).toHaveText('3');
+  });
+
+  test('plays a handcrafted trial and records best steps and flips', async ({ page }) => {
+    const trial = TRIALS[0]!;
+    const run = createRun({ mode: 'trial', trialId: trial.id });
+    const actions = planFloorClear(run);
+    expect(actions).not.toBeNull();
+    const expectedSteps = actions!.length;
+    const expectedFlips = actions!.filter((action) => action === 'wait').length;
+
+    await page.goto('/');
+    const cards = page.locator('#trials-list .trial-card');
+    await expect(cards).toHaveCount(5);
+    const card = page.locator(`.trial-card[data-trial="${trial.id}"]`);
+    await expect(card).toContainText('双闸初试');
+    await expect(card).toContainText('尚未通过');
+    await card.locator('.trial-btn').click();
+
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('试炼模式');
+    await expect(page.locator('#game-sector')).toHaveText('试炼 01 · 双闸初试');
+    await expect(page.locator('#game-theme')).toHaveText('深空 · SPACE');
+    await pressActions(page, actions!);
+
+    await expect(page.locator('#clear-overlay')).toBeVisible();
+    await expect(page.locator('#clear-kicker')).toHaveText('TRIAL CLEAR');
+    await expect(page.locator('#clear-title')).toHaveText('试炼完成');
+    await expect(page.locator('#btn-next-label')).toHaveText('查看结算');
+    await page.click('#btn-next-floor');
+
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#result-kicker')).toHaveText('TRIAL 01 · 双闸初试');
+    await expect(page.locator('#result-title')).toHaveText('试炼通过');
+    await expect(page.locator('#result-rating')).toBeHidden();
+    await expect(page.locator('#result-trial')).toBeVisible();
+    await expect(page.locator('#trial-steps')).toHaveText(String(expectedSteps));
+    await expect(page.locator('#trial-flips')).toHaveText(String(expectedFlips));
+    await expect(page.locator('#trial-best-steps')).toHaveText(String(expectedSteps));
+    await expect(page.locator('#trial-best-flips')).toHaveText(String(expectedFlips));
+    await expect(page.locator('#trial-best-steps-new')).toBeVisible();
+    await expect(page.locator('#trial-best-flips-new')).toBeVisible();
+    await expect(page.locator('#result-seed')).toBeHidden();
+    await expect(page.locator('#result-modules')).toBeHidden();
+    await expect(page.locator('#btn-replay')).toHaveText('再试一次');
+
+    const save = await readSave(page);
+    expect(save?.progress.trials[trial.id]).toEqual({
+      bestSteps: expectedSteps,
+      bestFlips: expectedFlips,
+    });
+
+    await page.click('#btn-back');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(card).toHaveAttribute('data-cleared', 'true');
+    await expect(card).toContainText(`最少步数 ${expectedSteps} · 最少翻转 ${expectedFlips}`);
+    await expect(card.locator('.trial-btn')).toHaveText('再次挑战');
+  });
+
   test('clears the full daily run via real keyboard input and persists the streak', async ({ page }) => {
     const pickIndices = [1, 2, 0, 0, 1];
     const plan = buildDailyPlan(FIXED_DAY_KEY, pickIndices);
@@ -50,6 +124,9 @@ test.describe('PARITY//01 desktop flows', () => {
       const actions = plan.floors[index]!;
       const floorNumber = index + 1;
       await expect(page.locator('#game-sector')).toContainText(`扇区 0${floorNumber} / 06`);
+      const earlyBand = floorNumber <= 3;
+      await expect(page.locator('#game-theme')).toHaveText(earlyBand ? '深空 · SPACE' : '紫晶 · VIOLET');
+      await expect(page.locator('body')).toHaveAttribute('data-sector-theme', earlyBand ? 'space' : 'violet');
       await pressActions(page, actions);
 
       const overlay = page.locator('#clear-overlay');
@@ -103,7 +180,7 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#result-score')).toHaveText(expectedScore);
     await expect(page.locator('#result-floors')).toHaveText('6/6');
     await expect(page.locator('#result-modules')).toContainText(formatModuleList(finalState.modules));
-    await expect(page.locator('#result-shards')).toHaveText('14/14');
+    await expect(page.locator('#result-shards')).toHaveText('15/15');
     await expect(page.locator('#result-motes')).toHaveText(
       `${finalState.motesCollected}/${finalState.motesAvailable}`,
     );
@@ -130,11 +207,82 @@ test.describe('PARITY//01 desktop flows', () => {
     }
 
     const save = await readSave(page);
+    const expectedProgress = applyRunResult(defaultSave(), finalState).progress;
     expect(save?.progress.dailyStreak).toBe(1);
     expect(save?.progress.lastDailyDay).toBe(FIXED_DAY_KEY);
     expect(save?.progress.dailyBest[FIXED_DAY_KEY]).toBe(finalState.score);
     expect(save?.progress.totalWins).toBe(1);
     expect(save?.progress.totalRuns).toBe(1);
+    expect(save?.progress.totalKills).toBe(expectedProgress.totalKills);
+    expect(save?.progress.achievements).toEqual(expectedProgress.achievements);
+    expect(expectedProgress.achievements).toContain('first-stable');
+
+    await expect(page.locator('#result-achievements')).toBeVisible();
+    await expect(page.locator('#result-achievements .achievement-chip')).toHaveCount(
+      expectedProgress.achievements.length,
+    );
+    await expect(page.locator('.achievement-chip[data-achievement="first-stable"]')).toBeVisible();
+
+    // Replay the finished run: read-only, deterministic, and scrubbable to the final frame.
+    const saveBeforeReplay = await page.evaluate(() => window.localStorage.getItem('parity01.save.v1'));
+    const totalFrames = 1 + plan.floors.reduce((sum, floor) => sum + floor.length, 0) + 6;
+    await page.click('#btn-watch-replay');
+    await expect(page.locator('#screen-result')).toBeHidden();
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#replay-bar')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('回放 · 每日回路');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 1 / ${totalFrames} 步`);
+    await expect(page.locator('#replay-label')).toHaveText('起点 · 扇区 01');
+    await expect(page.locator('#hud-steps')).toHaveText('0');
+    await expect(page.locator('#hud-score')).toHaveText('0');
+    await expect(page.locator('#replay-prev')).toBeDisabled();
+    await expect(page.locator('#touch-controls')).toBeHidden();
+    await expect(page.locator('#btn-exit')).toBeHidden();
+
+    await page.click('#replay-next');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 2 / ${totalFrames} 步`);
+    await expect(page.locator('#hud-steps')).toHaveText('1');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 1 / ${totalFrames} 步`);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 3 / ${totalFrames} 步`);
+    await expect(page.locator('#replay-prev')).toBeEnabled();
+
+    // Space starts auto-play; pressing it again pauses on a later frame.
+    await page.keyboard.press('Space');
+    await expect(page.locator('#replay-toggle')).toHaveText('暂停');
+    await expect(page.locator('#replay-counter')).not.toHaveText(`第 3 / ${totalFrames} 步`, {
+      timeout: 5_000,
+    });
+    await page.keyboard.press('Space');
+    await expect(page.locator('#replay-toggle')).toHaveText('播放');
+    const pausedCounter = await page.locator('#replay-counter').textContent();
+
+    // Scrub to the final frame and confirm it matches the completed run.
+    await page.locator('#replay-scrub').evaluate(
+      (el, value) => {
+        const input = el as HTMLInputElement;
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      },
+      String(totalFrames - 1),
+    );
+    await expect(page.locator('#replay-counter')).toHaveText(`第 ${totalFrames} / ${totalFrames} 步`);
+    await expect(page.locator('#replay-label')).toHaveText('回路稳定 · 结算');
+    await expect(page.locator('#hud-score')).toHaveText(expectedScore);
+    await expect(page.locator('#hud-steps')).toHaveText(String(finalState.steps));
+    await expect(page.locator('#hud-modules')).toHaveText(formatModuleList(finalState.modules));
+    await expect(page.locator('#replay-next')).toBeDisabled();
+    await expect(page.locator('#replay-toggle')).toHaveText('重播');
+    expect(pausedCounter).not.toBe(`第 ${totalFrames} / ${totalFrames} 步`);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#replay-bar')).toBeHidden();
+    await expect(page.locator('#screen-game')).toBeHidden();
+    expect(await page.evaluate(() => window.localStorage.getItem('parity01.run.v1'))).toBeNull();
+    expect(await page.evaluate(() => window.localStorage.getItem('parity01.save.v1'))).toBe(saveBeforeReplay);
 
     await page.click('#btn-copy');
     await expect(page.locator('#btn-copy')).toHaveText('已复制');
@@ -152,6 +300,17 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(todayCell).toHaveAttribute('data-completed', 'true');
     await expect(todayCell).toHaveAttribute('aria-current', 'date');
     await expect(todayCell).toContainText(expectedScore);
+    await expect(page.locator('#achievements-meta')).toHaveText(
+      `${expectedProgress.achievements.length} / ${ACHIEVEMENTS.length} 已解锁`,
+    );
+    await page.locator('#achievements summary').click();
+    await expect(page.locator('#achievements-list .achievement-item')).toHaveCount(ACHIEVEMENTS.length);
+    await expect(page.locator('.achievement-item[data-achievement="first-stable"]')).toHaveClass(
+      /is-unlocked/,
+    );
+    await expect(page.locator('.achievement-item[data-achievement="streak-7"]')).not.toHaveClass(
+      /is-unlocked/,
+    );
   });
 
   test('shows the last 14 days of daily results in the title calendar', async ({ page }) => {
@@ -174,6 +333,7 @@ test.describe('PARITY//01 desktop flows', () => {
     });
     await page.goto('/');
 
+    await expect(page.locator('#achievements-meta')).toHaveText(`0 / ${ACHIEVEMENTS.length} 已解锁`);
     const calendar = page.locator('#daily-calendar');
     await expect(page.locator('#daily-calendar-meta')).toHaveText('完成 2 天');
     const cells = page.locator('#daily-calendar-grid .calendar-cell');
@@ -267,6 +427,57 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#hud-modules')).not.toHaveText('未装配');
   });
 
+  test('serves a web app manifest and keeps playing offline through the service worker', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/');
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', './manifest.webmanifest');
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
+      'href',
+      './apple-touch-icon.png',
+    );
+    const manifest = await (await page.request.get('/manifest.webmanifest')).json();
+    expect(manifest.name).toContain('PARITY//01');
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.background_color).toBe('#eaece4');
+    expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
+    for (const icon of manifest.icons) {
+      const response = await page.request.get(new URL(icon.src, page.url()).pathname);
+      expect(response.ok()).toBe(true);
+    }
+
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), undefined, {
+      timeout: 15_000,
+    });
+    const cached = await page.evaluate(async () => {
+      const keys = await caches.keys();
+      const cacheName = keys.find((key) => key.startsWith('parity01-'));
+      if (!cacheName) return [];
+      const cache = await caches.open(cacheName);
+      return (await cache.keys()).map((request) => new URL(request.url).pathname);
+    });
+    expect(cached.some((path) => path.endsWith('/index.html'))).toBe(true);
+    expect(cached.some((path) => path.endsWith('/manifest.webmanifest'))).toBe(true);
+    expect(cached.some((path) => path.endsWith('/icon-192.png'))).toBe(true);
+
+    await context.setOffline(true);
+    try {
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(page.locator('#screen-title')).toBeVisible();
+      await expect(page.locator('#btn-daily')).toBeVisible();
+      await page.click('#btn-daily');
+      await expect(page.locator('#screen-game')).toBeVisible();
+      await page.keyboard.press('ArrowUp');
+      await expect(page.locator('#hud-steps')).toHaveText('1');
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+
   test('runs offline from the single-file build opened via file://', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -278,7 +489,9 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('meta[name="standalone-build"]')).toHaveCount(1);
     await expect(page.locator('#screen-title')).toBeVisible();
     await expect(page.locator('#btn-daily-label')).toHaveText('开始今日回路');
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(5, 8, 15)');
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
+      'rgb(234, 236, 228)',
+    );
 
     await page.click('#btn-daily');
     await expect(page.locator('#screen-game')).toBeVisible();
@@ -361,6 +574,18 @@ test.describe('PARITY//01 desktop flows', () => {
     expect(save?.progress.dailyStreak).toBe(0);
 
     const firstBest = save!.progress.bestFree;
+
+    // The lost run can be replayed too; it ends on the fatal action without advancing a floor.
+    await page.click('#btn-watch-replay');
+    await expect(page.locator('#replay-bar')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('回放 · 自由回路');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 1 / ${actions!.length + 1} 步`);
+    await page.click('#replay-next');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 2 / ${actions!.length + 1} 步`);
+    await page.click('#replay-exit');
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#replay-bar')).toBeHidden();
+
     await page.click('#btn-replay');
     await expect(page.locator('#screen-game')).toBeVisible();
     await expect(page.locator('#game-mode')).toHaveText('自由回路');
@@ -405,18 +630,21 @@ test.describe('PARITY//01 desktop flows', () => {
     expect((await readSave(page))?.settings.sound).toBe(true);
   });
 
-  test('applies and persists display settings from the settings dialog', async ({ page }) => {
+  test('applies and persists audio and display settings from the settings dialog', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('#settings-dialog')).not.toBeVisible();
     await page.click('#settings-btn');
     await expect(page.locator('#settings-dialog')).toBeVisible();
     await expect(page.locator('#setting-sound')).toBeChecked();
+    await expect(page.locator('#setting-ambient')).not.toBeChecked();
     await expect(page.locator('#setting-reduced-motion')).not.toBeChecked();
     await expect(page.locator('#setting-high-contrast')).not.toBeChecked();
 
+    await page.locator('#setting-ambient-label').click();
     await page.locator('#setting-reduced-motion-label').click();
     await page.locator('#setting-high-contrast-label').click();
     await page.locator('#setting-sound-label').click();
+    await expect(page.locator('#setting-ambient')).toBeChecked();
     await expect(page.locator('#setting-reduced-motion')).toBeChecked();
     await expect(page.locator('#setting-high-contrast')).toBeChecked();
     await expect(page.locator('#setting-sound')).not.toBeChecked();
@@ -425,8 +653,10 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#sound-btn')).toHaveText('音效 关');
     expect((await readSave(page))?.settings).toEqual({
       sound: false,
+      ambient: true,
       reducedMotion: true,
       highContrast: true,
+      language: 'auto',
     });
     const filter = await page.locator('#board').evaluate((el) => getComputedStyle(el).filter);
     expect(filter).not.toBe('none');
@@ -439,10 +669,12 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('body')).toHaveClass(/high-contrast/);
     await expect(page.locator('#sound-btn')).toHaveText('音效 关');
     await page.click('#settings-btn');
+    await expect(page.locator('#setting-ambient')).toBeChecked();
     await expect(page.locator('#setting-reduced-motion')).toBeChecked();
     await expect(page.locator('#setting-high-contrast')).toBeChecked();
     await expect(page.locator('#setting-sound')).not.toBeChecked();
 
+    await page.locator('#setting-ambient-label').click();
     await page.locator('#setting-reduced-motion-label').click();
     await page.locator('#setting-high-contrast-label').click();
     await page.locator('#setting-sound-label').click();
@@ -453,8 +685,124 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#settings-dialog')).not.toBeVisible();
     expect((await readSave(page))?.settings).toEqual({
       sound: true,
+      ambient: false,
       reducedMotion: false,
       highContrast: false,
+      language: 'auto',
     });
+  });
+});
+
+test.describe('PARITY//01 language', () => {
+  test.use({ locale: 'en-US' });
+
+  test('defaults to English for non-Chinese browsers and persists language toggles', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.daily-card h2')).toHaveText('Daily Run');
+    await expect(page.locator('.free-card h2')).toHaveText('Free Run');
+    await expect(page.locator('#lang-btn')).toHaveText('中文');
+    await expect(page.locator('#sound-btn')).toHaveText('Sound On');
+    await expect(page.locator('#help-btn')).toHaveText('How to play');
+    await expect(page.locator('.achievements-title')).toHaveText('Achievements');
+    await expect(page.locator('#achievements-meta')).toHaveText('0 / 8 unlocked');
+    await expect(page.locator('.trial-card[data-trial="gates"] b')).toHaveText('Twin Gates');
+    await expect(page.locator('#seed-input')).toHaveAttribute('placeholder', 'Custom seed (optional)');
+    await expect(page.locator('#daily-calendar-meta')).toHaveText('No runs yet');
+    await expect(page.locator('.title-foot span').last()).toHaveText(
+      'Arrows or WASD to move · Space to flip · touch swipe supported',
+    );
+
+    await page.click('#settings-btn');
+    await expect(page.locator('#settings-title')).toHaveText('Settings');
+    await expect(page.locator('#setting-ambient-label')).toHaveText('Ambient audio');
+    await expect(page.locator('#setting-high-contrast-label')).toHaveText('High contrast');
+    await expect(page.locator('#settings-close')).toHaveText('Done');
+    await page.click('#settings-close');
+
+    await page.click('#help-btn');
+    await expect(page.locator('#help-title')).toHaveText('Learn the loop in three steps');
+    await expect(page.locator('#help-start-btn')).toContainText("Start today's run");
+    await expect(page.locator('#help-btn')).toHaveText('Close help');
+    await page.click('#help-back-btn');
+    await expect(page.locator('#screen-title')).toBeVisible();
+
+    await page.click('#lang-btn');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('.daily-card h2')).toHaveText('每日回路');
+    await expect(page.locator('#lang-btn')).toHaveText('EN');
+    await expect(page.locator('#settings-btn')).toHaveText('设置');
+    await expect(page.locator('#help-btn')).toHaveText('玩法');
+    await expect(page.locator('.trial-card[data-trial="gates"] b')).toHaveText('双闸初试');
+    await expect(page.locator('#achievements-meta')).toHaveText('0 / 8 已解锁');
+    expect((await readSave(page))?.settings.language).toBe('zh');
+
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('.daily-card h2')).toHaveText('每日回路');
+
+    await page.click('#lang-btn');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#lang-btn')).toHaveText('中文');
+    expect((await readSave(page))?.settings.language).toBe('en');
+
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.daily-card h2')).toHaveText('Daily Run');
+  });
+
+  test('shows English result, share copy and replay controls for a trial', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/');
+    const run = createRun({ mode: 'trial', trialId: TRIALS[0]!.id });
+    const actions = planFloorClear(run)!;
+
+    await page.click('#hero-try');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await pressActions(page, actions);
+    await expect(page.locator('#clear-overlay')).toBeVisible();
+    await expect(page.locator('#clear-title')).toHaveText('Trial cleared');
+    await expect(page.locator('#btn-next-label')).toHaveText('View results');
+    await page.click('#btn-next-floor');
+
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#result-kicker')).toHaveText('TRIAL 01 · Twin Gates');
+    await expect(page.locator('#result-title')).toHaveText('Trial cleared');
+    await expect(page.locator('#result-sub')).toContainText('Trial 01 cleared · 9 steps');
+    await expect(page.locator('#result-sub')).toContainText('best 9 steps');
+    await expect(page.locator('#trial-steps')).toHaveText('9');
+    await expect(page.locator('#trial-best-steps')).toHaveText('9');
+    await expect(page.locator('#trial-best-steps-new')).toHaveText('New best');
+    await expect(page.locator('.trial-stat span').first()).toHaveText('Steps');
+    await expect(page.locator('.result-score span')).toHaveText('Final score');
+    await expect(page.locator('.result-stats dt').first()).toHaveText('Sectors cleared');
+    await expect(page.locator('.achievements-kicker')).toHaveText('NEW ACHIEVEMENTS');
+    await expect(page.locator('.achievement-chip b').first()).toHaveText('Spotless');
+    await expect(page.locator('#btn-replay')).toHaveText('Try again');
+    await expect(page.locator('#btn-watch-replay')).toHaveText('Replay run');
+    await expect(page.locator('#btn-copy')).toHaveText('Copy result');
+    await expect(page.locator('#btn-back')).toHaveText('Back to title');
+
+    await page.click('#btn-copy');
+    await expect(page.locator('#btn-copy')).toHaveText('Copied');
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clip).toContain('PARITY//01 · Trial 01 · Twin Gates');
+    expect(clip).toContain('Trial cleared · 9 steps');
+    await expect(page.locator('#btn-copy')).toHaveText('Copy result', { timeout: 3500 });
+
+    await page.click('#btn-watch-replay');
+    await expect(page.locator('#replay-bar')).toBeVisible();
+    await expect(page.locator('#replay-counter')).toHaveText('Step 1 / 11');
+    await expect(page.locator('#replay-label')).toHaveText('Start · Trial');
+    await expect(page.locator('#replay-prev')).toHaveText('← Prev');
+    await expect(page.locator('#replay-next')).toHaveText('Next →');
+    await expect(page.locator('#replay-exit')).toHaveText('Exit replay');
+    await expect(page.locator('#replay-toggle')).toHaveText('Play');
+    await page.click('#replay-next');
+    await expect(page.locator('#replay-counter')).toHaveText('Step 2 / 11');
+    await expect(page.locator('#replay-label')).toHaveText('Move down · Sector 01');
+    await page.click('#replay-exit');
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#result-title')).toHaveText('Trial cleared');
   });
 });

@@ -30,6 +30,11 @@ export const BALANCE = {
     collectionPercent: 60,
     floorMotePercent: 50,
   },
+  achievements: {
+    hunterKills: 20,
+    streakDays: 7,
+    deepFreeFloor: 7,
+  },
   generator: {
     maxAttempts: 48,
     maxSolveHpLoss: 3,
@@ -48,5 +53,7 @@ export function floorSizeFor(floorNumber: number): number {
 }
 
 export function targetFloorsFor(mode: Mode): number | null {
-  return mode === 'daily' ? BALANCE.dailyFloors : null;
+  if (mode === 'daily') return BALANCE.dailyFloors;
+  if (mode === 'trial') return 1;
+  return null;
 }

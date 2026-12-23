@@ -49,6 +49,9 @@ describe('daily helpers', () => {
   it('formats labels', () => {
     expect(formatMonthDay('2026-12-01')).toEqual({ month: '12月', day: '01' });
     expect(formatDayLabel('2026-01-09')).toBe('1月 9 日');
+    expect(formatMonthDay('2026-12-01', 'en')).toEqual({ month: 'Dec', day: '01' });
+    expect(formatDayLabel('2026-01-09', 'en')).toBe('Jan 9');
+    expect(formatMonthDay('2026-99-01', 'en')).toEqual({ month: '99', day: '01' });
   });
 
   it('shifts day keys across month and year boundaries', () => {

@@ -1,8 +1,13 @@
+import type { TrialId } from './trials';
+
 export type Parity = 0 | 1;
-export type Mode = 'daily' | 'free';
+export type Mode = 'daily' | 'free' | 'trial';
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export type Action = Direction | 'wait';
-export type TileType = 'void' | 'wall' | 'floor' | 'gate' | 'static' | 'capacitor' | 'exit';
+export type TileType =
+  'void' | 'wall' | 'floor' | 'gate' | 'static' | 'capacitor' | 'portal' | 'plate' | 'shutter' | 'exit';
+
+export type PortalRole = 'entry' | 'exit';
 
 export interface Pos {
   x: number;
@@ -13,6 +18,16 @@ export interface Tile {
   type: TileType;
   parity?: Parity;
   spent?: boolean;
+  /** Portal tiles only: entry teleports when parity matches, exit is the paired landing. */
+  role?: PortalRole;
+  /** Portal tiles only: 1-based pair id shared by an entry and its exit. */
+  pairId?: number;
+  /** Pressure plates and linked shutters only: 1-based link id shared by a plate and its shutters. */
+  linkId?: number;
+  /** Pressure plate tiles only: true once stepped on; stays pressed for the rest of the floor. */
+  pressed?: boolean;
+  /** Linked shutter tiles only: true once its plate was pressed; stays open for the rest of the floor. */
+  open?: boolean;
 }
 
 export type ItemKind = 'shard' | 'mote';
@@ -87,6 +102,8 @@ export interface RunState {
   mode: Mode;
   seed: number;
   dayKey: string | null;
+  /** Handcrafted trial id for trial runs; null for daily and free runs. */
+  trialId: TrialId | null;
   floorNumber: number;
   targetFloors: number | null;
   floor: FloorState;
@@ -94,6 +111,10 @@ export interface RunState {
   modules: ModuleId[];
   bufferUsed: boolean;
   floorLog: FloorRecord[];
+  /** Accepted actions in order across the whole run; blocked attempts are not recorded. */
+  actions: Action[];
+  /** Module chosen after clearing each floor: index 0 is floor 1, null when no pick was made. */
+  modulePicks: (ModuleId | null)[];
   score: number;
   steps: number;
   shardsCollected: number;
@@ -105,10 +126,12 @@ export interface RunState {
   integrityLost: number;
 }
 
-export type BlockReason = 'wall' | 'gate' | 'enemy' | 'flips';
+export type BlockReason = 'wall' | 'gate' | 'enemy' | 'flips' | 'shutter';
 
 export type GameEvent =
   | { type: 'move'; from: Pos; to: Pos; parity: Parity }
+  | { type: 'teleport'; from: Pos; to: Pos; parity: Parity; pairId: number }
+  | { type: 'platePressed'; pos: Pos; linkId: number; opened: Pos[] }
   | { type: 'wait'; parity: Parity }
   | { type: 'blocked'; reason: BlockReason; dir?: Direction }
   | { type: 'shard'; pos: Pos; value: number; remaining: number }

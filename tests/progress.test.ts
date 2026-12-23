@@ -20,14 +20,24 @@ describe('progress model', () => {
   it('starts from a clean default save', () => {
     expect(defaultSave()).toEqual({
       version: 1,
-      settings: { sound: true, reducedMotion: false, highContrast: false },
+      settings: {
+        sound: true,
+        ambient: false,
+        reducedMotion: false,
+        highContrast: false,
+        language: 'auto',
+      },
       progress: {
         bestFree: 0,
+        bestFreeFloor: 0,
         dailyStreak: 0,
         lastDailyDay: null,
         dailyBest: {},
         totalRuns: 0,
         totalWins: 0,
+        totalKills: 0,
+        trials: {},
+        achievements: [],
       },
     });
   });
@@ -119,14 +129,24 @@ describe('progress model', () => {
     });
     expect(normalized).toEqual({
       version: 1,
-      settings: { sound: false, reducedMotion: false, highContrast: false },
+      settings: {
+        sound: false,
+        ambient: false,
+        reducedMotion: false,
+        highContrast: false,
+        language: 'auto',
+      },
       progress: {
         bestFree: 750,
+        bestFreeFloor: 0,
         dailyStreak: 3,
         lastDailyDay: '2026-12-19',
         dailyBest: { '2026-12-19': 1000 },
         totalRuns: 0,
         totalWins: 4,
+        totalKills: 0,
+        trials: {},
+        achievements: [],
       },
     });
 
@@ -134,18 +154,60 @@ describe('progress model', () => {
     expect(badDay.progress.lastDailyDay).toBeNull();
   });
 
-  it('defaults new settings for legacy saves and rejects non-boolean values', () => {
+  it('defaults new settings for legacy saves and rejects invalid values', () => {
     const legacy = normalizeSave({ version: 1, settings: { sound: false } });
-    expect(legacy.settings).toEqual({ sound: false, reducedMotion: false, highContrast: false });
+    expect(legacy.settings).toEqual({
+      sound: false,
+      ambient: false,
+      reducedMotion: false,
+      highContrast: false,
+      language: 'auto',
+    });
 
     const enabled = normalizeSave({
-      settings: { sound: true, reducedMotion: true, highContrast: true },
+      settings: { sound: true, ambient: true, reducedMotion: true, highContrast: true, language: 'en' },
     });
-    expect(enabled.settings).toEqual({ sound: true, reducedMotion: true, highContrast: true });
+    expect(enabled.settings).toEqual({
+      sound: true,
+      ambient: true,
+      reducedMotion: true,
+      highContrast: true,
+      language: 'en',
+    });
 
     const invalid = normalizeSave({
-      settings: { sound: 'no', reducedMotion: 'yes', highContrast: 1 },
+      settings: { sound: 'no', ambient: 'loud', reducedMotion: 'yes', highContrast: 1, language: 'fr' },
     });
-    expect(invalid.settings).toEqual({ sound: true, reducedMotion: false, highContrast: false });
+    expect(invalid.settings).toEqual({
+      sound: true,
+      ambient: false,
+      reducedMotion: false,
+      highContrast: false,
+      language: 'auto',
+    });
+  });
+
+  it('normalizes achievement progress fields and keeps legacy saves compatible', () => {
+    const legacy = normalizeSave({ version: 1, progress: { bestFree: 400 } });
+    expect(legacy.progress.totalKills).toBe(0);
+    expect(legacy.progress.bestFreeFloor).toBe(0);
+    expect(legacy.progress.achievements).toEqual([]);
+
+    const normalized = normalizeSave({
+      progress: {
+        totalKills: 12.9,
+        bestFreeFloor: -3,
+        achievements: ['first-stable', 'bogus', 'first-stable', 42, 'hunter-20', null],
+      },
+    });
+    expect(normalized.progress.totalKills).toBe(12);
+    expect(normalized.progress.bestFreeFloor).toBe(0);
+    expect(normalized.progress.achievements).toEqual(['first-stable', 'hunter-20']);
+
+    const notArray = normalizeSave({ progress: { achievements: 'first-stable' } });
+    expect(notArray.progress.achievements).toEqual([]);
+
+    const floors = normalizeSave({ progress: { bestFreeFloor: 9.8 } });
+    expect(floors.progress.bestFreeFloor).toBe(9);
   });
 });

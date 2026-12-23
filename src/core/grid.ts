@@ -1,4 +1,4 @@
-import type { Direction } from './types';
+import type { Direction, FloorState } from './types';
 
 export interface Cardinal {
   dir: Direction;
@@ -34,4 +34,13 @@ export function samePos(a: { x: number; y: number }, b: { x: number; y: number }
 
 export function manhattan(a: { x: number; y: number }, b: { x: number; y: number }): number {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+}
+
+/** Flat cell index of the exit portal paired with `pairId`, or -1 when the pair has no exit. */
+export function portalExitCell(floor: FloorState, pairId: number): number {
+  for (let cell = 0; cell < floor.tiles.length; cell += 1) {
+    const tile = floor.tiles[cell]!;
+    if (tile.type === 'portal' && tile.role === 'exit' && tile.pairId === pairId) return cell;
+  }
+  return -1;
 }

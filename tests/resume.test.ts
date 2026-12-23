@@ -64,9 +64,51 @@ describe('resume save validation', () => {
     expect(restored!.floor.enemies.some((enemy) => enemy.kind === 'splitter')).toBe(true);
   });
 
+  it('accepts paired phase portals in a restored snapshot', () => {
+    const state = makeRun(makeFloor(['#######', '#S2..3#', '#.....#', '#.....#', '#######']));
+    const restored = normalizeRunState(roundTrip(state));
+    expect(restored).not.toBeNull();
+    expect(restored).toEqual(state);
+  });
+
+  it('accepts pressure plates and linked shutters, rejecting malformed link fields', () => {
+    const state = makeRun(makeFloor(['##########', '#........#', '#SLKkMNnE#', '#........#', '##########']));
+    const restored = normalizeRunState(roundTrip(state));
+    expect(restored).not.toBeNull();
+    expect(restored).toEqual(state);
+
+    const base = roundTrip(state);
+    const plateIndex = base.floor.tiles.findIndex((tile) => tile.type === 'plate');
+    const shutterIndex = base.floor.tiles.findIndex((tile) => tile.type === 'shutter');
+    const floorIndex = base.floor.tiles.findIndex((tile) => tile.type === 'floor');
+    const mutateTile = (index: number, patch: Record<string, unknown>) => ({
+      ...base,
+      floor: {
+        ...base.floor,
+        tiles: base.floor.tiles.map((tile, i) => (i === index ? { ...tile, ...patch } : tile)),
+      },
+    });
+    expect(plateIndex).toBeGreaterThanOrEqual(0);
+    expect(shutterIndex).toBeGreaterThanOrEqual(0);
+    expect(floorIndex).toBeGreaterThanOrEqual(0);
+
+    expect(normalizeRunState(mutateTile(plateIndex, { linkId: 0 }))).toBeNull();
+    expect(normalizeRunState(mutateTile(plateIndex, { linkId: 1.5 }))).toBeNull();
+    expect(normalizeRunState(mutateTile(plateIndex, { linkId: undefined }))).toBeNull();
+    expect(normalizeRunState(mutateTile(plateIndex, { pressed: 'yes' }))).toBeNull();
+    expect(normalizeRunState(mutateTile(plateIndex, { open: true }))).toBeNull();
+    expect(normalizeRunState(mutateTile(shutterIndex, { linkId: 0 }))).toBeNull();
+    expect(normalizeRunState(mutateTile(shutterIndex, { open: 'no' }))).toBeNull();
+    expect(normalizeRunState(mutateTile(shutterIndex, { pressed: true }))).toBeNull();
+    expect(normalizeRunState(mutateTile(floorIndex, { linkId: 1 }))).toBeNull();
+    expect(normalizeRunState(mutateTile(floorIndex, { open: true }))).toBeNull();
+    expect(normalizeRunState(mutateTile(floorIndex, { pressed: false }))).toBeNull();
+  });
+
   it('accepts a floorClear snapshot with modules and floor history', () => {
     const cleared = clearedRun();
     cleared.modules = ['pulse', 'hunter'];
+    cleared.modulePicks = ['pulse'];
     cleared.floorLog.push({
       floor: 1,
       steps: 4,
@@ -78,6 +120,22 @@ describe('resume save validation', () => {
     });
     const restored = normalizeRunState(roundTrip(cleared));
     expect(restored).toEqual(cleared);
+  });
+
+  it('keeps the replay log and tolerates legacy snapshots without it', () => {
+    const state = midRun('free');
+    expect(state.actions.length).toBeGreaterThan(0);
+    const restored = normalizeRunState(roundTrip(state))!;
+    expect(restored.actions).toEqual(state.actions);
+
+    const withPicks = { ...roundTrip(state), modulePicks: ['pulse', null] };
+    expect(normalizeRunState(withPicks)!.modulePicks).toEqual(['pulse', null]);
+
+    const { actions: _actions, modulePicks: _modulePicks, ...legacy } = roundTrip(state);
+    const normalized = normalizeRunState(legacy);
+    expect(normalized).not.toBeNull();
+    expect(normalized!.actions).toEqual([]);
+    expect(normalized!.modulePicks).toEqual([]);
   });
 
   it('rejects non-objects and unsupported versions or modes', () => {
@@ -110,6 +168,12 @@ describe('resume save validation', () => {
     expect(normalizeRunState({ ...base, modules: ['pulse', 'unknown'] })).toBeNull();
     expect(normalizeRunState({ ...base, bufferUsed: 'yes' })).toBeNull();
     expect(normalizeRunState({ ...base, floorLog: [{ floor: 1 }] })).toBeNull();
+    expect(normalizeRunState({ ...base, actions: ['up', 'jump'] })).toBeNull();
+    expect(normalizeRunState({ ...base, actions: 'up' })).toBeNull();
+    expect(normalizeRunState({ ...base, actions: [1] })).toBeNull();
+    expect(normalizeRunState({ ...base, modulePicks: 'pulse' })).toBeNull();
+    expect(normalizeRunState({ ...base, modulePicks: ['pulse', 'unknown'] })).toBeNull();
+    expect(normalizeRunState({ ...base, modulePicks: [1] })).toBeNull();
   });
 
   it('rejects malformed floors, tiles, players, enemies, items, and exits', () => {
@@ -150,9 +214,39 @@ describe('resume save validation', () => {
     expect(normalizeRunState({ ...base, floor: { ...floor, items: [{ ...item, kind: 'gem' }] } })).toBeNull();
     expect(normalizeRunState({ ...base, floor: { ...floor, items: [item, item] } })).toBeNull();
 
-    expect(normalizeRunState({ ...base, floor: { ...floor, exit: { x: 1, y: 1 } } })).toBeNull();
+    expect(normalizeRunState({ ...base, floor: { ...floor, exit: { x: 2, y: 1 } } })).toBeNull();
     expect(normalizeRunState({ ...base, floor: { ...floor, exitOpen: 'yes' } })).toBeNull();
     expect(normalizeRunState({ ...base, floor: { ...floor, turn: -3 } })).toBeNull();
+
+    const portalBase = roundTrip(
+      makeRun(makeFloor(['#######', '#S2..3#', '#.....#', '#.....#', '#######'])),
+    ) as RunState;
+    const portalFloor = portalBase.floor;
+    const entryIndex = portalFloor.tiles.findIndex((tile) => tile.type === 'portal' && tile.role === 'entry');
+    const exitIndex = portalFloor.tiles.findIndex((tile) => tile.type === 'portal' && tile.role === 'exit');
+    const floorIndex = portalFloor.player.pos.y * portalFloor.width + portalFloor.player.pos.x;
+    const withTile = (index: number, tile: unknown) => ({
+      ...portalBase,
+      floor: {
+        ...portalFloor,
+        tiles: portalFloor.tiles.map((existing, i) => (i === index ? tile : existing)),
+      },
+    });
+    expect(entryIndex).toBeGreaterThanOrEqual(0);
+    expect(exitIndex).toBeGreaterThanOrEqual(0);
+    expect(normalizeRunState(withTile(entryIndex, { type: 'portal', role: 'entry', pairId: 1 }))).toBeNull();
+    expect(
+      normalizeRunState(withTile(entryIndex, { type: 'portal', role: 'side', pairId: 1, parity: 0 })),
+    ).toBeNull();
+    expect(
+      normalizeRunState(withTile(entryIndex, { type: 'portal', role: 'entry', pairId: 0, parity: 0 })),
+    ).toBeNull();
+    expect(normalizeRunState(withTile(exitIndex, { type: 'portal', role: 'exit', parity: 0 }))).toBeNull();
+    expect(normalizeRunState(withTile(floorIndex, { type: 'floor', pairId: 1 }))).toBeNull();
+    expect(normalizeRunState(withTile(floorIndex, { type: 'floor', role: 'entry' }))).toBeNull();
+    expect(
+      normalizeRunState(withTile(entryIndex, { type: 'portal', role: 'entry', pairId: 1, parity: 0 })),
+    ).not.toBeNull();
   });
 });
 
