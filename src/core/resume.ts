@@ -23,11 +23,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isInt(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value);
+  return typeof value === 'number' && Number.isSafeInteger(value);
 }
 
 function isNonNegativeInt(value: unknown): value is number {
   return isInt(value) && value >= 0;
+}
+
+function isPositiveInt(value: unknown): value is number {
+  return isInt(value) && value >= 1;
 }
 
 function isParity(value: unknown): value is 0 | 1 {
@@ -141,8 +145,10 @@ export function normalizeRunState(raw: unknown): RunState | null {
   const { width, height } = floor;
   if (floor.index !== raw.floorNumber) return null;
   if (!Array.isArray(floor.tiles) || floor.tiles.length !== width * height) return null;
+  let capacitorCount = 0;
   for (const tile of floor.tiles) {
     if (!isRecord(tile) || typeof tile.type !== 'string' || !TILE_TYPES.has(tile.type)) return null;
+    if (tile.type === 'capacitor') capacitorCount += 1;
     if (tile.parity !== undefined && !isParity(tile.parity)) return null;
     if (tile.spent !== undefined && typeof tile.spent !== 'boolean') return null;
     if (tile.type === 'portal') {
@@ -164,8 +170,9 @@ export function normalizeRunState(raw: unknown): RunState | null {
       return null;
     }
   }
-  const tileTypeAt = (x: number, y: number): string =>
-    (floor.tiles as Record<string, unknown>[])[y * width + x]!.type as string;
+  const tileAt = (x: number, y: number): Record<string, unknown> =>
+    (floor.tiles as Record<string, unknown>[])[y * width + x]!;
+  const tileTypeAt = (x: number, y: number): string => tileAt(x, y).type as string;
 
   const player = floor.player;
   if (!isRecord(player)) return null;
@@ -174,36 +181,72 @@ export function normalizeRunState(raw: unknown): RunState | null {
   if (!isInt(player.maxIntegrity) || player.maxIntegrity < 1 || player.maxIntegrity > 99) return null;
   if (!isInt(player.integrity) || player.integrity < 1 || player.integrity > player.maxIntegrity) return null;
   if (!isNonNegativeInt(player.flips) || player.flips > 99) return null;
-  const playerTile = tileTypeAt(player.pos.x, player.pos.y);
-  if (playerTile === 'wall' || playerTile === 'void') return null;
+  const playerTile = tileAt(player.pos.x, player.pos.y);
+  if (playerTile.type === 'wall' || playerTile.type === 'void') return null;
+  if (playerTile.type === 'shutter' && playerTile.open !== true) return null;
 
   if (!Array.isArray(floor.enemies)) return null;
   const enemyIds = new Set<number>();
+  const enemyCells = new Set<number>();
   for (const enemy of floor.enemies) {
     if (!isRecord(enemy)) return null;
-    if (!isInt(enemy.id) || enemyIds.has(enemy.id)) return null;
+    if (!isPositiveInt(enemy.id) || enemyIds.has(enemy.id)) return null;
     enemyIds.add(enemy.id);
     if (enemy.kind !== 'glitch' && enemy.kind !== 'sentinel' && enemy.kind !== 'splitter') return null;
     if (!isPosInBounds(enemy.pos, width, height) || !isParity(enemy.parity)) return null;
-    const enemyTile = tileTypeAt(enemy.pos.x, enemy.pos.y);
-    if (enemyTile === 'wall' || enemyTile === 'void') return null;
+    if (enemy.pos.x === player.pos.x && enemy.pos.y === player.pos.y) return null;
+    const enemyCell = enemy.pos.y * width + enemy.pos.x;
+    if (enemyCells.has(enemyCell)) return null;
+    enemyCells.add(enemyCell);
+    const enemyTile = tileAt(enemy.pos.x, enemy.pos.y);
+    if (
+      enemyTile.type === 'wall' ||
+      enemyTile.type === 'void' ||
+      enemyTile.type === 'gate' ||
+      (enemyTile.type === 'shutter' && enemyTile.open !== true)
+    ) {
+      return null;
+    }
   }
 
   if (!Array.isArray(floor.items)) return null;
   const itemIds = new Set<number>();
+  const itemCells = new Set<number>();
+  let shardCount = 0;
+  let moteCount = 0;
+  let uncollectedShards = 0;
   for (const item of floor.items) {
     if (!isRecord(item)) return null;
-    if (!isInt(item.id) || itemIds.has(item.id)) return null;
+    if (!isPositiveInt(item.id) || itemIds.has(item.id)) return null;
     itemIds.add(item.id);
     if (item.kind !== 'shard' && item.kind !== 'mote') return null;
     if (!isPosInBounds(item.pos, width, height) || typeof item.collected !== 'boolean') return null;
+    const itemCell = item.pos.y * width + item.pos.x;
+    if (itemCells.has(itemCell)) return null;
+    itemCells.add(itemCell);
+    if (tileTypeAt(item.pos.x, item.pos.y) !== 'floor') return null;
+    if (!item.collected && item.pos.x === player.pos.x && item.pos.y === player.pos.y) return null;
+    if (item.kind === 'shard') {
+      shardCount += 1;
+      if (!item.collected) uncollectedShards += 1;
+    } else {
+      moteCount += 1;
+    }
   }
 
   if (!isPosInBounds(floor.exit, width, height)) return null;
   if (tileTypeAt(floor.exit.x, floor.exit.y) !== 'exit') return null;
   if (typeof floor.exitOpen !== 'boolean') return null;
+  if (floor.exitOpen && uncollectedShards > 0) return null;
   for (const key of ['turn', 'integrityLost', 'shardsTotal', 'motesTotal', 'capacitorsTotal'] as const) {
     if (!isNonNegativeInt(floor[key])) return null;
+  }
+  if (
+    floor.shardsTotal !== shardCount ||
+    floor.motesTotal !== moteCount ||
+    floor.capacitorsTotal !== capacitorCount
+  ) {
+    return null;
   }
 
   return {

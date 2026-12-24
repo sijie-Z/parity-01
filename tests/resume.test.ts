@@ -268,6 +268,142 @@ describe('resume save validation', () => {
       normalizeRunState(withTile(entryIndex, { type: 'portal', role: 'entry', pairId: 1, parity: 0 })),
     ).not.toBeNull();
   });
+
+  it('rejects invalid enemy and item placements, totals and out-of-range integers', () => {
+    const base = roundTrip(
+      makeRun(makeFloor(['#######', '#S0.g.#', '#..K..#', '#a..Ec#', '#..m..#', '#######'])),
+    ) as RunState;
+    const mutate = (change: (draft: RunState) => void): RunState | null => {
+      const draft = roundTrip(base);
+      change(draft);
+      return normalizeRunState(draft);
+    };
+    expect(normalizeRunState(base)).toEqual(base);
+
+    // Enemies: positive safe ids, unique cells, never under the player or on impassable tiles.
+    expect(
+      mutate((d) => {
+        d.floor.enemies[0]!.id = 0;
+      }),
+    ).toBeNull();
+    expect(
+      mutate((d) => {
+        d.floor.enemies[0]!.id = -3;
+      }),
+    ).toBeNull();
+    expect(
+      mutate((d) => {
+        d.floor.enemies[0]!.id = 2 ** 53;
+      }),
+    ).toBeNull();
+    expect(
+      mutate((d) => {
+        d.floor.enemies.push({ id: 777, kind: 'glitch', pos: { ...d.floor.enemies[0]!.pos }, parity: 1 });
+      }),
+    ).toBeNull();
+    expect(
+      mutate((d) => {
+        d.floor.enemies[0]!.pos = { ...d.floor.player.pos };
+      }),
+    ).toBeNull();
+    expect(
+      mutate((d) => {
+        d.floor.enemies[0]!.pos = { x: 2, y: 1 };
+      }),
+    ).toBeNull(); // gate
+    expect(
+      mutate((d) => {
+        d.floor.enemies[0]!.pos = { x: 3, y: 2 };
+      }),
+    ).toBeNull(); // closed shutter
+    expect(
+      mutate((d) => {
+        d.floor.enemies[0]!.pos = { ...d.floor.exit };
+      }),
+    ).not.toBeNull(); // chasing glitches may cross the exit
+
+    // Items: positive unique ids, unique floor cells, collected state and totals consistent.
+    expect(
+      mutate((d) => {
+        d.floor.items[0]!.id = 0;
+      }),
+    ).toBeNull();
+    expect(
+      mutate((d) => {
+        d.floor.items.push({ id: 99, kind: 'shard', pos: { ...d.floor.items[0]!.pos }, collected: false });
+        d.floor.shardsTotal += 1;
+      }),
+    ).toBeNull();
+    expect(
+      mutate((d) => {
+        d.floor.items[0]!.pos = { x: 0, y: 0 };
+      }),
+    ).toBeNull(); // wall
+    expect(
+      mutate((d) => {
+        d.floor.items[0]!.pos = { ...d.floor.exit };
+      }),
+    ).toBeNull(); // exit is not floor
+    expect(
+      mutate((d) => {
+        d.floor.items[0]!.pos = { ...d.floor.player.pos };
+      }),
+    ).toBeNull(); // uncollected item under the player
+    expect(
+      mutate((d) => {
+        d.floor.items[0]!.pos = { ...d.floor.player.pos };
+        d.floor.items[0]!.collected = true;
+      }),
+    ).not.toBeNull();
+    expect(
+      mutate((d) => {
+        d.floor.shardsTotal += 1;
+      }),
+    ).toBeNull();
+    expect(
+      mutate((d) => {
+        d.floor.motesTotal -= 1;
+      }),
+    ).toBeNull();
+    expect(
+      mutate((d) => {
+        d.floor.capacitorsTotal += 1;
+      }),
+    ).toBeNull();
+    expect(
+      mutate((d) => {
+        d.floor.exitOpen = true;
+      }),
+    ).toBeNull(); // shard still uncollected
+    expect(
+      mutate((d) => {
+        d.floor.items[0]!.collected = true;
+        d.floor.exitOpen = true;
+      }),
+    ).not.toBeNull();
+
+    // Player placement and safe-integer bounds.
+    expect(
+      mutate((d) => {
+        d.floor.player.pos = { x: 3, y: 2 };
+      }),
+    ).toBeNull(); // closed shutter
+    expect(
+      mutate((d) => {
+        d.steps = 2 ** 53;
+      }),
+    ).toBeNull();
+    expect(
+      mutate((d) => {
+        d.score = Number.MAX_SAFE_INTEGER + 1;
+      }),
+    ).toBeNull();
+    expect(
+      mutate((d) => {
+        d.floor.turn = 2 ** 53;
+      }),
+    ).toBeNull();
+  });
 });
 
 describe('resumability rules', () => {

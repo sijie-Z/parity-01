@@ -45,6 +45,9 @@
   - `styles.css` 新增 `@media (prefers-contrast: more)`：无 `body.high-contrast` 类也自动套用高对比变量（纯黑底 / 白墨线 / 亮色语义）、去掉背景网格、把 `.dialog` 设为黑底，并为 `#board` 与 `#hero-board-canvas` 加上 `contrast(1.12) brightness(1.12) saturate(1.1)` 滤镜；`body.high-contrast #board` 选择器扩展为同时覆盖 `#hero-board-canvas`，使设置里的「高对比配色」在标题页演示棋盘同样生效。
   - 纸面辅助文字 `--ink-soft` 由 `#586058` 加深为 `#4b544b`（在 `--paper` 6.60:1 / `--paper-2` 6.03:1），`--ink-faint` 由 `#8a9288` 加深为 `#5a635a`（5.23:1 / 4.78:1），均达到 WCAG AA 4.5:1；设置面板「高对比配色」说明与帮助页同步注明「系统的高对比偏好始终生效」（中英文）。
   - 验收：E2E 新增「honours prefers-contrast preferences and keeps helper text readable」（`page.emulateMedia({ contrast: 'more' })` 下黑底、双棋盘滤镜、辅助文字对比度 ≥ 4.5:1），设置用例补充演示棋盘滤镜断言（E2E 21 项）；桌面 1280×800、英文、390×844（普通与 `contrast: more`）浏览器实测无横向溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 250.8 KB（体积预算 3/3 通过）。
+- [x] **D8** 续玩快照校验补强（2026-12-25 完成）
+  - `core/resume.ts` 的 `normalizeRunState` 补强物品 / 敌人落点与数值边界：所有整数改用 `Number.isSafeInteger`；敌人 / 物品 id 必须为正安全整数且位置唯一；敌人不可与玩家重叠，也不可落在墙 / void / 闸门 / 关闭联动闸门上（故障体可经过出口格）；物品只可位于地面格，未收集物品不可与玩家重叠；玩家不可站在关闭联动闸门上；`exitOpen` 为真时校验位必须全部收集；`shardsTotal` / `motesTotal` / `capacitorsTotal` 必须与棋盘实际数量一致。
+  - 验收：`tests/resume.test.ts` 新增「rejects invalid enemy and item placements, totals and out-of-range integers」覆盖上述拒绝与合法例外；单元测试 220 项；浏览器实测含玩家重叠敌人的损坏快照不显示「继续上局」，合法快照仍正常恢复（1280×800 与 390×844、无横向溢出、控制台零报错）；`play.html` 251.4 KB（体积预算 3/3 通过）；E2E 21 项。
 
 ## v0.4.0 — 每日日历、分裂体与设置面板（2026-12-21 发布）
 
@@ -174,6 +177,9 @@
 - [x] **C7 对比度可访问性：系统高对比偏好、标题预览高对比与辅助文字**（2026-12-25 完成）
   - `styles.css` 新增 `@media (prefers-contrast: more)` 高对比变量 / 去网格 / 黑底对话框 / 双棋盘滤镜；`body.high-contrast` 滤镜选择器同步覆盖 `#hero-board-canvas`；`--ink-soft` → `#4b544b`、`--ink-faint` → `#5a635a`（`--paper` / `--paper-2` 上均 ≥ 4.5:1）；设置面板说明中英文注明系统偏好始终生效。
   - 验收：E2E 新增 prefers-contrast 与辅助文字对比度用例（共 21 项），设置用例补充演示棋盘滤镜断言；桌面 / 英文 / 390×844（普通与 `contrast: more`）浏览器实测无横向溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 250.8 KB（体积预算 3/3 通过）；单元测试 219 项。
+- [x] **D8 续玩快照校验补强**（2026-12-25 完成）
+  - `normalizeRunState` 全部整数改为安全整数边界；敌人 / 物品 id 必须为正安全整数且位置唯一；敌人不可压玩家或落在墙 / void / 闸门 / 关闭联动闸门；物品必须在地面格且未收集时不压玩家；玩家不可站在关闭联动闸门上；`exitOpen` 为真时校验位须全部收集；楼层 `shardsTotal` / `motesTotal` / `capacitorsTotal` 与棋盘实际数量一致。
+  - 验收：`tests/resume.test.ts` 新增放置 / 总数 / 边界用例，单元测试 220 项；浏览器实测损坏快照不显示续玩卡片、合法快照正常恢复；`play.html` 251.4 KB（体积预算 3/3 通过）；E2E 21 项。
 
 ### D. 工程与质量
 
@@ -222,7 +228,7 @@
 ## 推荐顺序（接下来 5 天）
 
 1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76 的 peer 为 `typescript >=4.8.4 <6.1.0`）
-2. 其他小项：续玩校验补强（物品 / 敌人落点与数值边界）、求解器路径回放对照测试、帮助 / 回放快捷键
+2. 其他小项：求解器路径回放对照测试、帮助 / 回放快捷键
 
 ## 明确不做
 
