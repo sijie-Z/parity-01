@@ -52,6 +52,8 @@
   - `ui/input.ts` 新增 `onHelp` / `onReplay` / `onJump`：`KeyH` 或 `Shift+/`（`?`）在任意界面（标题、游戏、回放、结算、帮助）切换帮助（输入框聚焦与 `dialog[open]` 时不触发）；结算页按 `KeyR` 进入只读回放；回放中 `Home` / `End` 跳到首帧 / 末帧（`onJump` 返回是否消费以决定是否阻止默认滚动）。
   - `App` 新增 `handleHelpShortcut` / `handleReplayShortcut` / `handleReplayJump`；帮助页「操作」与「回放」说明同步更新中英文（`help.controls.keysHtml` / `replayHtml`）与 `index.html` 静态回退文本。
   - 验收：E2E 新增「toggles help with ? / H and drives replay from the keyboard」（种子输入框键入 `hr?` 不触发快捷键；标题与游戏中 `?` / `H` 开关帮助且保持进度；打通双闸初试后结算页 `R` 进入回放、`End` / `Home` 跳到末帧 / 首帧、`Esc` 退出；E2E 22 项）；桌面 1280×800、英文与 390×844 浏览器实测帮助页无横向溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 252.6 KB（体积预算 3/3 通过）；单元测试 220 项。
+- [x] **D9** 求解器路径回放对照测试（2026-12-25 完成）
+  - `tests/solver.test.ts` 新增「replays solver paths under real rules with matching cost and steps」：对 4 种子（1 / 42 / 123 / 20261225）× 5 个生成扇区（3 / 4 / 6 / 8 / 10）+ 2 张教学图 + 6 张试炼共 28 个样本，清空动态敌人后把 `solveFloor` 返回的路径交给真实 `applyAction` 逐步执行，断言到达 `floorClear`、`integrityLost === minHpLoss`、`steps === path.length`、`shardsCollected === shardsTotal` 与 `floorLog[0]` 一致；单元测试 221 项。
 
 ## v0.4.0 — 每日日历、分裂体与设置面板（2026-12-21 发布）
 
@@ -187,6 +189,8 @@
 - [x] **C8 帮助 / 回放快捷键**（2026-12-25 完成）
   - `ui/input.ts` 新增 `onHelp` / `onReplay` / `onJump`：`?` / `H` 开关帮助（输入框 / 对话框打开时不触发），结算页 `R` 进入回放，回放中 `Home` / `End` 跳到首帧 / 末帧；帮助页操作与回放说明中英文同步。
   - 验收：E2E 新增快捷键用例（共 22 项）；桌面 / 英文 / 390×844 浏览器实测帮助页无溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 252.6 KB（体积预算 3/3 通过）；单元测试 220 项。
+- [x] **D9 求解器路径回放对照测试**（2026-12-25 完成）
+  - `tests/solver.test.ts` 新增求解器路径经真实规则回放的对照测试（28 个样本：4 种子 × 扇区 3/4/6/8/10、2 张教学图、6 张试炼；清空动态敌人后校验 `floorClear` / 失血 / 步数 / 校验位 / `floorLog` 一致）；单元测试 221 项。
 
 ### D. 工程与质量
 
@@ -235,7 +239,7 @@
 ## 推荐顺序（接下来 5 天）
 
 1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76 的 peer 为 `typescript >=4.8.4 <6.1.0`）
-2. 其他小项：求解器路径回放对照测试
+2. **发布 v0.6.0** —— `Unreleased` 已累积 C5、D7、E6、A7、C6、C7、D8、C8、D9 九项迭代；按 `docs/GIT_FLOW.md` 从 `develop` 切 `release/v0.6.0` 发版到 `main`、打标签并回合并
 
 ## 明确不做
 
