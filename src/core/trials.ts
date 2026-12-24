@@ -3,7 +3,7 @@ import { buildFloorFromMap } from './floor-map';
 import { sectorThemeById, sectorThemeFor, type SectorTheme, type SectorThemeId } from './sector-theme';
 import type { FloorState, RunState } from './types';
 
-export type TrialId = 'gates' | 'hazards' | 'portal' | 'shutter' | 'final';
+export type TrialId = 'gates' | 'hazards' | 'portal' | 'shutter' | 'final' | 'echo';
 
 export interface TrialDef {
   id: TrialId;
@@ -90,6 +90,28 @@ export const TRIALS: readonly TrialDef[] = [
       '#..L#..##',
       '#...#3.##',
       '#S..#a.##',
+      '#########',
+    ],
+  },
+  {
+    id: 'echo',
+    index: 6,
+    name: '回声哨廊',
+    nameEn: 'Echo Watch',
+    brief: '哨兵盯住走廊，分裂体守住桥头；算好落点，穿过闸门直取出口。',
+    briefEn:
+      'Sentinels watch the hall and a splitter guards the bridge — time your landings through the gate.',
+    theme: 'copper',
+    seed: 7106,
+    map: [
+      '#########',
+      '#S.a#..s#',
+      '#.#.#.#.#',
+      '#.0.#.t.#',
+      '#.#.#.#.#',
+      '#...1...#',
+      '#.#.#.#.#',
+      '#..aq0tE#',
       '#########',
     ],
   },

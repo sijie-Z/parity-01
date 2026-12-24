@@ -38,13 +38,13 @@ function wonTrial(trial: TrialDef): RunState {
 }
 
 describe('trial definitions and floors', () => {
-  it('exposes five distinct handcrafted trials with lookup helpers', () => {
-    expect(TRIALS).toHaveLength(5);
-    expect(TRIALS.map((trial) => trial.index)).toEqual([1, 2, 3, 4, 5]);
-    expect(new Set(TRIALS.map((trial) => trial.id)).size).toBe(5);
-    expect(new Set(TRIALS.map((trial) => trial.name)).size).toBe(5);
-    expect(new Set(TRIALS.map((trial) => trial.nameEn)).size).toBe(5);
-    expect(new Set(TRIALS.map((trial) => trial.seed)).size).toBe(5);
+  it('exposes six distinct handcrafted trials with lookup helpers', () => {
+    expect(TRIALS).toHaveLength(6);
+    expect(TRIALS.map((trial) => trial.index)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(new Set(TRIALS.map((trial) => trial.id)).size).toBe(6);
+    expect(new Set(TRIALS.map((trial) => trial.name)).size).toBe(6);
+    expect(new Set(TRIALS.map((trial) => trial.nameEn)).size).toBe(6);
+    expect(new Set(TRIALS.map((trial) => trial.seed)).size).toBe(6);
     for (const trial of TRIALS) {
       expect(trial.name.length).toBeGreaterThan(0);
       expect(trial.brief.length).toBeGreaterThan(0);
@@ -86,6 +86,40 @@ describe('trial definitions and floors', () => {
       expect(floor.motesTotal).toBe(floor.items.filter((item) => item.kind === 'mote').length);
       expect(floor.capacitorsTotal).toBe(floor.tiles.filter((tile) => tile.type === 'capacitor').length);
     }
+  });
+
+  it('features sentinels and a splitting core in the sixth trial', () => {
+    const echo = trialById('echo');
+    expect(echo.index).toBe(6);
+    expect(echo.nameEn).toBe('Echo Watch');
+    expect(echo.theme).toBe('copper');
+    const floor = buildTrialFloor(echo);
+    expect([floor.width, floor.height]).toEqual([9, 9]);
+    expect(floor.enemies.map((enemy) => `${enemy.kind}:${enemy.parity}`)).toEqual([
+      'sentinel:0',
+      'sentinel:1',
+      'splitter:1',
+      'sentinel:1',
+    ]);
+    expect(floor.tiles.filter((tile) => tile.type === 'gate')).toHaveLength(3);
+    expect(floor.shardsTotal).toBe(2);
+
+    let state = createRun({ mode: 'trial', trialId: 'echo' });
+    const plan = planFloorClear(state);
+    expect(plan).not.toBeNull();
+    const spawnedCounts: number[] = [];
+    for (const action of plan!) {
+      const next = applyAction(state, action);
+      for (const event of next.events) {
+        if (event.type === 'enemiesSpawned') spawnedCounts.push(event.spawned.length);
+      }
+      state = next.state;
+    }
+    expect(spawnedCounts).toEqual([1]);
+    expect(state.phase).toBe('floorClear');
+    expect(state.kills).toBe(2);
+    expect(state.floor.integrityLost).toBe(0);
+    expect(trialFlipsUsed(state)).toBe(0);
   });
 
   it('parses every supported map glyph and rejects malformed maps', () => {

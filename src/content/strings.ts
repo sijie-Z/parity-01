@@ -115,8 +115,8 @@ const STRINGS = {
 
   'title.trials.name': { zh: '试炼模式', en: 'Trials' },
   'title.trials.note': {
-    zh: '5 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转',
-    en: '5 handcrafted maps · no modules · tracks best steps and flips',
+    zh: '6 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转',
+    en: '6 handcrafted maps · no modules · tracks best steps and flips',
   },
   'title.trials.aria': { zh: '试炼关卡', en: 'Trial maps' },
   'title.trials.best': {
