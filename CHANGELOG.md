@@ -17,6 +17,7 @@
 
 ### Changed
 
+- **对比度可访问性（路线图 C7）**：`styles.css` 新增 `@media (prefers-contrast: more)`，系统高对比偏好下无需开启设置开关即自动套用黑底白字高对比变量、移除网格背景，并为游戏棋盘 `#board` 与标题页演示棋盘 `#hero-board-canvas` 加上对比度滤镜；`body.high-contrast` 的滤镜选择器同步扩展覆盖 `#hero-board-canvas`，设置里的「高对比配色」在标题页演示棋盘同样生效。纸面辅助文字 `--ink-soft` 加深为 `#4b544b`、`--ink-faint` 加深为 `#5a635a`，在 `--paper` / `--paper-2` 上对比度均 ≥ 4.5:1（WCAG AA）。设置面板「高对比配色」说明（中英文）注明系统的高对比偏好始终生效。E2E 新增 prefers-contrast 与辅助文字对比度用例并补充演示棋盘滤镜断言（E2E 共 **21 项**）；`play.html` 250.8 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
 - **教学层同步到 CLI 与平衡报告（路线图 D7）**：新增 `core/tutorial.ts` 的 `resolveFloor(seed, floorNumber)`（第 1–2 层返回固定教学图、第 3 层起调用 `generateFloor`），`rules.ts` 的 `buildFloorFor`、`core/floor-view.ts` 与 `core/simulate.ts` 共用同一楼层解析。`npm run floor` 默认展示每日 / 自由模式实际游玩的楼层，第 1–2 扇区在「来源」一行标注「教学层 01 · 闸门与干扰区」/「教学层 02 · 翻转与故障体（每日 / 自由模式固定图，所有种子相同）」，并新增 `--raw` 跳过教学层强制预览生成器原图；`npm run report` 的第 1–2 层改按固定教学图统计并在参数摘要中注明（第 3 层起仍按种子生成），默认 30 种子 × 6 层基线失血样本 8.3% → 7.8%、平均步数 14.9 → 15.0 → 29.9、平均翻转 0.2 → 0.0 → 1.3。新增 `resolveFloor`、教学层楼层预览与 `raw` 跳过用例并更新模拟断言（单元测试共 **216 项**）；`play.html` 249.1 KB（体积预算 3/3 通过）。
 
 ## [0.5.0] - 2026-12-24

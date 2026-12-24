@@ -43,7 +43,7 @@ npm run typecheck      # tsc --noEmit
 npm test               # 仅单元测试（219 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（20 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（21 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
 npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor/--raw 或 --help）
 npm run size           # 构建体积预算检查（先 build；支持 --budget <文件> 或 --help）
@@ -117,3 +117,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-24：E6 第六张试炼「回声哨廊」—— 新增 9×9 试炼 `echo`（回声哨廊 / Echo Watch，熔金主题，种子 7106，3 哨兵 + 分裂体 `q` + 3 扇闸门 + 2 校验位）；最短 12 步（0 翻转、0 失血、击破分裂体与哨兵 `t`，分裂体被闸门挡住只裂变 1 个故障体），经闸门 1 的绕行路线 16 步且受哨兵视线威胁；标题页试炼卡片网格改为桌面 3 列 × 2 行 / 手机 2 列 × 3 行，说明更新为 6 张；单元测试 217 项、E2E 20 项；`play.html` 249.4 KB。
 - 2026-12-24：A7 叠加缓冲核心修复 —— `RunState.bufferUsed` 由布尔值改为本层已消耗的吸收次数 `number`，`absorbDamage` 在 `bufferUsed < 缓冲核心数量` 时吸收伤害并递增，叠加 N 枚每层可吸收 N 次（此前多次选缓冲核心无额外收益），进入新层重置为 0；`normalizeRunState` 兼容旧布尔快照（`true` → 1 / `false` → 0）；`e2e/helpers.ts` 状态键纳入计数；模块卡 / 帮助页 / README / 架构文档描述更新；单元测试 219 项（新增叠加缓冲、续玩往返用例）、E2E 20 项；`play.html` 249.7 KB。
 - 2026-12-24：C6 设置弹窗关闭焦点恢复 —— `App.openSettings()` 记录触发元素（默认 `#settings-btn`）并移除打开前的 `blurActive()`；对话框 `close` 事件改为恢复焦点到触发元素（断开时回退 `#settings-btn`），「完成」与 `Esc` 关闭后焦点回到顶栏「设置」按钮，游戏页关闭后 `Space` 仍正常原地翻转；E2E 设置用例新增焦点断言（共 20 项）；单元测试 219 项；`play.html` 250.0 KB。
+- 2026-12-25：C7 对比度可访问性 —— `styles.css` 新增 `@media (prefers-contrast: more)`（无 `body.high-contrast` 类也自动黑底白字、去网格、`.dialog` 黑底、`#board` 与 `#hero-board-canvas` 加对比度滤镜）；`body.high-contrast #board` 扩展覆盖 `#hero-board-canvas`；纸面辅助文字 `--ink-soft` → `#4b544b`、`--ink-faint` → `#5a635a`（在 `--paper` / `--paper-2` 上 ≥ 4.5:1，WCAG AA）；设置面板高对比说明中英文注明系统偏好始终生效；E2E 新增 prefers-contrast 与辅助文字对比度用例（共 21 项）；单元测试 219 项；`play.html` 250.8 KB；刷新 `docs/screenshots/`。
