@@ -43,7 +43,7 @@ npm run typecheck      # tsc --noEmit
 npm test               # 仅单元测试（220 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（21 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（22 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
 npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor/--raw 或 --help）
 npm run size           # 构建体积预算检查（先 build；支持 --budget <文件> 或 --help）
@@ -119,3 +119,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-24：C6 设置弹窗关闭焦点恢复 —— `App.openSettings()` 记录触发元素（默认 `#settings-btn`）并移除打开前的 `blurActive()`；对话框 `close` 事件改为恢复焦点到触发元素（断开时回退 `#settings-btn`），「完成」与 `Esc` 关闭后焦点回到顶栏「设置」按钮，游戏页关闭后 `Space` 仍正常原地翻转；E2E 设置用例新增焦点断言（共 20 项）；单元测试 219 项；`play.html` 250.0 KB。
 - 2026-12-25：C7 对比度可访问性 —— `styles.css` 新增 `@media (prefers-contrast: more)`（无 `body.high-contrast` 类也自动黑底白字、去网格、`.dialog` 黑底、`#board` 与 `#hero-board-canvas` 加对比度滤镜）；`body.high-contrast #board` 扩展覆盖 `#hero-board-canvas`；纸面辅助文字 `--ink-soft` → `#4b544b`、`--ink-faint` → `#5a635a`（在 `--paper` / `--paper-2` 上 ≥ 4.5:1，WCAG AA）；设置面板高对比说明中英文注明系统偏好始终生效；E2E 新增 prefers-contrast 与辅助文字对比度用例（共 21 项）；单元测试 219 项；`play.html` 250.8 KB；刷新 `docs/screenshots/`。
 - 2026-12-25：D8 续玩快照校验补强 —— `normalizeRunState` 全部整数改为 `Number.isSafeInteger`；敌人 / 物品 id 必须为正安全整数且位置唯一；敌人不可与玩家重叠或落在墙 / void / 闸门 / 关闭联动闸门（可停在出口）；物品必须位于地面格且未收集时不压玩家；玩家不可站在关闭联动闸门；`exitOpen` 为真时校验位须全收集；`shardsTotal / motesTotal / capacitorsTotal` 与棋盘实际数量一致；单元测试 220 项（新增放置 / 总数 / 边界用例）、E2E 21 项；`play.html` 251.4 KB。
+- 2026-12-25：C8 帮助 / 回放快捷键 —— `ui/input.ts` 新增 `onHelp` / `onReplay` / `onJump`：`?`（`Shift+/`）与 `H` 开关帮助（输入框 / 对话框打开时不触发），结算页 `R` 进入回放，回放中 `Home` / `End` 跳到首帧 / 末帧；帮助页操作与回放说明中英文更新；E2E 新增快捷键用例（共 22 项）；单元测试 220 项；`play.html` 252.6 KB；刷新 `docs/screenshots/`。

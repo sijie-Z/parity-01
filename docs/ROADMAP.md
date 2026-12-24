@@ -48,6 +48,10 @@
 - [x] **D8** 续玩快照校验补强（2026-12-25 完成）
   - `core/resume.ts` 的 `normalizeRunState` 补强物品 / 敌人落点与数值边界：所有整数改用 `Number.isSafeInteger`；敌人 / 物品 id 必须为正安全整数且位置唯一；敌人不可与玩家重叠，也不可落在墙 / void / 闸门 / 关闭联动闸门上（故障体可经过出口格）；物品只可位于地面格，未收集物品不可与玩家重叠；玩家不可站在关闭联动闸门上；`exitOpen` 为真时校验位必须全部收集；`shardsTotal` / `motesTotal` / `capacitorsTotal` 必须与棋盘实际数量一致。
   - 验收：`tests/resume.test.ts` 新增「rejects invalid enemy and item placements, totals and out-of-range integers」覆盖上述拒绝与合法例外；单元测试 220 项；浏览器实测含玩家重叠敌人的损坏快照不显示「继续上局」，合法快照仍正常恢复（1280×800 与 390×844、无横向溢出、控制台零报错）；`play.html` 251.4 KB（体积预算 3/3 通过）；E2E 21 项。
+- [x] **C8** 帮助 / 回放快捷键（2026-12-25 完成）
+  - `ui/input.ts` 新增 `onHelp` / `onReplay` / `onJump`：`KeyH` 或 `Shift+/`（`?`）在任意界面（标题、游戏、回放、结算、帮助）切换帮助（输入框聚焦与 `dialog[open]` 时不触发）；结算页按 `KeyR` 进入只读回放；回放中 `Home` / `End` 跳到首帧 / 末帧（`onJump` 返回是否消费以决定是否阻止默认滚动）。
+  - `App` 新增 `handleHelpShortcut` / `handleReplayShortcut` / `handleReplayJump`；帮助页「操作」与「回放」说明同步更新中英文（`help.controls.keysHtml` / `replayHtml`）与 `index.html` 静态回退文本。
+  - 验收：E2E 新增「toggles help with ? / H and drives replay from the keyboard」（种子输入框键入 `hr?` 不触发快捷键；标题与游戏中 `?` / `H` 开关帮助且保持进度；打通双闸初试后结算页 `R` 进入回放、`End` / `Home` 跳到末帧 / 首帧、`Esc` 退出；E2E 22 项）；桌面 1280×800、英文与 390×844 浏览器实测帮助页无横向溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 252.6 KB（体积预算 3/3 通过）；单元测试 220 项。
 
 ## v0.4.0 — 每日日历、分裂体与设置面板（2026-12-21 发布）
 
@@ -180,6 +184,9 @@
 - [x] **D8 续玩快照校验补强**（2026-12-25 完成）
   - `normalizeRunState` 全部整数改为安全整数边界；敌人 / 物品 id 必须为正安全整数且位置唯一；敌人不可压玩家或落在墙 / void / 闸门 / 关闭联动闸门；物品必须在地面格且未收集时不压玩家；玩家不可站在关闭联动闸门上；`exitOpen` 为真时校验位须全部收集；楼层 `shardsTotal` / `motesTotal` / `capacitorsTotal` 与棋盘实际数量一致。
   - 验收：`tests/resume.test.ts` 新增放置 / 总数 / 边界用例，单元测试 220 项；浏览器实测损坏快照不显示续玩卡片、合法快照正常恢复；`play.html` 251.4 KB（体积预算 3/3 通过）；E2E 21 项。
+- [x] **C8 帮助 / 回放快捷键**（2026-12-25 完成）
+  - `ui/input.ts` 新增 `onHelp` / `onReplay` / `onJump`：`?` / `H` 开关帮助（输入框 / 对话框打开时不触发），结算页 `R` 进入回放，回放中 `Home` / `End` 跳到首帧 / 末帧；帮助页操作与回放说明中英文同步。
+  - 验收：E2E 新增快捷键用例（共 22 项）；桌面 / 英文 / 390×844 浏览器实测帮助页无溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 252.6 KB（体积预算 3/3 通过）；单元测试 220 项。
 
 ### D. 工程与质量
 
@@ -228,7 +235,7 @@
 ## 推荐顺序（接下来 5 天）
 
 1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76 的 peer 为 `typescript >=4.8.4 <6.1.0`）
-2. 其他小项：求解器路径回放对照测试、帮助 / 回放快捷键
+2. 其他小项：求解器路径回放对照测试
 
 ## 明确不做
 

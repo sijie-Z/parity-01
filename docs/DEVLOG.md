@@ -2,6 +2,34 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-25 · C8 帮助 / 回放快捷键 — `?` / `H`、`R` 与 `Home` / `End`
+
+### 做了什么
+
+- **输入层（`src/ui/input.ts`）**：`InputHandlers` 新增 `onHelp()`、`onReplay()`、`onJump(edge: 'start' | 'end'): boolean`。`keydown` 在 `isTypingTarget`（输入框 / 可编辑区）与 `dialog[open]` 早退之后处理三个新快捷键：
+  - `KeyH` 或 `Shift+/`（`?`）→ `preventDefault()` 并调用 `onHelp()`；
+  - `KeyR` → 调用 `onReplay()`；
+  - `Home` / `End` → 调用 `onJump('start' | 'end')`，仅当返回 `true`（回放消费）时 `preventDefault()`，正常游戏中保留页面滚动。
+- **应用层（`src/ui/app.ts`）**：`installInput` 接入 `handleHelpShortcut`（`handleHelpButton()`，标题 / 游戏 / 回放 / 结算 / 帮助通用，对话框打开时忽略）、`handleReplayShortcut`（仅 `screen === 'result'` 且未在回放时调用 `startReplay()`）、`handleReplayJump`（存在回放时 `scrubReplay(0 | 最后一帧)`，否则返回 `false`）。
+- **文案**：`help.controls.keysHtml` 中英文补充 `?` / `H` 打开或关闭帮助；`help.controls.replayHtml` 补充结算页 `R` 进入回放与 `Home` / `End` 跳到起点 / 终点；`index.html` 帮助页静态回退文本同步。
+- **测试（`e2e/game.desktop.spec.ts`）**：新增「toggles help with ? / H and drives replay from the keyboard」——种子输入框键入 `hr?` 仅进入输入框、不打开帮助；标题页 `?` 与 `H` 均可开 / 关帮助；进入双闸初试后游戏中 `H` 打开帮助（`#help-start-btn` 隐藏）再 `H` 返回且扇区标题不变；通关后在结算页按 `R` 直接进入回放（`第 1 / 11 步` / `起点 · 试炼`），`End` 跳到末帧（`试炼通过 · 结算`、下一步禁用），`Home` 跳回首帧（上一步禁用），`Escape` 退出回放回到结算页。E2E 共 **22 项**。
+
+### 为什么这样做
+
+- 路线图「其他小项」中的帮助 / 回放快捷键：游戏页 / 回放已经有方向键、`Space`、`Enter`、`Esc` 等键盘操作，但打开帮助必须用鼠标点顶栏按钮，结算页进入回放也只能点击按钮；`?` / `H` 是常见的帮助快捷键，`R` 对应「重放本局」，`Home` / `End` 让长回放可以一键跳到首尾。
+- 快捷键放在输入层的输入框与对话框早退之后，保证在种子输入框里打 `h` / `r` / `?` 不会误触；`Home` / `End` 采用「处理器返回是否消费」的方式，只在回放中阻止默认滚动，不影响普通页面键盘滚动。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **220 项**单元测试全绿；覆盖率语句 94.39%、分支 90.29%、函数 96.85%、行 97.19%。
+- `npm run build && npm run size`：`play.html` 252.6 KB（gzip 68.5 KB）；`dist/sw.js` 8 项预缓存（hash `a1bbeec4d8`）；体积预算 3/3 通过——JS 155.2 / 47.9 KB（97% / 92%）、CSS 46.6 / 9.0 KB（83% / 75%）、单文件 252.6 / 68.5 KB（97% / 93%），累计 gzip 125.4 KB。
+- `npm run test:e2e`：**22 项**全部通过（45.4s），含新快捷键用例（种子输入框防误触、`?` / `H` 帮助开关、`R` 回放与 `Home` / `End` 首尾跳转）以及每日 6 层、试炼、回放、PWA 离线、单文件离线、对比度与语言用例。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：1280×800 种子输入框键入 `hr?` 后输入框值为 `hr?` 且帮助页未打开；失焦后 `Shift+Slash` 打开帮助，中文操作说明含 `? / H 打开或关闭帮助`、回放说明含 `R` 与 `Home / End`，帮助页滚动到操作卡片截图确认排版；`H` 关闭回到标题；进入每日第 1 扇区后按 `R` 不出现回放条、按 `H` 打开帮助（开始按钮隐藏）再 `Shift+Slash` 返回，棋盘棋盘 aria 与进入前一致；英文环境帮助说明为 `? / H toggles help.` 与 `(or press R on the result screen)` / `Home / End jump to the start / end`，无横向溢出；390×844 标题与帮助页 `scrollWidth` 差值 0。已运行 `.scratch/screens.mjs` 刷新 `docs/screenshots/`。
+
+### 下一步
+
+- 按路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；仅剩「其他小项」：求解器路径回放对照测试。之后可发布 v0.6.0（当前 `Unreleased` 已含 8 项迭代）。
+
 ## 2026-12-25 · D8 续玩快照校验补强 — 物品 / 敌人落点、总数一致性与安全整数边界
 
 ### 做了什么

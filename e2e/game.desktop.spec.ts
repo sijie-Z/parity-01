@@ -107,6 +107,66 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(card.locator('.trial-btn')).toHaveText('再次挑战');
   });
 
+  test('toggles help with ? / H and drives replay from the keyboard', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#screen-title')).toBeVisible();
+
+    // Shortcut letters typed into the seed field stay in the field.
+    await page.locator('#seed-input').click();
+    await page.keyboard.type('hr');
+    await expect(page.locator('#seed-input')).toHaveValue('hr');
+    await expect(page.locator('#screen-help')).toBeHidden();
+    await page.locator('#seed-input').blur();
+
+    // ? and H toggle the help screen from the title.
+    await page.keyboard.press('Shift+Slash');
+    await expect(page.locator('#screen-help')).toBeVisible();
+    await page.keyboard.press('Shift+Slash');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await page.keyboard.press('KeyH');
+    await expect(page.locator('#screen-help')).toBeVisible();
+    await page.keyboard.press('KeyH');
+    await expect(page.locator('#screen-title')).toBeVisible();
+
+    // Clear the live-demo trial, opening and closing help mid-run.
+    const trial = TRIALS[0]!;
+    const run = createRun({ mode: 'trial', trialId: trial.id });
+    const actions = planFloorClear(run);
+    expect(actions).not.toBeNull();
+    await page.click('#hero-try');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-sector')).toHaveText('试炼 01 · 双闸初试');
+    await page.keyboard.press('KeyH');
+    await expect(page.locator('#screen-help')).toBeVisible();
+    await expect(page.locator('#help-start-btn')).toBeHidden();
+    await page.keyboard.press('KeyH');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-sector')).toHaveText('试炼 01 · 双闸初试');
+    await pressActions(page, actions!);
+    await expect(page.locator('#clear-overlay')).toBeVisible();
+    await page.click('#btn-next-floor');
+    await expect(page.locator('#screen-result')).toBeVisible();
+
+    // R opens the replay from the result screen; Home / End jump to its edges.
+    const totalFrames = actions!.length + 2;
+    await page.keyboard.press('KeyR');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#replay-bar')).toBeVisible();
+    await expect(page.locator('#replay-counter')).toHaveText(`第 1 / ${totalFrames} 步`);
+    await expect(page.locator('#replay-label')).toHaveText('起点 · 试炼');
+    await page.keyboard.press('End');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 ${totalFrames} / ${totalFrames} 步`);
+    await expect(page.locator('#replay-label')).toHaveText('试炼通过 · 结算');
+    await expect(page.locator('#replay-next')).toBeDisabled();
+    await page.keyboard.press('Home');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 1 / ${totalFrames} 步`);
+    await expect(page.locator('#replay-prev')).toBeDisabled();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#replay-bar')).toBeHidden();
+  });
+
   test('clears the full daily run via real keyboard input and persists the streak', async ({ page }) => {
     const pickIndices = [1, 2, 0, 0, 1];
     const plan = buildDailyPlan(FIXED_DAY_KEY, pickIndices);

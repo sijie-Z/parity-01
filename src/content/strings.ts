@@ -258,16 +258,16 @@ const STRINGS = {
 
   'help.controls.title': { zh: '操作', en: 'Controls' },
   'help.controls.keysHtml': {
-    zh: '<kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动；<kbd>Space</kbd> / <kbd>.</kbd> / <kbd>E</kbd> 原地翻转；<kbd>Esc</kbd> 退出本局。选择强化模块时可用 <kbd>←</kbd> <kbd>→</kbd> 与 <kbd>Enter</kbd>，或直接按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>。',
-    en: '<kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move; <kbd>Space</kbd> / <kbd>.</kbd> / <kbd>E</kbd> to flip in place; <kbd>Esc</kbd> to exit the run. In the module draft, use <kbd>←</kbd> <kbd>→</kbd> and <kbd>Enter</kbd>, or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> directly.',
+    zh: '<kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动；<kbd>Space</kbd> / <kbd>.</kbd> / <kbd>E</kbd> 原地翻转；<kbd>Esc</kbd> 退出本局；<kbd>?</kbd> / <kbd>H</kbd> 打开或关闭帮助。选择强化模块时可用 <kbd>←</kbd> <kbd>→</kbd> 与 <kbd>Enter</kbd>，或直接按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>。',
+    en: '<kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move; <kbd>Space</kbd> / <kbd>.</kbd> / <kbd>E</kbd> to flip in place; <kbd>Esc</kbd> to exit the run; <kbd>?</kbd> / <kbd>H</kbd> toggles help. In the module draft, use <kbd>←</kbd> <kbd>→</kbd> and <kbd>Enter</kbd>, or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> directly.',
   },
   'help.controls.touchHtml': {
     zh: '触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地；顶栏「设置」可开关音效、环境音、减少动态效果与高对比配色。',
     en: 'Touch: swipe on the board to move, tap the board or the Flip button to flip in place, or use the on-screen D-pad. Progress and settings stay in your browser; Settings in the top bar toggles sound effects, ambient audio, reduced motion and high contrast.',
   },
   'help.controls.replayHtml': {
-    zh: '结算页的「重放本局」会用同一颗种子与记录下来的操作逐步重现整局：<kbd>←</kbd> <kbd>→</kbd> 切换步骤，<kbd>Space</kbd> 播放 / 暂停，<kbd>Esc</kbd> 退出回放。回放只读，不影响存档。',
-    en: '"Replay run" on the result screen rebuilds the whole run from the same seed and recorded actions: <kbd>←</kbd> <kbd>→</kbd> step through, <kbd>Space</kbd> plays / pauses, <kbd>Esc</kbd> exits replay. Replay is read-only and never touches your save.',
+    zh: '结算页的「重放本局」会用同一颗种子与记录下来的操作逐步重现整局（也可在结算页按 <kbd>R</kbd> 进入）：<kbd>←</kbd> <kbd>→</kbd> 切换步骤，<kbd>Home</kbd> / <kbd>End</kbd> 跳到起点 / 终点，<kbd>Space</kbd> 播放 / 暂停，<kbd>Esc</kbd> 退出回放。回放只读，不影响存档。',
+    en: '"Replay run" on the result screen rebuilds the whole run from the same seed and recorded actions (or press <kbd>R</kbd> on the result screen): <kbd>←</kbd> <kbd>→</kbd> step through, <kbd>Home</kbd> / <kbd>End</kbd> jump to the start / end, <kbd>Space</kbd> plays / pauses, <kbd>Esc</kbd> exits replay. Replay is read-only and never touches your save.',
   },
   'help.back': { zh: '← 返回', en: '← Back' },
 
