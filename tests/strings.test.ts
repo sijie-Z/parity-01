@@ -73,5 +73,15 @@ describe('i18n strings', () => {
       '完整度 +2/2 · 数据核 +1/1 · 步数 +0/1（≤154 步）',
     );
     expect(t('en', 'fx.split')).toBe('Split');
+    expect(t('zh', 'fx.exit')).toBe('出口');
+    expect(t('en', 'fx.exit')).toBe('EXIT');
+    expect(t('zh', 'fx.lock')).toBe('锁定');
+    expect(t('en', 'fx.lock')).toBe('LOCK');
+    expect(t('zh', 'doc.description')).toContain('零一回路');
+    expect(t('en', 'doc.description')).toContain('Zero-One Circuit');
+    expect(t('zh', 'help.controls.touchHtml')).toContain('环境音');
+    expect(t('en', 'help.controls.touchHtml')).toContain('ambient audio');
+    expect(t('zh', 'help.modes.title')).toBe('回路模式');
+    expect(t('en', 'help.modes.title')).toBe('Run modes');
   });
 });

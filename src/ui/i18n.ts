@@ -8,6 +8,7 @@ const TEXT_ATTRS: ReadonlyArray<readonly [string, AttrAction]> = [
   ['data-i18n-aria', (el, value) => el.setAttribute('aria-label', value)],
   ['data-i18n-placeholder', (el, value) => el.setAttribute('placeholder', value)],
   ['data-i18n-title', (el, value) => el.setAttribute('title', value)],
+  ['data-i18n-content', (el, value) => el.setAttribute('content', value)],
 ];
 
 /** Applies dictionary entries to static DOM nodes marked with data-i18n* attributes. */

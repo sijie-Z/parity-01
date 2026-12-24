@@ -2,6 +2,31 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-24 · C5 语言切换一致性修复 — 覆盖层切换语言后的界面同步与种子保留
+
+### 做了什么
+
+- **帮助页 / 回放切换语言后返回界面不同步（真实 bug）**：此前 `toggleLanguage()` 只在 `screen === 'title' | 'game' | 'result'` 时刷新动态文案，在帮助页或回放中切换语言时只更新静态 `data-i18n` 标记；`closeHelp()` 与 `exitReplay()` 仅调用 `showScreen(...)` 切回原界面，导致 HUD（模式 / 扇区 / 主题 / 模块 / 翻转提示 / 棋盘 aria-label）、清层与模块三选一面板、回放控制条以及结算页标题 / 副标题 / 评级 / 统计 / 按钮停留在旧语言，与已切换的静态标签混杂。修复：抽出 `refreshGameView()` 统一处理游戏中（含回放帧 `updateGameUi` + `updateReplayControls`）与清层 / 模块面板刷新；`closeHelp()` 按来源调用 `refreshGameView()` 或 `showResult()`；`exitReplay()` 改为经 `showResult()` 重新渲染结算页（`recordResultIfNeeded()` 幂等）。仍处于显示中的进场横幅也会在刷新时按新语言重算文字（抽出 `floorBannerText(state)`）。
+- **标题页切换语言清空已输入的自定义种子（真实 UX bug）**：`renderTitle()` 每次都会重置 `#seed-input`，而 `toggleLanguage()` 在标题页会调用 `renderTitle()`；把重置移到 `showTitle()`（只在进入标题页时清空），标题页切换语言或 `resumeRun()` 失败重绘都不再丢失输入。
+- **剩余双语遗漏**：`ui/i18n.ts` 新增 `data-i18n-content` 处理，`index.html` 的 `<meta name="description">` 挂上 `doc.description` 键并随语言同步；棋盘画布的 `EXIT` / `LOCK` 硬编码改为 `fx.exit` / `fx.lock`（中文「出口 / 锁定」，并顺带把 `drawExit` 遮蔽 `t` 的时间参数改名为 `time`）；帮助页中文触屏说明补上「环境音」，`help.modes.title` 由「两种回路 / Two run types」改为「回路模式 / Run modes」（该小节实际列出每日、自由与教学扇区）。
+- **测试**：`tests/strings.test.ts` 补充 `fx.exit / fx.lock / doc.description / help.controls.touchHtml / help.modes.title` 断言；`e2e/game.desktop.spec.ts` 的 `PARITY//01 language` 新增第 3 项用例「keeps overlays and typed seeds in sync when switching language mid-flow」——标题页输入种子后两次切换语言保留输入与 meta description 同步；在每日游戏打开帮助并切到中文，Esc 返回后 HUD 模式 / 扇区 / 主题 / 模块 / 翻转提示与棋盘 aria-label 均为中文；试炼通关后进入回放切到英文，控制条即时变为 `← Prev` / `Start · Trial` / `Step 1 / 11`，退出回放后结算页眉题、标题与四个按钮均为英文。E2E 共 **20 项**。
+
+### 为什么这样做
+
+- 路线图推荐顺序中的 D6（TypeScript 7）仍被 `typescript-eslint`（peer `typescript <6.1.0`）阻塞；按手册「有更紧急的真实 bug 可以先修 bug」，今天先修并行审计发现的两处真实的语言切换 bug 并补齐剩余双语缺口。它们直接影响中英双语玩家的日常体验（在帮助中切语言后 HUD / 结算页半中半英、误触语言按钮清空种子），而且修复范围集中、可以端到端验证。
+- 刷新逻辑收敛到一个 `refreshGameView()` 并在 `closeHelp()` / `exitReplay()` 复用，避免今后再出现「返回时忘了刷新」的分支遗漏；`showResult()` 已有 `resultRecorded` 幂等保护，退出回放时重走它比手写局部刷新更可靠。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **214 项**单元测试全绿；覆盖率语句 94.14%、分支 89.88%、函数 96.41%、行 97.12%。
+- `npm run build && npm run size`：`play.html` 249.1 KB（gzip 67.5 KB）；体积预算 3/3 通过——JS 152.7 / 47.1 KB（95% / 91%）、CSS 45.9 / 9.0 KB（82% / 75%）、单文件 249.1 / 67.5 KB（96% / 91%），累计 gzip 123.6 KB。
+- `npm run test:e2e`：**20 项**全部通过（2.6m，含新增语言同步用例 8.6s）；既有每日 6 层、试炼、回放、PWA 离线、单文件离线、设置与移动端用例全部保持通过。
+- 浏览器实测（开发服务器，Playwright 脚本 30 项断言全部通过、控制台零报错）：1280×800 英文起始 → 标题页输入 `abc123` 两次切换语言种子保留、meta description 同步中英文；每日开局后打开帮助切中文并 Esc 返回，HUD「每日回路 / 扇区 01 / 06 / 深空 · SPACE / 未装配 / 本扇区剩余翻转：3 次」与棋盘 aria-label 全部中文，截图确认画布锁定格显示「锁定」；试炼通关后在回放中切英文，控制条即时 `← Prev` / `Start · Trial` / `Step 1 / 11`，退出回放后结算页 `TRIAL 01 · Twin Gates` / `Trial cleared` / `Try again` / `Replay run` / `Copy result` / `Back to title` 全英文；390×844 触屏上下文标题页与游戏页 `scrollWidth = 390` 无横向溢出、种子保留、帮助返回后 HUD 切回英文且进场横幅同步为 `TUTORIAL 01 · Gates & Hazards`。
+
+### 下一步
+
+- 按路线图推荐顺序：D6 仍等待 `typescript-eslint` 支持 TypeScript 7；建议接下来做「教程层同步到 CLI 与平衡报告」（`floor-view.ts` / `simulate.ts` 仍直接调用 `generateFloor`，第 1–2 层显示的不是游戏实际使用的教学图），随后可考虑第六张哨兵 / 分裂体主题试炼与叠加缓冲核心修复（详见 `docs/ROADMAP.md` 推荐顺序）。
+
 ## 2026-12-24 · C4 PWA / 离线可玩 — 安装到桌面与 Service Worker 预缓存
 
 ### 做了什么

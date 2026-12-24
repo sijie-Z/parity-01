@@ -159,8 +159,8 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 ### 语言（中 / 英双语）
 
 - 顶栏语言按钮（中文界面显示 `EN`，英文界面显示 `中文`）点击即切换并保存到 `settings.language`（`auto | zh | en`）；`auto`（默认）按浏览器首选语言选择：`zh*` 显示中文，其余语言默认英文；手动切换后持久化为明确的 `zh` 或 `en`。
-- 全部界面均已双语化：顶栏、标题页（含 14 天日历、试炼卡片、成就卡片、继续上局摘要、实时演示文案与日期格式）、帮助页、设置与退出确认弹窗、游戏界面（HUD、NEXT 卡片、本局记录、侧栏图例、清层面板、模块三选一、触屏 aria、提示与 toast、教学 / 试炼横幅）、结算页（标题 / 副标题 / 评级拆解 / 每层芯片 / 新成就 / 试炼记录 / 统计表 / 按钮）、回放控制条与逐帧步骤说明、复制战绩文本与提示、以及棋盘上的浮字（Warp / Open / Exit open / Buffer / Break / Split / Fizzle / Block）。`<html lang>` 与页面标题同步更新。
-- 在标题页、游戏中、结算页与回放中切换语言都会即时刷新对应界面（结算页会重新渲染，回放控制条与步骤说明同步更新）；移动端英文顶栏会自动折成两行以避免横向溢出。
+- 全部界面均已双语化：顶栏、标题页（含 14 天日历、试炼卡片、成就卡片、继续上局摘要、实时演示文案与日期格式）、帮助页、设置与退出确认弹窗、游戏界面（HUD、NEXT 卡片、本局记录、侧栏图例、清层面板、模块三选一、触屏 aria、提示与 toast、教学 / 试炼横幅）、结算页（标题 / 副标题 / 评级拆解 / 每层芯片 / 新成就 / 试炼记录 / 统计表 / 按钮）、回放控制条与逐帧步骤说明、复制战绩文本与提示、棋盘上的浮字（Warp / Open / Exit open / Buffer / Break / Split / Fizzle / Block）与出口 / 锁定标签（EXIT / LOCK），以及 `<meta name="description">`。`<html lang>` 与页面标题同步更新。
+- 在标题页、游戏中、结算页与回放中切换语言都会即时刷新对应界面（结算页会重新渲染，回放控制条与步骤说明同步更新）；在帮助页或回放中切换语言后返回时，原界面（游戏 HUD / 清层与模块面板 / 结算页）会按新语言刷新；标题页切换语言不会清空已输入的自定义种子。移动端英文顶栏会自动折成两行以避免横向溢出。
 
 ### 成就
 
@@ -212,7 +212,7 @@ npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
 npm run build          # 类型检查 + 生产构建
 npm run size           # 构建体积预算检查（需先 build；可选 --budget <文件>）
-npm run test:e2e       # 19 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
+npm run test:e2e       # 20 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持 --seeds / --floors / --base-seed / --out）
 npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor）
 ```
