@@ -1,4 +1,5 @@
 import { buildFloorFromMap } from './floor-map';
+import { generateFloor } from './generator';
 import type { FloorState } from './types';
 
 export interface TutorialDef {
@@ -64,4 +65,12 @@ export function tutorialFloorFor(floorNumber: number): FloorState | null {
   const def = tutorialForFloor(floorNumber);
   if (!def) return null;
   return buildFloorFromMap(def.map, { label: `教学层 ${def.floor}`, index: def.floor });
+}
+
+/**
+ * Floor actually played in daily and free runs: handcrafted tutorial maps for the opening sectors,
+ * the seeded generator afterward. Shared by rules, the floor preview CLI and the balance simulation.
+ */
+export function resolveFloor(seed: number, floorNumber: number): FloorState {
+  return tutorialFloorFor(floorNumber) ?? generateFloor(seed, floorNumber);
 }

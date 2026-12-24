@@ -28,6 +28,9 @@
   - 修复在帮助页 / 回放中切换语言后，返回游戏或结算页时动态文案仍是旧语言的问题：`closeHelp()` 刷新游戏视图（HUD / 清层 / 模块三选一 / 回放帧）或重新渲染结算页；`exitReplay()` 经 `showResult()` 重建结算页；新增 `refreshGameView()` 统一语言刷新并同步仍在显示的进场横幅。
   - 标题页切换语言不再清空已输入的自定义种子（重置移入 `showTitle()`）；`<meta name="description">` 随语言更新（`applyI18n` 新增 `data-i18n-content`）；画布出口 / 锁定标签改用 `fx.exit` / `fx.lock`；帮助页中文触屏说明补上「环境音」，模式小节标题改为「回路模式 / Run modes」。
   - 验收：字符串单测补充断言（单元测试 214 项）、新增 E2E「帮助页 / 回放中切换语言后返回界面与种子输入同步」（E2E 20 项）；桌面 1280×800 与 390×844 浏览器实测通过、控制台零报错；`play.html` 249.1 KB（体积预算 3/3 通过）。
+- [x] **D7** 教学层同步到 CLI 与平衡报告（2026-12-24 完成）
+  - 新增 `core/tutorial.ts` 的 `resolveFloor(seed, floorNumber)`（第 1–2 层固定教学图、第 3 层起 `generateFloor`），`rules.ts` 的 `buildFloorFor`、`core/floor-view.ts` 与 `core/simulate.ts` 共用同一解析；`npm run floor` 默认展示实际游玩楼层并在「来源」标注教学层编号与名称，新增 `raw` 选项 / CLI `--raw` 跳过教学层；`npm run report` 第 1–2 层改按固定教学图统计并在报告中注明（基线失血样本 8.3% → 7.8%、平均步数 15.0 → 29.9、平均翻转 0.0 → 1.3）。
+  - 验收：`tests/tutorial.test.ts` / `tests/floor-view.test.ts` 新增用例、`tests/simulate.test.ts` 更新断言，单元测试 216 项；`npm run floor` / `npm run report` CLI 实测；E2E 20 项通过；`play.html` 249.1 KB（体积预算 3/3 通过）。
 
 ## v0.4.0 — 每日日历、分裂体与设置面板（2026-12-21 发布）
 
@@ -165,6 +168,8 @@
   - 预算基线：JS 110 KB / gzip 34 KB、CSS 52 KB / 12 KB、单文件 `play.html` 200 KB / gzip 56 KB（后续 E2 试炼模式新增内容后已在 PR 中显式上调为 120/38、56/12、220/62 KB）。当前三项为 90.1 / 27.9 KB（82% / 82%）、43.7 / 9.5 KB（84% / 79%）、170.6 / 46.7 KB（85% / 83%），全部在预算内。CI `build` 检查在构建后自动运行 `npm run size`，超限即阻断合并；`tests/size-budget.test.ts` 5 项，单元测试共 168 项。
 - [ ] **D6 升级 TypeScript 7**
   - 等待 `typescript-eslint` 发布支持 TypeScript 7 的版本后，将 `typescript` 升到 7.x、移除 `.github/dependabot.yml` 中的 TypeScript semver-major ignore，并复跑 `npm run check`、`npm run build`、`npm run test:e2e`。
+- [x] **D7 教学层同步到 CLI 与平衡报告**（2026-12-24 完成）
+  - `core/tutorial.ts` 新增 `resolveFloor(seed, floorNumber)` 统一楼层解析（第 1–2 层固定教学图、第 3 层起 `generateFloor`），`rules.ts` / `core/floor-view.ts` / `core/simulate.ts` 共用。`renderFloorView` 默认渲染实际游玩楼层并在「来源」标注教学层编号与名称，新增 `raw` 选项与 CLI `--raw`；`runBalanceSimulation` 第 1–2 层改按教学图统计并在报告中注明。默认 30 种子 × 6 层基线：可解率 100%、兜底 0、失血样本 7.8%、平均步数 15.0 → 29.9、平均翻转 0.0 → 1.3。`tests/tutorial.test.ts` / `tests/floor-view.test.ts` 新增用例、`tests/simulate.test.ts` 更新断言，单元测试 216 项。
 
 ### E. 内容与氛围
 
@@ -189,10 +194,9 @@
 ## 推荐顺序（接下来 5 天）
 
 1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76 的 peer 为 `typescript >=4.8.4 <6.1.0`）
-2. **教程层同步到 CLI 与平衡报告**：`core/floor-view.ts` 与 `core/simulate.ts` 目前直接调用 `generateFloor`，第 1–2 层显示的仍是种子生成图而不是游戏实际使用的教学图；抽出共用的楼层解析并更新对应测试
-3. **第六张试炼（哨兵 / 故障体主题）**：地图 DSL 已支持 `g/h/p/q`，现有 5 张试炼尚未用到分裂体，可补一张以哨兵 / 分裂体为核心的 9×9 试炼
-4. **叠加缓冲核心修复**：`bufferUsed` 为布尔值，多次选择「缓冲核心」目前不产生额外收益，可改为每层多次吸收或从模块池去重
-5. 其他小项：续玩校验补强（物品 / 敌人落点与数值边界）、求解器路径回放对照测试、设置弹窗关闭焦点恢复、`prefers-contrast` 与标题预览高对比、低对比辅助文字、帮助 / 回放快捷键
+2. **第六张试炼（哨兵 / 故障体主题）**：地图 DSL 已支持 `g/h/p/q`，现有 5 张试炼尚未用到分裂体，可补一张以哨兵 / 分裂体为核心的 9×9 试炼
+3. **叠加缓冲核心修复**：`bufferUsed` 为布尔值，多次选择「缓冲核心」目前不产生额外收益，可改为每层多次吸收或从模块池去重
+4. 其他小项：续玩校验补强（物品 / 敌人落点与数值边界）、求解器路径回放对照测试、设置弹窗关闭焦点恢复、`prefers-contrast` 与标题预览高对比、低对比辅助文字、帮助 / 回放快捷键
 
 ## 明确不做
 

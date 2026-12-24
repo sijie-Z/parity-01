@@ -30,6 +30,7 @@ flowchart LR
     balance --> rules
     daily --> rules
     generator --> rules
+    generator --> tutorial
     tutorial --> rules
     floor-map --> tutorial
     modules --> rules
@@ -58,7 +59,7 @@ flowchart LR
 - `Parity = 0 | 1`。
 - `FloorState`：单个扇区的完整快照——扁平的 `tiles` 数组、玩家、敌人（故障体 / 哨兵 / 分裂体）、物品、出口位置、出口开关、回合数、本层完整度损失 `integrityLost`、总数统计。传送门是 `type: 'portal'` 的图块：`role: 'entry' | 'exit'` 区分入口与出口，`pairId`（从 1 起）把一对传送门配对，入口的 `parity` 是开启所需的形态号（出口不带形态号）。
 - `RunState`：整局快照——模式（`daily | free | trial`）、种子、每日日期键、试炼编号 `trialId: TrialId | null`（仅试炼模式非空）、当前层、目标层数（自由模式为 `null`，试炼为 `1`）、已选模块 `modules: ModuleId[]`、本层缓冲是否已触发 `bufferUsed`、已清除扇区记录 `floorLog: FloorRecord[]`（`floor`、`steps`、`integrityLost`、`motesCollected/motesTotal`、`shardsCollected/shardsTotal`）、操作日志 `actions: Action[]`（整局被接受的操作顺序；被阻挡的尝试不记录）、逐层模块选择 `modulePicks: (ModuleId | null)[]`（索引 0 对应第 1 层清除后实际装配的模块，未选择或非法选项记 `null`）、累计分数/步数/收集数、阶段 `playing | floorClear | gameOver | won`。
-- `core/floor-map.ts`：试炼与教学层共用的 ASCII 地图 DSL 解析器 `buildFloorFromMap(map, { label, index })`，支持全部图块字符（`S/E/#/.`、`0/1`、`x/y`、`c/d`、`a/m`、`g/h`、`s/t`、`p/q`、`2/3/4/5`、`L/M/K/N/k/n`），并校验行宽一致、最小尺寸、未知字符与至少一枚校验位。`core/tutorial.ts`：每日与自由模式前 2 个扇区的固定教学图 `TUTORIAL_FLOORS`（第 1 扇区「闸门与干扰区」、第 2 扇区「翻转与故障体」）、`tutorialForFloor(n)` 与 `tutorialFloorFor(n)`（第 1–2 层每次构建一份全新的 `FloorState` 并把 `index` 设为层号，其余层返回 `null`）。
+- `core/floor-map.ts`：试炼与教学层共用的 ASCII 地图 DSL 解析器 `buildFloorFromMap(map, { label, index })`，支持全部图块字符（`S/E/#/.`、`0/1`、`x/y`、`c/d`、`a/m`、`g/h`、`s/t`、`p/q`、`2/3/4/5`、`L/M/K/N/k/n`），并校验行宽一致、最小尺寸、未知字符与至少一枚校验位。`core/tutorial.ts`：每日与自由模式前 2 个扇区的固定教学图 `TUTORIAL_FLOORS`（第 1 扇区「闸门与干扰区」、第 2 扇区「翻转与故障体」）、`tutorialForFloor(n)`、`tutorialFloorFor(n)`（第 1–2 层每次构建一份全新的 `FloorState` 并把 `index` 设为层号，其余层返回 `null`）与共用解析 `resolveFloor(seed, n)`（第 1–2 层取教学图，第 3 层起调用 `generateFloor(seed, n)`；规则层、`npm run floor` 与 `npm run report` 都经它取得「实际游玩」的楼层）。
 - `core/trials.ts`：试炼模式内容与纯函数——`TRIALS` 定义 5 张手作小地图（`gates` 双闸初试、`hazards` 干扰回廊、`portal` 相位跃迁、`shutter` 联动闸室、`final` 零一终局），每张含名称、简介、固定种子、扇区主题与字符地图；`buildTrialFloor(trial)` 调用 `buildFloorFromMap` 解析地图生成 `FloorState`；`trialFlipsUsed(state)` 统计本层消耗的原地翻转次数；`runTheme(state)` 在试炼模式按试炼主题返回扇区主题，其余模式按 `sectorThemeFor(floorNumber)`。`createRun({ mode: 'trial', trialId })` 直接构建手作楼层（单层目标、无强化模块）。
 - `ModuleId = 'stabilizer' | 'pulse' | 'greedy' | 'hunter' | 'buffer'`；模块元数据、确定性三选一与效果计算集中在 `core/modules.ts`。
 - `content/strings.ts`：纯数据与纯函数的多语言模块（不依赖 DOM）——`Language = 'zh' | 'en'`、`LanguagePreference = 'auto' | Language`、`STRINGS` 字典（按页面 / 功能分组）与 `t(lang, key, vars?)`（`{name}` 占位符插值）；`resolveLanguage(pref, languages)` 在 `auto` 时取浏览器首选语言（`zh*` → `zh`，其余 → `en`，空列表 → `zh`）；`htmlLang`、`nextLanguage`、`localized(lang, zh, en)`、`isLanguagePreference`。双语内容字段：`TrialDef` 带 `nameEn / briefEn`、`AchievementDef` 带 `nameEn / descriptionEn`、`ModuleDef` 带 `nameEn / descriptionEn`（`formatModuleList(modules, lang = 'zh')` 按语言输出模块名与 `未装配 / None`）、`TutorialDef` 带 `titleEn / briefEn`、`SectorTheme` 带 `nameEn`；中文 `name / brief / description` 仍为默认字段（既有调用与测试不变）；`core/daily.ts` 的 `formatMonthDay(dayKey, lang = 'zh')` / `formatDayLabel(dayKey, lang = 'zh')` 在英文下输出 `Dec` / `Dec 19`；`core/rating.ts` 的 `formatGradeDetail(rating, lang = 'zh')`、`core/replay.ts` 的 `formatReplayFrame(frame, lang = 'zh')`、`ui/share.ts` 的 `buildShareText(state, lang = 'zh')` 与 `Renderer.setLanguage(lang)` 全部接受可选语言（默认中文，既有调用与测试不变），`formatModuleList` 同步接收 `lang`。**C3 范围（已全部完成）**：顶栏、标题页（含实时演示文案）、帮助页、设置 / 确认弹窗、游戏界面、结算页（标题 / 副标题 / 评级 / 层芯片 / 新成就 / 试炼记录 / 统计 / 按钮 / 复制提示）、回放控制条与逐帧步骤、分享文本、评级拆解与渲染器浮字（`fx.*`）均为双语；`strings.ts` 字典已扩展至约 340 个键。
@@ -108,7 +109,7 @@ flowchart LR
 
 - 若达到 `targetFloors`（每日模式第 6 层）：阶段变为 `won`，加 `100 × 剩余完整度`，产生 `win`；此分支忽略 `moduleChoice`，也不追加 `modulePicks`。
 - 否则若提供 `moduleChoice` 且它属于本层 `rollModuleChoices(seed, floorNumber)` 的结果，则追加到 `next.modules`（同类可叠加）；随后向 `next.modulePicks` 追加本次实际生效的模块（未提供或不在候选中记 `null`）。
-- 生成下一层（`buildFloorFor(mode, seed, floorNumber)`）：每日 / 自由模式第 1–2 层取 `tutorialFloorFor` 的固定教学图，第 3 层起（以及试炼模式的非首层兜底路径）调用 `generateFloor(seed, floorNumber)`；随后继承完整度并恢复 1 点（不超过 `maxIntegrityFor(modules)`），翻转次数设为 `startFlipsFor(modules)`，完整度上限为 `maxIntegrityFor(modules)`，玩家形态重置为 0，`bufferUsed` 重置为 `false`，累计可用校验位/数据核总数。`createRun` 同样使用 `buildFloorFor(mode, seed, 1)`，因此每日与自由模式的第 1 扇区始终是同一张教学图。
+- 生成下一层（`buildFloorFor(mode, seed, floorNumber)`）：每日 / 自由模式经 `resolveFloor` 取层（第 1–2 层为 `tutorialFloorFor` 的固定教学图，第 3 层起调用 `generateFloor(seed, floorNumber)`；试炼模式的非首层兜底路径直接调用 `generateFloor`）；随后继承完整度并恢复 1 点（不超过 `maxIntegrityFor(modules)`），翻转次数设为 `startFlipsFor(modules)`，完整度上限为 `maxIntegrityFor(modules)`，玩家形态重置为 0，`bufferUsed` 重置为 `false`，累计可用校验位/数据核总数。`createRun` 同样使用 `buildFloorFor(mode, seed, 1)`，因此每日与自由模式的第 1 扇区始终是同一张教学图。
 
 ### 强化模块（`core/modules.ts`）
 
@@ -123,7 +124,7 @@ flowchart LR
 
 ### 生成流程（`core/generator.ts`）
 
-对每层用 `deriveSeed(runSeed, "floor:<n>:<attempt>")` 派生独立 RNG，失败则 `attempt + 1` 重试，最多 48 次，最后有确定性的兜底空房间。`generateFloor(seed, n)` 负责每日 / 自由模式第 3 层起的实际楼层，也是 `npm run report` / `npm run floor` 的统计对象；每日 / 自由模式第 1–2 层由 `core/tutorial.ts` 的固定教学图覆盖，不经过随机生成。
+对每层用 `deriveSeed(runSeed, "floor:<n>:<attempt>")` 派生独立 RNG，失败则 `attempt + 1` 重试，最多 48 次，最后有确定性的兜底空房间。`generateFloor(seed, n)` 负责每日 / 自由模式第 3 层起的实际楼层；第 1–2 层由 `core/tutorial.ts` 的固定教学图覆盖，不经过随机生成。`npm run report` / `npm run floor` 经 `resolveFloor` 与游戏使用同一套楼层（`npm run floor -- --raw` 可跳过教学层）。
 
 1. **尺寸与预算**：1–2 层 9×9，3–6 层 11×11，7 层起 13×13；墙密度、闸门、干扰区、电容格、数据核、校验位（1/2/3 枚）与故障体数量随层数增长。
 2. **墙体**：随机 2–4 格直线墙簇，避开起点周围；洪泛清理不可达孤岛，保证主区域连通且面积足够。
@@ -151,15 +152,15 @@ flowchart LR
 
 ### 平衡模拟（`core/simulate.ts` + `scripts/balance-report.ts`）
 
-- `runBalanceSimulation({ seeds, floors, baseSeed })`（参数钳制为 seeds 1–200、floors 1–12）对每个 `seed = deriveSeed(baseSeed, "sim:<i>")` 生成第 1–floors 层并调用 `solveFloor`，按层聚合：内墙 / 闸门 / 干扰格 / 电容 / 传送门对数 / 压力板 / 故障体 / 哨兵 / 分裂体 / 校验位 / 数据核的平均数量、可解数、静态失血样本占比、平均失血、平均步数与平均翻转次数（平均步数 / 翻转按已解样本计）。
+- `runBalanceSimulation({ seeds, floors, baseSeed })`（参数钳制为 seeds 1–200、floors 1–12）对每个 `seed = deriveSeed(baseSeed, "sim:<i>")` 经 `resolveFloor` 取第 1–floors 层（第 1–2 层为固定教学图，第 3 层起按种子生成）并调用 `solveFloor`，按层聚合：内墙 / 闸门 / 干扰格 / 电容 / 传送门对数 / 压力板 / 故障体 / 哨兵 / 分裂体 / 校验位 / 数据核的平均数量、可解数、静态失血样本占比、平均失血、平均步数与平均翻转次数（平均步数 / 翻转按已解样本计）。
 - 通过「空房间缺配」特征识别兜底楼层（`gates = capacitors = enemies = 0` 且物品 ≤ 2，而该层参数本应有结构 / 更多物品），报告兜底数量。
-- `renderBalanceReport(report)` 输出纯 Markdown（标题、参数摘要、汇总与每层表格），不写文件；`scripts/balance-report.ts` 只做 CLI 参数解析（`--seeds`、`--floors`、`--base-seed`、`--out`），默认输出到 stdout。基线（A5 后）：30 种子 × 6 层 → 可解率 100%、兜底 0、失血样本 8.3%，平均步数 14.9 → 29.9、平均翻转 0.2 → 1.3、平均失血 0.00 → 0.27。
+- `renderBalanceReport(report)` 输出纯 Markdown（标题、参数摘要、汇总与每层表格），不写文件；参数摘要会注明前两层为所有种子共享的固定教学图。`scripts/balance-report.ts` 只做 CLI 参数解析（`--seeds`、`--floors`、`--base-seed`、`--out`），默认输出到 stdout。基线（D7 后）：30 种子 × 6 层 → 可解率 100%、兜底 0、失血样本 7.8%，平均步数 15.0 → 29.9、平均翻转 0.0 → 1.3、平均失血 0.00 → 0.27。
 
 ### 楼层可视化（`core/floor-view.ts` + `scripts/floor-view.ts`）
 
 - `renderFloorAscii(floor)` 把 `FloorState` 渲染为逐行 ASCII，字符与 `tests/helpers.ts` 地图 DSL 一致：`S` 起点、`E` 出口、`#` 墙、`.` 地面、`0/1` 闸门、`x/y` 干扰区、`c/d` 电容格、`a` 校验位、`m` 数据核、`g/h` 故障体、`s/t` 哨兵、`p/q` 分裂体（成对字符前者形态 0、后者形态 1）、`2→3` 与 `4→5` 传送门（前者入口、后者配对出口，第 1/2 对）、`L/M` 压力板（编号 1/2）、`K/N` 关闭联动闸门、`k/n` 开启联动闸门（编号 1/2）；`void` 输出空格，已收集物品不显示。
-- `renderFloorView({ seed, floorNumber, budget? })` 调用 `generateFloor` 与 `solveFloor`（默认预算 `BALANCE.generator.maxSolveHpLoss`），输出标题、种子与种子码、尺寸 / 预算、起点状态、ASCII 地图、图例、图块与敌人统计（含传送门对数、压力板与联动闸门数量），以及「可解 / 不可解」、最小失血、路径步数（移动 / 原地翻转）与方向序列（`↑ → ↓ ←`，原地翻转为 `·`）。
-- `scripts/floor-view.ts`（`npm run floor -- --seed 123 --floor 4`）只负责参数解析：`--seed` 接受非负 32 位整数或 1–7 位 36 进制种子码，`--floor` 为 1–999 的整数（默认均为 1）；`--help` 打印用法，非法参数输出用法并以退出码 1 结束。
+- `renderFloorView({ seed, floorNumber, budget?, raw? })` 默认经 `resolveFloor` 取实际游玩楼层（第 1–2 层为教学图，并在「来源」一行标注教学层编号与名称；第 3 层起为生成器）再调用 `solveFloor`（默认预算 `BALANCE.generator.maxSolveHpLoss`），输出标题、来源 / 种子与种子码、尺寸 / 预算、起点状态、ASCII 地图、图例、图块与敌人统计（含传送门对数、压力板与联动闸门数量），以及「可解 / 不可解」、最小失血、路径步数（移动 / 原地翻转）与方向序列（`↑ → ↓ ←`，原地翻转为 `·`）；`raw: true` 跳过教学层，强制预览 `generateFloor` 原图。
+- `scripts/floor-view.ts`（`npm run floor -- --seed 123 --floor 4`）只负责参数解析：`--seed` 接受非负 32 位整数或 1–7 位 36 进制种子码，`--floor` 为 1–999 的整数（默认均为 1），`--raw` 跳过教学层；`--help` 打印用法，非法参数输出用法并以退出码 1 结束。
 
 ## 6. 渲染层
 
@@ -279,17 +280,17 @@ flowchart LR
 - `tests/resume.test.ts`：真实自由 / 每日快照的 JSON 往返与行为一致性、`floorClear` 快照（含模块与楼层记录）、操作日志与 `modulePicks` 往返、旧快照缺少回放字段时补空数组、传送门图块快照往返与非法 `role` / `pairId` / 缺失入口形态号拒绝、压力板与联动闸门快照往返及非法 `linkId` / `pressed` / `open` 拒绝、拒绝非对象 / 版本 / 模式 / 日期 / 阶段 / 计数 / 模块 / 图块 / 玩家 / 敌人 / 物品 / 出口 / 非法 `actions` 与 `modulePicks` 等字段，以及 `isResumable` 的同日、隔日与已结束规则。
 - `tests/replay.test.ts`：操作日志按顺序记录被接受的动作并跳过被阻挡的尝试、记录清层与致命一击的那一手、`advanceFloor` 记录有效 / 无效 / 未提供的模块选择且终层不追加、完整每日通关逐帧重放与终态深度一致且不修改源状态、失败局重放至 `gameOver` 帧、自由模式进行中重放、跳过已失效动作并忽略结束后多余动作、`formatReplayFrame` 的全部文案分支；通关 / 失败局的铺路复用 `e2e/helpers.ts` 中考虑敌人动态的 A* 规划器与 BFS 速死规划器（不再依赖静态求解器碰运气）。
 - `tests/share.test.ts`：各阶段清除层数、每日 / 自由模式战绩分享文本与种子码、评级与每层评价行（未通关 / 自由模式不出现）、已装配模块行。
-- `tests/simulate.test.ts`：确定性、早期楼层 100% 可解且 0 兜底、按层平均配置（闸门 / 传送门 / 压力板 / 故障体 / 哨兵 / 分裂体 / 校验位）与深层分裂体均值、参数钳制、Markdown 报告结构（含传送门与压力板列）与行数（describe 级超时 30s）。
-- `tests/floor-view.test.ts`：全部地图字符渲染（含 `2/3/4/5` 传送门与 `L/M/K/N/k/n` 压力板 / 联动闸门）、`void` 与已收集物品、路径箭头格式、4 层预览的确定性与统计、10 层 13×13 与分裂体 / 传送门 / 压力板 / 联动闸门数量、预算不足时的不可解输出。
+- `tests/simulate.test.ts`：确定性、早期楼层 100% 可解且 0 兜底、第 1–2 层为固定教学图的实际配置（内墙 / 闸门 / 干扰格 / 电容 / 校验位 / 数据核 / 步数 / 原地翻转）、第 3 层起按层平均配置（闸门 / 传送门 / 压力板 / 故障体 / 哨兵 / 分裂体 / 校验位）与深层分裂体均值、参数钳制、Markdown 报告结构（含教学层说明、传送门与压力板列）与行数（describe 级超时 30s）。
+- `tests/floor-view.test.ts`：全部地图字符渲染（含 `2/3/4/5` 传送门与 `L/M/K/N/k/n` 压力板 / 联动闸门）、`void` 与已收集物品、路径箭头格式、第 1–2 层默认预览教学图且 `raw` 跳过教学层、4 层预览的确定性与统计、10 层 13×13 与分裂体 / 传送门 / 压力板 / 联动闸门数量、预算不足时的不可解输出。
 - `tests/sector-theme.test.ts`：每 3 层切换主题与 4 档循环（1–12 层及 13/16/19/22 层）、非法层数（0 / 负数 / NaN / Infinity / 小数）钳制、四组色板与纹理互异且 `accent` 与 `accentRgb` 一致。
 - `tests/ambient-music.test.ts`：四组扇区主题各有独立低频和弦（长度与声部增益一致、升序、30–220 Hz）、未知主题回退深空、主增益保持低音量且声部增益由低到高递减。
 - `tests/strings.test.ts`：`resolveLanguage` 对 `auto`（zh-CN / zh-TW / en-US / fr-FR / 空列表）与显式 `zh` / `en` 的选择、`htmlLang` / `nextLanguage` / `localized`、`isLanguagePreference` 白名单、`t()` 占位符插值（中英文数量 / 试炼 / 日历文案）以及 `doc.description` / `fx.exit` / `fx.lock` / 帮助页触屏与模式标题文案。
 - `tests/size-budget.test.ts`：字节格式化、全部通过时的统计与报告文案、原始与 gzip 同时超限时逐项差值、仅 gzip 超限、缺失 / 重复测量与非法预算限值的报错。
 - `tests/achievements.test.ts`：8 项成就元数据唯一且字段完整、每日通关与 S 评级条件、无伤清层与钢铁回路（逐层受损检查）、按 `floorLog.steps` 切分 `actions` 判定零翻转清层（含旧快照缺 actions）、累计计数器阈值（19/20 击破、6/7 天、6/7 层）、`applyRunResult` 累计计数并幂等追加新成就、连续 7 天每日通关解锁 `streak-7`。
-- `tests/tutorial.test.ts`：两张教学图的元数据与 9×9 结构、每次构建返回全新确定性楼层、第 1 层闸门 + 干扰区（无敌人）与第 2 层闸门 + 干扰区 + 故障体、零失血可解且第 2 层最优路径需要原地翻转、按真实规则与敌人动态均可无伤通关、每日 / 自由模式第 1–2 层被教学图替换且第 3 层起与 `generateFloor(seed, 3)` 一致、试炼模式不受影响。
+- `tests/tutorial.test.ts`：两张教学图的元数据与 9×9 结构、每次构建返回全新确定性楼层、第 1 层闸门 + 干扰区（无敌人）与第 2 层闸门 + 干扰区 + 故障体、零失血可解且第 2 层最优路径需要原地翻转、按真实规则与敌人动态均可无伤通关、`resolveFloor` 前两层返回教学图且第 3 层起与 `generateFloor` 一致、每日 / 自由模式第 1–2 层被教学图替换且第 3 层起与 `generateFloor(seed, 3)` 一致、试炼模式不受影响。
 - `tests/trials.test.ts`：试炼元数据唯一 / 查询 / 索引（`targetFloorsFor('trial') === 1`）、地图解析的确定性结构、全部图块字符解析与非法地图（过小 / 行宽不一 / 未知字符 / 缺起点 / 缺出口 / 无校验位）报错、`createRun` 试炼字段与非法 `trialId` 回退、`runTheme` 与 `trialFlipsUsed`、5 张试炼按真实规则规划均可通关、试炼回放文案、失败局重放与分享文本、`applyRunResult` 仅通关记录并保留最小步数 / 翻转、`normalizeSave` 对 `trials` 字段白名单过滤与旧存档兼容、试炼续玩快照往返与非法 `mode / trialId / dayKey / targetFloors` 拒绝、旧自由快照缺 `trialId` 兼容、试炼通关不解锁 `first-stable` / `grade-s`。
 
-当前共 **214 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**`、`src/content/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（C3 完成后实测语句 94.14%、分支 89.88%、函数 96.41%、行 97.12%）。
+当前共 **216 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**`、`src/content/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（D7 完成后实测语句 94.15%、分支 89.91%、函数 96.42%、行 97.13%）。
 
 ### E2E（Playwright）
 
