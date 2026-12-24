@@ -3,6 +3,10 @@ export type LanguagePreference = 'auto' | Language;
 
 const STRINGS = {
   'doc.title': { zh: 'PARITY//01 · 零一回路', en: 'PARITY//01 · Zero-One Circuit' },
+  'doc.description': {
+    zh: 'PARITY//01 零一回路：每一步都在 0 与 1 之间翻转的轻量回合制 Roguelike 解谜游戏。每日回路与自由模式。',
+    en: 'PARITY//01 Zero-One Circuit — a lightweight turn-based roguelike puzzle where every step flips you between 0 and 1. Daily runs, free runs and trials.',
+  },
 
   'topbar.brand': { zh: 'PARITY 01 · 返回标题', en: 'PARITY 01 · Back to title' },
   'topbar.soundOn': { zh: '音效 开', en: 'Sound On' },
@@ -219,7 +223,7 @@ const STRINGS = {
     en: '<b>Shape coding</b>: Read parity without color — 0 is rounded (ring / circle / <code>/</code> stripes), 1 is angular (door / diamond / star / <code>\\</code> stripes).',
   },
 
-  'help.modes.title': { zh: '两种回路', en: 'Two run types' },
+  'help.modes.title': { zh: '回路模式', en: 'Run modes' },
   'help.modes.dailyHtml': {
     zh: '<b>每日回路</b>：按本地日期生成固定种子，共 6 个扇区。同一天所有玩家拿到同一张地图；完成全部扇区可延续连续完成天数。',
     en: '<b>Daily Run</b>: a fixed seed from your local date, six sectors. Everyone gets the same maps that day; clearing all sectors extends your streak.',
@@ -258,7 +262,7 @@ const STRINGS = {
     en: '<kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move; <kbd>Space</kbd> / <kbd>.</kbd> / <kbd>E</kbd> to flip in place; <kbd>Esc</kbd> to exit the run. In the module draft, use <kbd>←</kbd> <kbd>→</kbd> and <kbd>Enter</kbd>, or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> directly.',
   },
   'help.controls.touchHtml': {
-    zh: '触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地；顶栏「设置」可开关音效、减少动态效果与高对比配色。',
+    zh: '触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地；顶栏「设置」可开关音效、环境音、减少动态效果与高对比配色。',
     en: 'Touch: swipe on the board to move, tap the board or the Flip button to flip in place, or use the on-screen D-pad. Progress and settings stay in your browser; Settings in the top bar toggles sound effects, ambient audio, reduced motion and high contrast.',
   },
   'help.controls.replayHtml': {
@@ -621,6 +625,8 @@ const STRINGS = {
   'fx.split': { zh: '分裂', en: 'Split' },
   'fx.fizzle': { zh: '湮灭', en: 'Fizzle' },
   'fx.block': { zh: '抵消', en: 'Block' },
+  'fx.exit': { zh: '出口', en: 'EXIT' },
+  'fx.lock': { zh: '锁定', en: 'LOCK' },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type StringKey = keyof typeof STRINGS;

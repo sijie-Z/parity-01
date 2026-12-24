@@ -307,8 +307,9 @@ export class App {
     this.blurActive();
     if (origin === 'game' && this.state) {
       this.showScreen('game');
+      this.refreshGameView();
     } else if (origin === 'result' && this.state) {
-      this.showScreen('result');
+      this.showResult();
     } else {
       this.showTitle();
     }
@@ -328,15 +329,26 @@ export class App {
     }
     this.applyLanguage();
     if (this.screen === 'title') this.renderTitle();
-    else if (this.screen === 'game' && this.state) {
-      this.updateGameUi(this.replay ? this.replay.frames[this.replay.index]!.state : this.state);
-      if (this.replay) this.updateReplayControls();
-      else if (this.state.phase === 'floorClear') {
-        this.updateClearOverlayText(this.state, BALANCE.score.floorClearPerFloor * this.state.floorNumber);
-        if (this.choosingModule) this.openModulePicker();
-      }
-    } else if (this.screen === 'result' && this.state) {
-      this.showResult();
+    else if (this.screen === 'game' && this.state) this.refreshGameView();
+    else if (this.screen === 'result' && this.state) this.showResult();
+  }
+
+  /** Re-renders language-dependent game text after a language change or returning from help. */
+  private refreshGameView(): void {
+    const state = this.state;
+    if (!state) return;
+    if (this.replay) {
+      this.updateGameUi(this.replay.frames[this.replay.index]!.state);
+      this.updateReplayControls();
+      return;
+    }
+    this.updateGameUi(state);
+    if (this.floorBanner.classList.contains('show')) {
+      this.floorBanner.textContent = this.floorBannerText(state);
+    }
+    if (state.phase === 'floorClear') {
+      this.updateClearOverlayText(state, BALANCE.score.floorClearPerFloor * state.floorNumber);
+      if (this.choosingModule) this.openModulePicker();
     }
   }
 
@@ -502,7 +514,6 @@ export class App {
 
     byId('free-best').textContent = formatScore(progress.bestFree);
     byId('total-runs').textContent = String(progress.totalRuns);
-    byId<HTMLInputElement>('seed-input').value = '';
 
     this.renderDailyCalendar(today, progress.dailyBest);
     this.renderAchievements(progress);
@@ -1429,8 +1440,13 @@ export class App {
     if (!this.replay) return;
     this.stopReplay();
     this.renderer.stop();
+    this.hideClearOverlay();
     this.hideHint();
     this.clearHurt();
+    if (this.state) {
+      this.showResult();
+      return;
+    }
     this.showScreen('result');
     this.blurActive();
   }
@@ -1531,26 +1547,31 @@ export class App {
     this.hideClearOverlay();
     this.hideHint();
     this.clearHurt();
+    byId<HTMLInputElement>('seed-input').value = '';
     this.renderTitle();
     this.showScreen('title');
     this.startPreview();
     this.blurActive();
   }
 
-  private showFloorBanner(): void {
-    const state = this.state;
-    if (!state) return;
+  private floorBannerText(state: RunState): string {
     const progress = state.targetFloors !== null ? ` / ${pad2(state.targetFloors)}` : '';
     const theme = runTheme(state);
     const tutorial = state.mode === 'trial' ? null : tutorialForFloor(state.floorNumber);
     if (tutorial) {
-      this.floorBanner.textContent = `TUTORIAL ${pad2(tutorial.floor)} · ${localized(this.language, tutorial.title, tutorial.titleEn)}`;
-    } else if (state.mode === 'trial' && state.trialId) {
-      const trial = trialById(state.trialId);
-      this.floorBanner.textContent = `TRIAL ${pad2(trial.index)} · ${localized(this.language, trial.name, trial.nameEn)}`;
-    } else {
-      this.floorBanner.textContent = `SECTOR ${pad2(state.floorNumber)}${progress} · ${theme.code}`;
+      return `TUTORIAL ${pad2(tutorial.floor)} · ${localized(this.language, tutorial.title, tutorial.titleEn)}`;
     }
+    if (state.mode === 'trial' && state.trialId) {
+      const trial = trialById(state.trialId);
+      return `TRIAL ${pad2(trial.index)} · ${localized(this.language, trial.name, trial.nameEn)}`;
+    }
+    return `SECTOR ${pad2(state.floorNumber)}${progress} · ${theme.code}`;
+  }
+
+  private showFloorBanner(): void {
+    const state = this.state;
+    if (!state) return;
+    this.floorBanner.textContent = this.floorBannerText(state);
     this.floorBanner.classList.remove('show');
     void this.floorBanner.offsetWidth;
     this.floorBanner.classList.add('show');

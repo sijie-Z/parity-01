@@ -805,4 +805,60 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('#screen-result')).toBeVisible();
     await expect(page.locator('#result-title')).toHaveText('Trial cleared');
   });
+
+  test('keeps overlays and typed seeds in sync when switching language mid-flow', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+    await page.fill('#seed-input', 'abc123');
+    await page.click('#lang-btn');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('#seed-input')).toHaveValue('abc123');
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /零一回路/);
+    await page.click('#lang-btn');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#seed-input')).toHaveValue('abc123');
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /Zero-One Circuit/);
+
+    // Toggling language inside help refreshes the HUD of the run underneath once help closes.
+    await page.click('#btn-daily');
+    await expect(page.locator('#game-mode')).toHaveText('Daily Run');
+    await page.click('#help-btn');
+    await expect(page.locator('#screen-help')).toBeVisible();
+    await page.click('#lang-btn');
+    await expect(page.locator('#help-title')).toHaveText('三步读懂回路');
+    await expect(page.locator('#help-btn')).toHaveText('关闭玩法');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('每日回路');
+    await expect(page.locator('#game-sector')).toHaveText('扇区 01 / 06');
+    await expect(page.locator('#game-theme')).toHaveText('深空 · SPACE');
+    await expect(page.locator('#hud-modules')).toHaveText('未装配');
+    await expect(page.locator('#next-flips')).toHaveText('本扇区剩余翻转：3 次');
+    await expect(page.locator('#board')).toHaveAttribute('aria-label', /第 1 扇区棋盘/);
+
+    // Toggling language inside the replay bar refreshes its controls, and leaving replay re-renders the result.
+    await page.goto('/');
+    const run = createRun({ mode: 'trial', trialId: TRIALS[0]!.id });
+    const actions = planFloorClear(run)!;
+    await page.click('#hero-try');
+    await pressActions(page, actions);
+    await expect(page.locator('#clear-overlay')).toBeVisible();
+    await page.click('#btn-next-floor');
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#result-title')).toHaveText('试炼通过');
+    await page.click('#btn-watch-replay');
+    await expect(page.locator('#replay-label')).toHaveText('起点 · 试炼');
+    await page.click('#lang-btn');
+    await expect(page.locator('#replay-prev')).toHaveText('← Prev');
+    await expect(page.locator('#replay-label')).toHaveText('Start · Trial');
+    await page.click('#replay-exit');
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#result-kicker')).toHaveText('TRIAL 01 · Twin Gates');
+    await expect(page.locator('#result-title')).toHaveText('Trial cleared');
+    await expect(page.locator('#btn-replay')).toHaveText('Try again');
+    await expect(page.locator('#btn-watch-replay')).toHaveText('Replay run');
+    await expect(page.locator('#btn-copy')).toHaveText('Copy result');
+    await expect(page.locator('#btn-back')).toHaveText('Back to title');
+  });
 });

@@ -1241,14 +1241,14 @@ export class Renderer {
     );
   }
 
-  private drawExit(ctx: CanvasRenderingContext2D, open: boolean, px: number, py: number, t: number): void {
+  private drawExit(ctx: CanvasRenderingContext2D, open: boolean, px: number, py: number, time: number): void {
     const { cell } = this.geom;
     const cx = px + cell / 2;
     const cy = py + cell / 2;
     const inset = cell * 0.11;
 
     if (open) {
-      const pulse = 0.5 + 0.5 * Math.sin(t * 4);
+      const pulse = 0.5 + 0.5 * Math.sin(time * 4);
       ctx.save();
       ctx.shadowColor = `rgba(${COLORS.exitRgb}, ${(0.5 + 0.25 * pulse).toFixed(3)})`;
       ctx.shadowBlur = cell * (0.32 + 0.1 * pulse);
@@ -1262,7 +1262,7 @@ export class Renderer {
 
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(t * 0.7);
+      ctx.rotate(time * 0.7);
       const r = cell * 0.16;
       ctx.strokeStyle = `rgba(${COLORS.exitRgb}, 0.75)`;
       ctx.lineWidth = Math.max(1.2, cell * 0.03);
@@ -1277,7 +1277,7 @@ export class Renderer {
       if (cell >= 34) {
         drawText(
           ctx,
-          'EXIT',
+          t(this.language, 'fx.exit'),
           cx,
           py + cell - inset * 1.25,
           `700 ${Math.round(cell * 0.15)}px ${FONT_MONO}`,
@@ -1310,7 +1310,7 @@ export class Renderer {
       if (cell >= 34) {
         drawText(
           ctx,
-          'LOCK',
+          t(this.language, 'fx.lock'),
           cx,
           py + cell - inset * 1.25,
           `700 ${Math.round(cell * 0.15)}px ${FONT_MONO}`,
