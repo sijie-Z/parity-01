@@ -314,6 +314,50 @@ test.describe('PARITY//01 desktop flows', () => {
     );
   });
 
+  test('honours prefers-contrast preferences and keeps helper text readable', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#trials-list .trial-card')).toHaveCount(6);
+    await expect(page.locator('body')).not.toHaveClass(/high-contrast/);
+
+    const ratios = await page.evaluate(() => {
+      const parse = (value: string): [number, number, number] => {
+        const nums = value.match(/\d+(\.\d+)?/g)!.map(Number);
+        return [nums[0]!, nums[1]!, nums[2]!];
+      };
+      const luminance = ([r, g, b]: [number, number, number]): number => {
+        const channel = (v: number): number => {
+          const c = v / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+      };
+      const contrast = (fg: string, bg: string): number => {
+        const l1 = luminance(parse(fg));
+        const l2 = luminance(parse(bg));
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      };
+      const bodyBg = getComputedStyle(document.body).backgroundColor;
+      const soft = getComputedStyle(document.querySelector('.trials-note')!).color;
+      const faint = getComputedStyle(document.querySelector('.trial-best.is-empty')!).color;
+      return { soft: contrast(soft, bodyBg), faint: contrast(faint, bodyBg) };
+    });
+    expect(ratios.soft).toBeGreaterThanOrEqual(4.5);
+    expect(ratios.faint).toBeGreaterThanOrEqual(4.5);
+
+    await page.emulateMedia({ contrast: 'more' });
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await expect(page.locator('.trials-note')).toHaveCSS('color', 'rgb(214, 216, 204)');
+    const boardFilter = await page.locator('#board').evaluate((el) => getComputedStyle(el).filter);
+    expect(boardFilter).not.toBe('none');
+    const previewFilter = await page
+      .locator('#hero-board-canvas')
+      .evaluate((el) => getComputedStyle(el).filter);
+    expect(previewFilter).not.toBe('none');
+
+    await page.emulateMedia({ contrast: 'no-preference' });
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(234, 236, 228)');
+  });
+
   test('shows the last 14 days of daily results in the title calendar', async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem(
@@ -661,6 +705,10 @@ test.describe('PARITY//01 desktop flows', () => {
     });
     const filter = await page.locator('#board').evaluate((el) => getComputedStyle(el).filter);
     expect(filter).not.toBe('none');
+    const previewFilter = await page
+      .locator('#hero-board-canvas')
+      .evaluate((el) => getComputedStyle(el).filter);
+    expect(previewFilter).not.toBe('none');
 
     await page.click('#settings-close');
     await expect(page.locator('#settings-dialog')).not.toBeVisible();

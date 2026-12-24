@@ -2,6 +2,32 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-25 · C7 对比度可访问性 — 系统高对比偏好、标题预览滤镜与辅助文字对比度
+
+### 做了什么
+
+- **系统高对比偏好（`styles.css`）**：新增 `@media (prefers-contrast: more)` 块——与 `body.high-contrast` 相同的整套高对比变量（纯黑底 / 白墨线 / 亮色语义）、`background-image: none`、`.dialog` 黑底，并为 `#board` 与 `#hero-board-canvas` 加上 `filter: contrast(1.12) brightness(1.12) saturate(1.1)`；无需 JS 或设置开关即可随系统偏好生效。
+- **标题页演示棋盘高对比**：`body.high-contrast #board` 滤镜选择器扩展为 `body.high-contrast #board, body.high-contrast #hero-board-canvas`，设置里的「高对比配色」在标题页预览棋盘上同样生效（此前只作用于游戏棋盘）。
+- **辅助文字对比度**：纸面 token `--ink-soft: #586058` → `#4b544b`、`--ink-faint: #8a9288` → `#5a635a`；在 `--paper` 上对比度分别为 6.60:1 / 5.23:1，在 `--paper-2` 上为 6.03:1 / 4.78:1，均达到 WCAG AA（≥ 4.5:1）。高对比模式下的 `--ink-soft` / `--ink-faint` 覆盖值不变。
+- **文案（`strings.ts` + `index.html`）**：设置面板「高对比配色」说明更新为「加深背景、提亮形态色与边框，弱光或强光下更易辨认；系统的高对比偏好始终生效。」、英文 `Darker backdrop, brighter parity colors and borders for low or harsh light. System contrast preferences always apply.`，与「减少动态效果」的系统偏好说明保持一致。
+- **测试（`e2e/game.desktop.spec.ts`）**：设置面板用例新增 `#hero-board-canvas` 滤镜断言；新增桌面用例「honours prefers-contrast preferences and keeps helper text readable」——普通模式下用页面内亮度计算核对 `.trials-note` 与 `.trial-best.is-empty` 相对纸面的对比度均 ≥ 4.5；`page.emulateMedia({ contrast: 'more' })` 后 `body` 背景变 `rgb(0, 0, 0)`、辅助文字变 `rgb(214, 216, 204)`、`#board` 与 `#hero-board-canvas` 滤镜均非 `none`（且 `body` 不带 `high-contrast` 类）；恢复 `no-preference` 后回到 `rgb(234, 236, 228)`。E2E 共 **21 项**。
+
+### 为什么这样做
+
+- 路线图「其他小项」中的对比度可访问性：系统开启高对比 / 强制颜色偏好时，原先只有用户手动打开设置开关才会切换主题；`prefers-contrast: more` 补齐了与 `prefers-reduced-motion` 一致的系统偏好支持。标题页预览棋盘此前遗漏在滤镜选择器外，开启高对比后页面变黑但演示棋盘未增强。
+- `--ink-faint` 原值 `#8a9288` 在 `--paper` 上仅 2.69:1，被用于日历日期、空状态「尚未通过 · 暂无记录」、顶栏「音效 关」等真实信息文字；加深到 `#5a635a` 后达到 AA，同时把 `--ink-soft` 略加深以保留两级层次。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **219 项**单元测试全绿；覆盖率语句 94.28%、分支 90.02%、函数 96.82%、行 97.13%。
+- `npm run build && npm run size`：`play.html` 250.8 KB（gzip 67.9 KB）；`dist/sw.js` 8 项预缓存（hash `8f55bc378f`）；体积预算 3/3 通过——JS 153.7 / 47.4 KB（96% / 91%）、CSS 46.6 / 9.0 KB（83% / 75%）、单文件 250.8 / 67.9 KB（96% / 92%），累计 gzip 124.4 KB。
+- `npm run test:e2e`：**21 项**全部通过（4.7m），含新增 prefers-contrast / 辅助文字对比度用例、设置用例的双棋盘滤镜与焦点断言，以及每日 6 层、试炼、回放、PWA 离线、单文件离线、语言与移动端用例。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：1280×800 普通模式标题页 `.trials-note` / `.trial-brief` 对比度 6.60、`.trial-best.is-empty` 5.23（颜色 `rgb(75, 84, 75)` / `rgb(90, 99, 90)`，纸底 `rgb(234, 236, 228)`）；设置面板打开「高对比配色」后 `body.high-contrast` 生效、背景 `rgb(0, 0, 0)`、`#board` 与 `#hero-board-canvas` 滤镜均为 `contrast(1.12) brightness(1.12) saturate(1.1)`、对话框黑底；另起 `contrast: 'more'` 上下文，标题页在**无** `high-contrast` 类时同样黑底白字并给两块棋盘加滤镜，进入每日第 1 扇区无横向溢出；英文设置说明为 `… System contrast preferences always apply.` 且无溢出；390×844 普通与 `contrast: more` 均 `scrollWidth` 差值 0、高对比下演示棋盘带滤镜。已运行 `.scratch/screens.mjs` 刷新 `docs/screenshots/`。
+
+### 下一步
+
+- 按路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；其余「其他小项」：续玩校验补强（物品 / 敌人落点与数值边界）、求解器路径回放对照测试、帮助 / 回放快捷键。
+
 ## 2026-12-24 · C6 设置弹窗关闭焦点恢复 — 键盘焦点回到触发按钮
 
 ### 做了什么

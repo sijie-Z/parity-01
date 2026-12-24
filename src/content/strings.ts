@@ -463,8 +463,8 @@ const STRINGS = {
   },
   'settings.highContrast.title': { zh: '高对比配色', en: 'High contrast' },
   'settings.highContrast.desc': {
-    zh: '加深背景、提亮形态色与边框，弱光或强光下更易辨认。',
-    en: 'Darker backdrop, brighter parity colors and borders for low or harsh light.',
+    zh: '加深背景、提亮形态色与边框，弱光或强光下更易辨认；系统的高对比偏好始终生效。',
+    en: 'Darker backdrop, brighter parity colors and borders for low or harsh light. System contrast preferences always apply.',
   },
   'settings.close': { zh: '完成', en: 'Done' },
 

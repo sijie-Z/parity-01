@@ -41,6 +41,10 @@
 - [x] **C6** 设置弹窗关闭焦点恢复（2026-12-24 完成）
   - `App.openSettings()` 打开前记录当前焦点元素（默认回退 `#settings-btn`），移除打开前的 `blurActive()`，由原生 `<dialog>.showModal()` 把焦点移入对话框（首个开关 `#setting-sound`）；`close` 事件不再把焦点清到 `body`，改为恢复到触发元素（若已断开则回退 `#settings-btn`），点击「完成」与 `Esc` 关闭均生效。
   - 验收：E2E 设置用例新增两处 `toBeFocused()` 断言（点击「完成」与 `Esc` 后焦点回到 `#settings-btn`）；浏览器实测键盘 Enter 打开 → Esc 关闭、点「完成」关闭、游戏页打开 → Esc 关闭后焦点均回到 `#settings-btn`（英文与 390×844 同样成立），其后游戏页 `Space` 仍正常原地翻转（翻转 3 → 2）而不会重新打开设置；无横向溢出、控制台零报错；`play.html` 250.0 KB（体积预算 3/3 通过）；单元测试 219 项、E2E 20 项。
+- [x] **C7** 对比度可访问性：系统高对比偏好、标题预览高对比与辅助文字（2026-12-25 完成）
+  - `styles.css` 新增 `@media (prefers-contrast: more)`：无 `body.high-contrast` 类也自动套用高对比变量（纯黑底 / 白墨线 / 亮色语义）、去掉背景网格、把 `.dialog` 设为黑底，并为 `#board` 与 `#hero-board-canvas` 加上 `contrast(1.12) brightness(1.12) saturate(1.1)` 滤镜；`body.high-contrast #board` 选择器扩展为同时覆盖 `#hero-board-canvas`，使设置里的「高对比配色」在标题页演示棋盘同样生效。
+  - 纸面辅助文字 `--ink-soft` 由 `#586058` 加深为 `#4b544b`（在 `--paper` 6.60:1 / `--paper-2` 6.03:1），`--ink-faint` 由 `#8a9288` 加深为 `#5a635a`（5.23:1 / 4.78:1），均达到 WCAG AA 4.5:1；设置面板「高对比配色」说明与帮助页同步注明「系统的高对比偏好始终生效」（中英文）。
+  - 验收：E2E 新增「honours prefers-contrast preferences and keeps helper text readable」（`page.emulateMedia({ contrast: 'more' })` 下黑底、双棋盘滤镜、辅助文字对比度 ≥ 4.5:1），设置用例补充演示棋盘滤镜断言（E2E 21 项）；桌面 1280×800、英文、390×844（普通与 `contrast: more`）浏览器实测无横向溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 250.8 KB（体积预算 3/3 通过）。
 
 ## v0.4.0 — 每日日历、分裂体与设置面板（2026-12-21 发布）
 
@@ -167,6 +171,9 @@
 - [x] **C6 设置弹窗关闭焦点恢复**（2026-12-24 完成）
   - `App.openSettings()` 记录打开前的焦点元素（默认 `#settings-btn`）并移除打开前的 `blurActive()`；对话框 `close` 事件改为把焦点恢复到触发元素（断开时回退 `#settings-btn`），不再清空到 `body`。
   - 验收：E2E 设置用例新增点击「完成」与 `Esc` 后 `#settings-btn` 获得焦点的断言；桌面 / 英文 / 390×844 浏览器实测焦点恢复、游戏页 `Space` 仍正常翻转且不会重开弹窗；无横向溢出、控制台零报错；`play.html` 250.0 KB（体积预算 3/3 通过）；单元测试 219 项、E2E 20 项。
+- [x] **C7 对比度可访问性：系统高对比偏好、标题预览高对比与辅助文字**（2026-12-25 完成）
+  - `styles.css` 新增 `@media (prefers-contrast: more)` 高对比变量 / 去网格 / 黑底对话框 / 双棋盘滤镜；`body.high-contrast` 滤镜选择器同步覆盖 `#hero-board-canvas`；`--ink-soft` → `#4b544b`、`--ink-faint` → `#5a635a`（`--paper` / `--paper-2` 上均 ≥ 4.5:1）；设置面板说明中英文注明系统偏好始终生效。
+  - 验收：E2E 新增 prefers-contrast 与辅助文字对比度用例（共 21 项），设置用例补充演示棋盘滤镜断言；桌面 / 英文 / 390×844（普通与 `contrast: more`）浏览器实测无横向溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 250.8 KB（体积预算 3/3 通过）；单元测试 219 项。
 
 ### D. 工程与质量
 
@@ -215,7 +222,7 @@
 ## 推荐顺序（接下来 5 天）
 
 1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76 的 peer 为 `typescript >=4.8.4 <6.1.0`）
-2. 其他小项：续玩校验补强（物品 / 敌人落点与数值边界）、求解器路径回放对照测试、`prefers-contrast` 与标题预览高对比、低对比辅助文字、帮助 / 回放快捷键
+2. 其他小项：续玩校验补强（物品 / 敌人落点与数值边界）、求解器路径回放对照测试、帮助 / 回放快捷键
 
 ## 明确不做
 
