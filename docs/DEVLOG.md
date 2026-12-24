@@ -2,6 +2,31 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-24 · D7 教学层同步到 CLI 与平衡报告 — 统一楼层解析 `resolveFloor`
+
+### 做了什么
+
+- **统一解析**：`core/tutorial.ts` 新增 `resolveFloor(seed, floorNumber)`——第 1–2 层返回 `tutorialFloorFor` 的固定教学图，第 3 层起调用 `generateFloor(seed, floorNumber)`；`rules.ts` 的 `buildFloorFor` 改为直接复用（试炼模式仍直接 `generateFloor`），游戏、CLI 与模拟器从此共用同一套楼层解析。
+- **楼层预览（`core/floor-view.ts` + `scripts/floor-view.ts`）**：`renderFloorView` 默认经 `resolveFloor` 取实际游玩楼层，第二行新增「来源」标注——教学层显示 `教学层 01 · 闸门与干扰区（每日 / 自由模式固定图，所有种子相同）`，生成层显示 `生成器`；新增 `raw?: boolean` 选项跳过教学层（标注 `生成器（跳过教学层）`），CLI 同步新增 `--raw` 参数与 `--help` 说明。
+- **平衡模拟（`core/simulate.ts`）**：`runBalanceSimulation` 改用 `resolveFloor`，第 1–2 层为所有种子共享的固定教学图、第 3 层起按种子生成；`renderBalanceReport` 参数摘要增加教学层说明（按 `floors` 与 `TUTORIAL_FLOOR_COUNT` 生成 `第 1–2 层为…；第 3 层起按种子生成` 或单层 / 不足两层的文案），页脚注明基于 `core/tutorial`（第 1–2 层）、`core/generator` 与 `core/solver`。默认 30 种子 × 6 层基线更新：可解率 100%、兜底 0、失血样本 7.8%（原 8.3%）、平均步数 15.0 → 29.9（原 14.9 → 29.9）、平均翻转 0.0 → 1.3（原 0.2 → 1.3）、平均失血 0.00 → 0.27。
+- **测试**：`tests/tutorial.test.ts` 新增 `resolveFloor` 用例（前两层返回教学图、所有种子相同、第 3 层起与 `generateFloor` 一致且随种子变化）；`tests/floor-view.test.ts` 新增第 1–2 层默认预览教学图与 `raw` 跳过教学层用例；`tests/simulate.test.ts` 更新为教学图实际配置（第 1 层内墙 11、闸门 2、干扰格 2、电容 2、校验位 2、数据核 2、步数 15、原地翻转 0；第 2 层内墙 13、闸门 1、干扰格 2、电容 2、故障体 1、校验位 2、数据核 1、步数 15、原地翻转 1）与报告说明断言。
+
+### 为什么这样做
+
+- 路线图推荐顺序第 2 项：游戏实际前两扇区是固定教学图，但 `npm run floor` 与 `npm run report` 直接调用 `generateFloor`，查看第 1–2 扇区得到的不是玩家实际玩的图，平衡报告前两层也与真实开局不符。抽出 `resolveFloor` 后三处共用同一解析，避免再次漂移；`--raw` 保留开发时直接观察生成器原图的能力。
+- 模拟器默认即反映真实对局（含教学层），因此基线数字（失血样本占比、平均步数 / 翻转）随之小幅变化；报告显式注明前两层为固定教学图，避免把共享教学图误读为生成器多样性下降。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **216 项**单元测试全绿；覆盖率语句 94.15%、分支 89.91%、函数 96.42%、行 97.13%。
+- `npm run build && npm run size`：`play.html` 249.1 KB（gzip 67.5 KB）；`dist/sw.js` 8 项预缓存（hash `07163e47ab`）；体积预算 3/3 通过——JS 152.7 / 47.1 KB（95% / 91%）、CSS 45.9 / 9.0 KB（82% / 75%）、单文件 249.1 / 67.5 KB（96% / 91%），累计 gzip 123.6 KB。
+- `npm run test:e2e`：**20 项**全部通过（4.0m），每日 6 层、试炼、回放、PWA 离线、单文件离线、语言与移动端用例均保持通过。
+- CLI 实测：`npm run floor -- --seed 123 --floor 1` 输出 `来源 教学层 01 · 闸门与干扰区…` 与教学图；`npm run floor -- --seed 123 --floor 1 --raw` 输出 `来源 生成器（跳过教学层）` 与生成器原图；`npm run report` 默认 30×6 与 `--seeds 3 --floors 4` 显示教学层说明、更新后的表格与页脚。此次未改界面 / 样式，未做额外的开发服务器视觉检查；E2E 已覆盖生产构建的真实浏览器流程。
+
+### 下一步
+
+- 按路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；下一个小目标建议做「第六张试炼（哨兵 / 分裂体主题）」，或「叠加缓冲核心修复」（多次选择缓冲核心目前不产生额外收益）。
+
 ## 2026-12-24 · C5 语言切换一致性修复 — 覆盖层切换语言后的界面同步与种子保留
 
 ### 做了什么

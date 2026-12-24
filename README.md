@@ -206,7 +206,7 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（214 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（216 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
@@ -214,18 +214,18 @@ npm run build          # 类型检查 + 生产构建
 npm run size           # 构建体积预算检查（需先 build；可选 --budget <文件>）
 npm run test:e2e       # 20 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持 --seeds / --floors / --base-seed / --out）
-npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor）
+npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor / --raw）
 ```
 
 生产构建体积：常规资源 JS 约 152.0 KB（gzip 46.9 KB）+ CSS 约 45.9 KB（gzip 9.0 KB）；同一次构建内联出的单文件 `play.html` 约 248.4 KB（gzip 67.4 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
 
 ### 平衡模拟报告
 
-`npm run report` 调用纯函数模拟器 `core/simulate.ts`：用确定性种子批量生成楼层，并交给 `solveFloor` 统计可解率、兜底楼层、每层平均步数 / 翻转次数 / 静态失血率以及各类图块与敌人（传送门 / 压力板 / 故障体 / 哨兵 / 分裂体）数量。默认 30 种子 × 6 层的基线结果：可解率 100%，兜底 0，至少需损失 1 点完整度的样本 8.3%；第 1→6 层平均步数 14.9→29.9、平均使用翻转 0.2→1.3、平均失血 0.00→0.27。该指标不含故障体 / 哨兵 / 分裂体的动态行为与模块加成，适合用来观察数值随深度的趋势；实际对局的前 2 扇区由固定教学图覆盖，不参与该生成器统计。
+`npm run report` 调用纯函数模拟器 `core/simulate.ts`：用确定性种子批量解析与游戏一致的楼层（第 1–2 扇区取固定教学图，第 3 扇区起按种子生成），并交给 `solveFloor` 统计可解率、兜底楼层、每层平均步数 / 翻转次数 / 静态失血率以及各类图块与敌人（传送门 / 压力板 / 故障体 / 哨兵 / 分裂体）数量。默认 30 种子 × 6 层的基线结果：可解率 100%，兜底 0，至少需损失 1 点完整度的样本 7.8%；第 1→6 层平均步数 15.0→29.9、平均使用翻转 0.0→1.3、平均失血 0.00→0.27。该指标不含故障体 / 哨兵 / 分裂体的动态行为与模块加成，适合用来观察数值随深度的趋势；报告会注明前两层为所有种子共享的固定教学图。
 
 ### 楼层预览脚本
 
-`npm run floor -- --seed 123 --floor 4` 调用 `core/floor-view.ts` 与 CLI `scripts/floor-view.ts`，在终端打印指定种子的 ASCII 楼层地图（字符与测试地图 DSL 一致，含 `2/3/4/5` 传送门配对与 `L/M` 压力板、`K/N` 关闭 / `k/n` 开启联动闸门）、图例、图块与敌人统计，以及 `solveFloor` 的可解性结果（最小失血、路径步数与方向序列）。`--seed` 支持非负 32 位整数或 1–7 位 36 进制种子码（`000003F` 等价于 `123`），`--floor` 为 1–999 的整数；两者默认均为 1。输出完全确定，方便设计评审、数值调试，或把地图直接复制进测试。
+`npm run floor -- --seed 123 --floor 4` 调用 `core/floor-view.ts` 与 CLI `scripts/floor-view.ts`，在终端打印指定种子的 ASCII 楼层地图（字符与测试地图 DSL 一致，含 `2/3/4/5` 传送门配对与 `L/M` 压力板、`K/N` 关闭 / `k/n` 开启联动闸门）、图例、图块与敌人统计，以及 `solveFloor` 的可解性结果（最小失血、路径步数与方向序列）。第 1–2 扇区默认显示每日 / 自由模式实际使用的固定教学图并在「来源」一行标注教学层编号与名称；加 `--raw` 可跳过教学层，强制预览种子生成器原图。`--seed` 支持非负 32 位整数或 1–7 位 36 进制种子码（`000003F` 等价于 `123`），`--floor` 为 1–999 的整数；两者默认均为 1。输出完全确定，方便设计评审、数值调试，或把地图直接复制进测试。
 
 ### 构建体积预算
 

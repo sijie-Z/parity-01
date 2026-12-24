@@ -2,6 +2,7 @@ import { BALANCE } from './balance';
 import { generateFloor } from './generator';
 import { seedToCode } from './rng';
 import { solveFloor } from './solver';
+import { tutorialFloorFor, tutorialForFloor } from './tutorial';
 import type { Action, EnemyKind, FloorState, ItemKind, Parity, Tile, TileType } from './types';
 
 const ACTION_ARROWS: Record<Action, string> = {
@@ -39,6 +40,8 @@ export interface FloorViewOptions {
   seed: number;
   floorNumber: number;
   budget?: number;
+  /** Preview the raw generated floor even on tutorial sectors (floors 1–2). */
+  raw?: boolean;
 }
 
 function glyphForParity(pair: readonly [string, string], parity: Parity | undefined): string {
@@ -101,11 +104,17 @@ export function formatPath(path: readonly Action[]): string {
   return path.map((action) => ACTION_ARROWS[action]).join(' ');
 }
 
-/** Terminal-friendly preview of a generated floor: ASCII map, legend, counts, and solver result. */
+/** Terminal-friendly preview of a floor as actually played: tutorial map on opening sectors, generator afterward. */
 export function renderFloorView(options: FloorViewOptions): string {
   const { seed, floorNumber } = options;
   const budget = options.budget ?? BALANCE.generator.maxSolveHpLoss;
-  const floor = generateFloor(seed, floorNumber);
+  const tutorial = options.raw ? null : tutorialForFloor(floorNumber);
+  const floor = tutorial ? tutorialFloorFor(floorNumber)! : generateFloor(seed, floorNumber);
+  const source = tutorial
+    ? `教学层 ${String(tutorial.floor).padStart(2, '0')} · ${tutorial.title}（每日 / 自由模式固定图，所有种子相同）`
+    : options.raw
+      ? '生成器（跳过教学层）'
+      : '生成器';
   const solve = solveFloor(floor, budget);
   const waits = solve.path.filter((action) => action === 'wait').length;
   const moves = solve.path.length - waits;
@@ -114,7 +123,7 @@ export function renderFloorView(options: FloorViewOptions): string {
 
   const lines = [
     `PARITY//01 · 楼层预览 · 扇区 ${String(floorNumber).padStart(2, '0')}`,
-    `种子 ${seed}（${seedToCode(seed)}） · 尺寸 ${floor.width}×${floor.height} · 失血预算 ≤ ${budget}`,
+    `来源 ${source} · 种子 ${seed}（${seedToCode(seed)}） · 尺寸 ${floor.width}×${floor.height} · 失血预算 ≤ ${budget}`,
     `起点 形态 ${floor.player.parity} · 完整度 ${floor.player.integrity}/${floor.player.maxIntegrity} · 翻转 ${floor.player.flips} · 出口锁定（需校验位 ×${shards}）`,
     '',
     renderFloorAscii(floor),

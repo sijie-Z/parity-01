@@ -6,6 +6,7 @@ import { solveFloor } from '../src/core/solver';
 import {
   TUTORIAL_FLOORS,
   TUTORIAL_FLOOR_COUNT,
+  resolveFloor,
   tutorialFloorFor,
   tutorialForFloor,
 } from '../src/core/tutorial';
@@ -100,6 +101,15 @@ describe('handcrafted tutorial floors', () => {
       expect(state.shardsCollected).toBe(floor.shardsTotal);
       if (def.floor === 2) expect(state.kills).toBe(1);
     }
+  });
+
+  it('resolves tutorial floors for opening sectors and generated floors afterward', () => {
+    expect(resolveFloor(123, 1)).toEqual(tutorialFloorFor(1));
+    expect(resolveFloor(123, 2)).toEqual(tutorialFloorFor(2));
+    expect(resolveFloor(456, 1)).toEqual(resolveFloor(123, 1));
+    expect(resolveFloor(123, 3)).toEqual(generateFloor(123, 3));
+    expect(resolveFloor(456, 3)).toEqual(generateFloor(456, 3));
+    expect(resolveFloor(123, 3)).not.toEqual(resolveFloor(456, 3));
   });
 
   it('replaces floors 1–2 for daily and free runs and generates from floor 3 onward', () => {

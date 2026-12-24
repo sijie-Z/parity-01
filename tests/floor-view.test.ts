@@ -4,6 +4,7 @@ import { formatPath, renderFloorAscii, renderFloorView } from '../src/core/floor
 import { floorParams, generateFloor } from '../src/core/generator';
 import { seedToCode } from '../src/core/rng';
 import { solveFloor } from '../src/core/solver';
+import { tutorialFloorFor } from '../src/core/tutorial';
 import { makeFloor } from './helpers';
 
 describe('floor view', () => {
@@ -43,7 +44,9 @@ describe('floor view', () => {
 
     expect(solve.solved).toBe(true);
     expect(output).toContain('PARITY//01 · 楼层预览 · 扇区 04');
-    expect(output).toContain(`种子 123（${seedToCode(seed)}） · 尺寸 ${floor.width}×${floor.height}`);
+    expect(output).toContain(
+      `来源 生成器 · 种子 123（${seedToCode(seed)}） · 尺寸 ${floor.width}×${floor.height}`,
+    );
     expect(output).toContain(`失血预算 ≤ ${BALANCE.generator.maxSolveHpLoss}`);
     expect(output).toContain(renderFloorAscii(floor));
     expect(output).toContain(
@@ -75,6 +78,28 @@ describe('floor view', () => {
       `压力板 ${floorParams(floorNumber).plates} · 联动闸门 ${floorParams(floorNumber).plates * 2}`,
     );
     expect(output).toContain('可解性：可解');
+  });
+
+  it('previews the handcrafted tutorial floors on sectors 1–2 unless raw is requested', () => {
+    const tutorial1 = tutorialFloorFor(1)!;
+    const output1 = renderFloorView({ seed: 123, floorNumber: 1 });
+    expect(output1).toContain('来源 教学层 01 · 闸门与干扰区（每日 / 自由模式固定图，所有种子相同）');
+    expect(output1).toContain(renderFloorAscii(tutorial1));
+    expect(output1).toContain(`尺寸 ${tutorial1.width}×${tutorial1.height}`);
+    expect(output1).not.toContain(renderFloorAscii(generateFloor(123, 1)));
+
+    const tutorial2 = tutorialFloorFor(2)!;
+    const solve2 = solveFloor(tutorial2, BALANCE.generator.maxSolveHpLoss);
+    const output2 = renderFloorView({ seed: 123, floorNumber: 2 });
+    expect(output2).toContain('来源 教学层 02 · 翻转与故障体');
+    expect(output2).toContain(renderFloorAscii(tutorial2));
+    expect(output2).toContain(`路径：${formatPath(solve2.path)}`);
+    expect(output2).toContain('原地翻转 1');
+
+    const raw = renderFloorView({ seed: 123, floorNumber: 1, raw: true });
+    expect(raw).toContain('来源 生成器（跳过教学层）');
+    expect(raw).toContain(renderFloorAscii(generateFloor(123, 1)));
+    expect(raw).not.toContain('来源 教学层');
   });
 
   it('reports unsolvable floors when the budget is too small', () => {

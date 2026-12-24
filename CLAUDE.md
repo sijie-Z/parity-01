@@ -40,12 +40,12 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（214 项）
+npm test               # 仅单元测试（216 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
 npm run test:e2e       # Playwright E2E（20 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
-npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor 或 --help）
+npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor/--raw 或 --help）
 npm run size           # 构建体积预算检查（先 build；支持 --budget <文件> 或 --help）
 npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 ```
@@ -113,3 +113,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-24：C3 第 3 步（C3 完成）—— 结算页静态 + 动态文案、回放控制条与 `formatReplayFrame(frame, lang)`、`formatGradeDetail(rating, lang)`、`buildShareText(state, lang)`、`Renderer.setLanguage` 八种浮字全部双语；结算页 / 回放中切语言即时刷新；标题页预览步进触发粒子浮字；新增约 120 个文案键；单元测试 214 项、E2E 18 项（英文试炼结算 / 复制 / 回放用例）；`play.html` 248.0 KB（预算 3/3 通过）。
 - 2026-12-24：C4 PWA / 离线可玩 —— `public/manifest.webmanifest` + 新 0/1 图标（SVG / 192 / 512 / maskable 512 / apple-touch-icon）；`scripts/make-sw.mjs` 生成 `dist/sw.js`（`parity01-<hash>` 预缓存 8 项、导航 network-first 回退、静态资源 cache-first、旧缓存清理）；`main.ts` 仅生产 http(s) 注册；E2E 新增 manifest + 断网刷新用例（共 19 项）；`play.html` 248.4 KB；单元测试 214 项。
 - 2026-12-24：C5 语言切换一致性修复 —— 在帮助页 / 回放中切换语言后，`closeHelp()` / `exitReplay()` 按新语言刷新所返回的游戏 HUD / 清层与模块面板 / 回放条 / 结算页（统一走 `refreshGameView()`，`exitReplay()` 经 `showResult()`），并同步仍在显示的进场横幅；标题页切换语言不再清空已输入的自定义种子（重置移入 `showTitle()`）；`<meta name="description">` 随语言同步（`applyI18n` 新增 `data-i18n-content`、`doc.description`）；画布出口 / 锁定标签改用 `fx.exit` / `fx.lock`；帮助页中文触屏说明补上「环境音」、模式小节标题改为「回路模式 / Run modes」；E2E 新增语言切换同步用例（共 20 项）、字符串单测补断言（单元测试 214 项）；`play.html` 249.1 KB。
+- 2026-12-24：D7 教学层同步到 CLI 与平衡报告 —— 新增 `core/tutorial.ts` 的 `resolveFloor(seed, floorNumber)`（第 1–2 层固定教学图、第 3 层起 `generateFloor`），`rules.ts` 的 `buildFloorFor`、`core/floor-view.ts` 与 `core/simulate.ts` 共用；`npm run floor` 默认展示实际游玩楼层并在「来源」标注教学层编号与名称，新增 `raw` 选项与 CLI `--raw` 跳过教学层；`runBalanceSimulation` 第 1–2 层改按教学图统计，报告注明前两层为固定教学图（基线失血样本 7.8%、平均步数 15.0→29.9、平均翻转 0.0→1.3）；单元测试 216 项、E2E 20 项；`play.html` 249.1 KB。

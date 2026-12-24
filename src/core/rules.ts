@@ -14,7 +14,7 @@ import {
 } from './modules';
 import { randomSeed } from './rng';
 import { buildTrialFloor, isTrialId, trialById, TRIALS, type TrialId } from './trials';
-import { tutorialFloorFor } from './tutorial';
+import { resolveFloor } from './tutorial';
 import type {
   Action,
   BlockReason,
@@ -127,11 +127,7 @@ export interface CreateRunOptions {
 }
 
 function buildFloorFor(mode: Mode, seed: number, floorNumber: number): FloorState {
-  if (mode !== 'trial') {
-    const tutorial = tutorialFloorFor(floorNumber);
-    if (tutorial) return tutorial;
-  }
-  return generateFloor(seed, floorNumber);
+  return mode === 'trial' ? generateFloor(seed, floorNumber) : resolveFloor(seed, floorNumber);
 }
 
 export function createRun(options: CreateRunOptions): RunState {
