@@ -60,7 +60,8 @@ test.describe('PARITY//01 desktop flows', () => {
 
     await page.goto('/');
     const cards = page.locator('#trials-list .trial-card');
-    await expect(cards).toHaveCount(5);
+    await expect(cards).toHaveCount(6);
+    await expect(page.locator('.trial-card[data-trial="echo"] b')).toHaveText('回声哨廊');
     const card = page.locator(`.trial-card[data-trial="${trial.id}"]`);
     await expect(card).toContainText('双闸初试');
     await expect(card).toContainText('尚未通过');
