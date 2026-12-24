@@ -252,8 +252,8 @@ const STRINGS = {
   'help.modules.hunter.desc': { zh: '击破敌人额外 +20 分。', en: '+20 points per enemy destroyed.' },
   'help.modules.buffer.title': { zh: '缓冲核心', en: 'Buffer Core' },
   'help.modules.buffer.desc': {
-    zh: '每扇区首次受到的伤害 −1（最低 0）。',
-    en: 'The first damage each sector is reduced by 1 (minimum 0).',
+    zh: '每扇区首次受到的伤害 −1（最低 0）；叠加选择时每层多吸收 1 次。',
+    en: 'The first damage each sector is reduced by 1 (minimum 0); each extra stack absorbs one more hit per sector.',
   },
 
   'help.controls.title': { zh: '操作', en: 'Controls' },

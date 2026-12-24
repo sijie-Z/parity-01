@@ -189,7 +189,7 @@ export function makeRun(floor: FloorState, overrides: Partial<RunState> = {}): R
     floor,
     phase: 'playing',
     modules: [],
-    bufferUsed: false,
+    bufferUsed: 0,
     floorLog: [],
     actions: [],
     modulePicks: [],

@@ -96,7 +96,11 @@ export function normalizeRunState(raw: unknown): RunState | null {
   ) {
     return null;
   }
-  if (typeof raw.bufferUsed !== 'boolean') return null;
+  // Current snapshots store how many buffer absorbs were spent this floor; legacy snapshots stored a boolean.
+  let bufferUsed: number;
+  if (typeof raw.bufferUsed === 'boolean') bufferUsed = raw.bufferUsed ? 1 : 0;
+  else if (isNonNegativeInt(raw.bufferUsed)) bufferUsed = raw.bufferUsed;
+  else return null;
 
   if (!Array.isArray(raw.floorLog)) return null;
   for (const entry of raw.floorLog) {
@@ -205,6 +209,7 @@ export function normalizeRunState(raw: unknown): RunState | null {
   return {
     ...raw,
     trialId,
+    bufferUsed,
     actions: actions as Action[],
     modulePicks: modulePicks as (ModuleId | null)[],
   } as unknown as RunState;

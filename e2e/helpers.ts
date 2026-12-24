@@ -33,7 +33,7 @@ function stateKey(state: RunState): string {
     if (tile.type === 'plate') links += tile.pressed ? '1' : '0';
     else if (tile.type === 'shutter') links += tile.open ? '1' : '0';
   }
-  return `${player.pos.x},${player.pos.y},${player.parity},${player.flips},${player.integrity},${floor.exitOpen ? 1 : 0},${shards},${enemies},${state.bufferUsed ? 1 : 0},${links}`;
+  return `${player.pos.x},${player.pos.y},${player.parity},${player.flips},${player.integrity},${floor.exitOpen ? 1 : 0},${shards},${enemies},${state.bufferUsed},${links}`;
 }
 
 interface SearchNode {

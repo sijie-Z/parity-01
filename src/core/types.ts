@@ -109,7 +109,8 @@ export interface RunState {
   floor: FloorState;
   phase: RunPhase;
   modules: ModuleId[];
-  bufferUsed: boolean;
+  /** Buffer-core absorbs already spent on the current floor (0 while unused). */
+  bufferUsed: number;
   floorLog: FloorRecord[];
   /** Accepted actions in order across the whole run; blocked attempts are not recorded. */
   actions: Action[];

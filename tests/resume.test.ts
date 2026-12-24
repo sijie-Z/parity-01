@@ -167,6 +167,8 @@ describe('resume save validation', () => {
     expect(normalizeRunState({ ...base, steps: 1.5 })).toBeNull();
     expect(normalizeRunState({ ...base, modules: ['pulse', 'unknown'] })).toBeNull();
     expect(normalizeRunState({ ...base, bufferUsed: 'yes' })).toBeNull();
+    expect(normalizeRunState({ ...base, bufferUsed: -1 })).toBeNull();
+    expect(normalizeRunState({ ...base, bufferUsed: 1.5 })).toBeNull();
     expect(normalizeRunState({ ...base, floorLog: [{ floor: 1 }] })).toBeNull();
     expect(normalizeRunState({ ...base, actions: ['up', 'jump'] })).toBeNull();
     expect(normalizeRunState({ ...base, actions: 'up' })).toBeNull();
@@ -174,6 +176,24 @@ describe('resume save validation', () => {
     expect(normalizeRunState({ ...base, modulePicks: 'pulse' })).toBeNull();
     expect(normalizeRunState({ ...base, modulePicks: ['pulse', 'unknown'] })).toBeNull();
     expect(normalizeRunState({ ...base, modulePicks: [1] })).toBeNull();
+  });
+
+  it('round-trips stacked buffer usage and normalizes legacy boolean snapshots', () => {
+    const run = play(
+      makeRun(makeFloor(['#######', '#Syx.E#', '#.....#', '#.....#', '#######']), {
+        modules: ['buffer', 'buffer'],
+      }),
+      ['right', 'right'],
+    ).state;
+    expect(run.bufferUsed).toBe(2);
+    const restored = normalizeRunState(roundTrip(run));
+    expect(restored).not.toBeNull();
+    expect(restored!.bufferUsed).toBe(2);
+    expect(restored).toEqual(run);
+
+    const legacy = roundTrip(midRun('free'));
+    expect(normalizeRunState({ ...legacy, bufferUsed: true })!.bufferUsed).toBe(1);
+    expect(normalizeRunState({ ...legacy, bufferUsed: false })!.bufferUsed).toBe(0);
   });
 
   it('rejects malformed floors, tiles, players, enemies, items, and exits', () => {
