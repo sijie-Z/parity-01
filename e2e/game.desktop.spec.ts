@@ -664,6 +664,7 @@ test.describe('PARITY//01 desktop flows', () => {
 
     await page.click('#settings-close');
     await expect(page.locator('#settings-dialog')).not.toBeVisible();
+    await expect(page.locator('#settings-btn')).toBeFocused();
 
     await page.reload();
     await expect(page.locator('body')).toHaveClass(/reduce-motion/);
@@ -684,6 +685,7 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#sound-btn')).toHaveText('音效 开');
     await page.keyboard.press('Escape');
     await expect(page.locator('#settings-dialog')).not.toBeVisible();
+    await expect(page.locator('#settings-btn')).toBeFocused();
     expect((await readSave(page))?.settings).toEqual({
       sound: true,
       ambient: false,
