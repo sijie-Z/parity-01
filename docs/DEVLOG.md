@@ -2,6 +2,33 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-24 · A7 叠加缓冲核心修复 — `bufferUsed` 改为每层吸收计数
+
+### 做了什么
+
+- **根因**：`RunState.bufferUsed` 是布尔值，`absorbDamage` 只判断「本层是否已触发」；选择第二枚缓冲核心后每层仍只吸收一次，与「同类可叠加」的模块规则不一致。
+- **规则（`types.ts` / `rules.ts`）**：`bufferUsed` 改为 `number`（本层已消耗的缓冲吸收次数，0 为未触发）。`absorbDamage`：`buffer = countModule(modules, 'buffer')`，当 `buffer === 0 || bufferUsed >= buffer` 时返回 1（正常受伤）；否则 `bufferUsed += 1` 并返回 `Math.max(0, 1 - buffer * bufferDamageReduction)`。于是 N 枚缓冲核心每层可吸收 N 次伤害（基础伤害 1，每枚抵消一次），第 N+1 次恢复正常 −1；`createRun` 初始化为 0，`advanceFloor` 进入新层重置为 0。哨兵、故障体与干扰区伤害都经 `applyDamage`，统一受益；`absorbed` 事件与表现不变。
+- **续玩兼容（`resume.ts`）**：`normalizeRunState` 接受旧快照的布尔 `bufferUsed`（`true` → 1、`false` → 0）与新快照的非负整数（原样保留并拒绝负数 / 小数 / 字符串），返回时写回归一化后的值；旧存档可直接续玩。
+- **规划器（`e2e/helpers.ts`）**：`stateKey` 直接纳入 `state.bufferUsed` 完整计数（此前布尔化 `? 1 : 0` 会把 1 与 2 合并）。
+- **文案**：`MODULES.buffer` 描述改为「每扇区首次受到的伤害 −1；叠加每次多吸收 1 次」（英文 `First damage each sector −1; each stack absorbs once more`）；帮助页（`strings.ts` + `index.html`）与 README 模块表同步为「每扇区首次受到的伤害 −1（最低 0）；叠加选择时每层多吸收 1 次」/ 英文对应；`index.html` 静态回退文本同步。
+- **测试**：`tests/rules.test.ts` 更新全部 `bufferUsed` 断言为数字，新增「stacks buffer core so each copy absorbs one more hit per floor」——2 枚缓冲核心连续落入两块干扰区先后吸收（`bufferUsed` 1 → 2，完整度 4/4），第三次受击正常 −1 且不再触发 `absorbed`；跨层重置用例改为 2 枚 / `bufferUsed: 2`。`tests/resume.test.ts` 新增「round-trips stacked buffer usage and normalizes legacy boolean snapshots」（2 枚吸收两次后的快照往返相等、旧布尔 `true` / `false` 归一化），并在非法值断言中补 `-1` / `1.5`。
+
+### 为什么这样做
+
+- 路线图推荐顺序第 2 项：A1 明确「同类可叠加」，但缓冲核心此前因布尔字段导致叠加无收益，是会误导玩家的真实规则缺陷。
+- 选「每层多次吸收」而非「从模块池去重」：保持现有 `rollModuleChoices(seed, floorNumber)` 的确定性（每日同图与回放不受影响），也保留模块三选一里「再拿一枚缓冲核心」的选择价值；旧存档通过归一化布尔值无缝兼容，不提升快照版本号。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **219 项**单元测试全绿；覆盖率语句 94.28%、分支 90.02%、函数 96.82%、行 97.13%。
+- `npm run build && npm run size`：`play.html` 249.7 KB（gzip 67.8 KB）；`dist/sw.js` 8 项预缓存（hash `4b4e65d162`）；体积预算 3/3 通过——JS 153.3 / 47.4 KB（96% / 91%）、CSS 45.8 / 9.0 KB（82% / 75%）、单文件 249.7 / 67.8 KB（96% / 92%），累计 gzip 124.2 KB。
+- `npm run test:e2e`：**20 项**全部通过（52.7s），含每日 6 层、试炼、回放、PWA 离线、单文件离线、语言与移动端用例；规划器 `stateKey` 改为完整缓冲计数后每日规划仍正常。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：用含 2 枚缓冲核心的续玩快照（7×5 测试图）恢复自由模式；HUD「本局记录 · 模块」显示「缓冲核心 ×2」；连续两次 `→` 落入干扰区，完整度保持 4/4（`bufferUsed` 1 → 2），保存的快照同步更新；第三次 `←` 返回干扰区，完整度降为 3/4、`bufferUsed` 保持 2；另用清层快照进入模块三选一，中文卡片显示「每扇区首次受到的伤害 −1；叠加每次多吸收 1 次」、英文卡片显示 `First damage each sector −1; each stack absorbs once more`；帮助页中英文描述更新，1280×800、英文与 390×844 均无横向溢出（`scrollWidth` 差值 0）。已运行 `.scratch/screens.mjs` 刷新 `docs/screenshots/`（gameplay / title / mobile 截图）。
+
+### 下一步
+
+- 按路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；可从「其他小项」中挑选，例如设置弹窗关闭焦点恢复、`prefers-contrast` 与标题预览高对比、续玩校验补强（物品 / 敌人落点与数值边界），或继续新玩法迭代。
+
 ## 2026-12-24 · E6 第六张试炼「回声哨廊」 — 哨兵视线 × 分裂体 × 闸门
 
 ### 做了什么

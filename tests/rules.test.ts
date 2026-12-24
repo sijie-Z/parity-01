@@ -394,17 +394,17 @@ describe('inter-floor modules', () => {
   it('creates runs with no modules and an unused buffer', () => {
     const run = createRun({ mode: 'free', seed: 42 });
     expect(run.modules).toEqual([]);
-    expect(run.bufferUsed).toBe(false);
+    expect(run.bufferUsed).toBe(0);
   });
 
   it('records an offered module, resets the buffer, and keeps pulse flips on later floors', () => {
-    const run = runOffering('pulse', { bufferUsed: true });
+    const run = runOffering('pulse', { bufferUsed: 1 });
     const snapshot = structuredClone(run);
 
     const result = advanceFloor(run, 'pulse');
     expect(result.state.modules).toEqual(['pulse']);
     expect(result.state.floorNumber).toBe(2);
-    expect(result.state.bufferUsed).toBe(false);
+    expect(result.state.bufferUsed).toBe(0);
     expect(result.state.floor.player.flips).toBe(BALANCE.startFlips + 1);
     expect(run).toEqual(snapshot);
 
@@ -485,7 +485,7 @@ describe('inter-floor modules', () => {
     const first = applyAction(makeRun(floor, { modules: ['buffer'] }), 'right');
     expect(first.state.floor.player.integrity).toBe(BALANCE.startIntegrity);
     expect(first.state.integrityLost).toBe(0);
-    expect(first.state.bufferUsed).toBe(true);
+    expect(first.state.bufferUsed).toBe(1);
     expect(first.events).toContainEqual({ type: 'absorbed', pos: { x: 2, y: 1 }, source: 'static' });
     expect(first.events.some((event) => event.type === 'hurt')).toBe(false);
 
@@ -502,12 +502,39 @@ describe('inter-floor modules', () => {
     expect(second.events.some((event) => event.type === 'absorbed')).toBe(false);
   });
 
+  it('stacks buffer core so each copy absorbs one more hit per floor', () => {
+    const floor = makeFloor(['#######', '#Syx.E#', '#######']);
+    const run = makeRun(floor, { modules: ['buffer', 'buffer'] });
+
+    const first = applyAction(run, 'right');
+    expect(first.state.floor.player.integrity).toBe(BALANCE.startIntegrity);
+    expect(first.state.bufferUsed).toBe(1);
+    expect(first.events).toContainEqual({ type: 'absorbed', pos: { x: 2, y: 1 }, source: 'static' });
+
+    const second = applyAction(first.state, 'right');
+    expect(second.state.floor.player.integrity).toBe(BALANCE.startIntegrity);
+    expect(second.state.bufferUsed).toBe(2);
+    expect(second.events).toContainEqual({ type: 'absorbed', pos: { x: 3, y: 1 }, source: 'static' });
+
+    const third = applyAction(second.state, 'left');
+    expect(third.state.floor.player.integrity).toBe(BALANCE.startIntegrity - 1);
+    expect(third.state.bufferUsed).toBe(2);
+    expect(third.events).toContainEqual({
+      type: 'hurt',
+      pos: { x: 2, y: 1 },
+      amount: 1,
+      source: 'static',
+      remaining: BALANCE.startIntegrity - 1,
+    });
+    expect(third.events.some((event) => event.type === 'absorbed')).toBe(false);
+  });
+
   it('absorbs a glitch hit with buffer core and can prevent a lethal first hit', () => {
     const floor = makeFloor(['#####', '#Sh.#', '#####'], { integrity: 1, flips: 5 });
     const hit = applyAction(makeRun(floor, { modules: ['buffer'] }), 'wait');
     expect(hit.state.floor.player.integrity).toBe(1);
     expect(hit.state.phase).toBe('playing');
-    expect(hit.state.bufferUsed).toBe(true);
+    expect(hit.state.bufferUsed).toBe(1);
     expect(hit.events).toContainEqual({ type: 'absorbed', pos: { x: 1, y: 1 }, source: 'glitch' });
     expect(hit.events.some((event) => event.type === 'hurt')).toBe(false);
 
@@ -521,7 +548,7 @@ describe('inter-floor modules', () => {
     const floor = makeFloor(['######', '#Sy.E#', '######']);
     const hit = applyAction(makeRun(floor), 'right');
     expect(hit.state.floor.player.integrity).toBe(BALANCE.startIntegrity - 1);
-    expect(hit.state.bufferUsed).toBe(false);
+    expect(hit.state.bufferUsed).toBe(0);
     expect(hit.events.some((event) => event.type === 'absorbed')).toBe(false);
   });
 
@@ -529,11 +556,11 @@ describe('inter-floor modules', () => {
     const run = makeRun(clearedFloor(1), {
       phase: 'floorClear',
       floorNumber: 1,
-      modules: ['buffer'],
-      bufferUsed: true,
+      modules: ['buffer', 'buffer'],
+      bufferUsed: 2,
     });
     const next = advanceFloor(run).state;
-    expect(next.bufferUsed).toBe(false);
+    expect(next.bufferUsed).toBe(0);
   });
 });
 
@@ -623,7 +650,7 @@ describe('sentinels', () => {
     const state = makeRun(floor, { modules: ['buffer'] });
     const absorbed = applyAction(state, 'wait');
     expect(absorbed.state.floor.player.integrity).toBe(4);
-    expect(absorbed.state.bufferUsed).toBe(true);
+    expect(absorbed.state.bufferUsed).toBe(1);
     expect(absorbed.events).toContainEqual({ type: 'absorbed', pos: { x: 1, y: 0 }, source: 'sentinel' });
 
     const second = applyAction(applyAction(absorbed.state, 'wait').state, 'wait');

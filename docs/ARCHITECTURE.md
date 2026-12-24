@@ -58,7 +58,7 @@ flowchart LR
 
 - `Parity = 0 | 1`。
 - `FloorState`：单个扇区的完整快照——扁平的 `tiles` 数组、玩家、敌人（故障体 / 哨兵 / 分裂体）、物品、出口位置、出口开关、回合数、本层完整度损失 `integrityLost`、总数统计。传送门是 `type: 'portal'` 的图块：`role: 'entry' | 'exit'` 区分入口与出口，`pairId`（从 1 起）把一对传送门配对，入口的 `parity` 是开启所需的形态号（出口不带形态号）。
-- `RunState`：整局快照——模式（`daily | free | trial`）、种子、每日日期键、试炼编号 `trialId: TrialId | null`（仅试炼模式非空）、当前层、目标层数（自由模式为 `null`，试炼为 `1`）、已选模块 `modules: ModuleId[]`、本层缓冲是否已触发 `bufferUsed`、已清除扇区记录 `floorLog: FloorRecord[]`（`floor`、`steps`、`integrityLost`、`motesCollected/motesTotal`、`shardsCollected/shardsTotal`）、操作日志 `actions: Action[]`（整局被接受的操作顺序；被阻挡的尝试不记录）、逐层模块选择 `modulePicks: (ModuleId | null)[]`（索引 0 对应第 1 层清除后实际装配的模块，未选择或非法选项记 `null`）、累计分数/步数/收集数、阶段 `playing | floorClear | gameOver | won`。
+- `RunState`：整局快照——模式（`daily | free | trial`）、种子、每日日期键、试炼编号 `trialId: TrialId | null`（仅试炼模式非空）、当前层、目标层数（自由模式为 `null`，试炼为 `1`）、已选模块 `modules: ModuleId[]`、本层已消耗的缓冲吸收次数 `bufferUsed: number`（0 为本层未触发；旧快照的布尔值在 `normalizeRunState` 中归一化为 0 / 1）、已清除扇区记录 `floorLog: FloorRecord[]`（`floor`、`steps`、`integrityLost`、`motesCollected/motesTotal`、`shardsCollected/shardsTotal`）、操作日志 `actions: Action[]`（整局被接受的操作顺序；被阻挡的尝试不记录）、逐层模块选择 `modulePicks: (ModuleId | null)[]`（索引 0 对应第 1 层清除后实际装配的模块，未选择或非法选项记 `null`）、累计分数/步数/收集数、阶段 `playing | floorClear | gameOver | won`。
 - `core/floor-map.ts`：试炼与教学层共用的 ASCII 地图 DSL 解析器 `buildFloorFromMap(map, { label, index })`，支持全部图块字符（`S/E/#/.`、`0/1`、`x/y`、`c/d`、`a/m`、`g/h`、`s/t`、`p/q`、`2/3/4/5`、`L/M/K/N/k/n`），并校验行宽一致、最小尺寸、未知字符与至少一枚校验位。`core/tutorial.ts`：每日与自由模式前 2 个扇区的固定教学图 `TUTORIAL_FLOORS`（第 1 扇区「闸门与干扰区」、第 2 扇区「翻转与故障体」）、`tutorialForFloor(n)`、`tutorialFloorFor(n)`（第 1–2 层每次构建一份全新的 `FloorState` 并把 `index` 设为层号，其余层返回 `null`）与共用解析 `resolveFloor(seed, n)`（第 1–2 层取教学图，第 3 层起调用 `generateFloor(seed, n)`；规则层、`npm run floor` 与 `npm run report` 都经它取得「实际游玩」的楼层）。
 - `core/trials.ts`：试炼模式内容与纯函数——`TRIALS` 定义 6 张手作小地图（`gates` 双闸初试、`hazards` 干扰回廊、`portal` 相位跃迁、`shutter` 联动闸室、`final` 零一终局、`echo` 回声哨廊），每张含名称、简介、固定种子、扇区主题与字符地图；`buildTrialFloor(trial)` 调用 `buildFloorFromMap` 解析地图生成 `FloorState`；`trialFlipsUsed(state)` 统计本层消耗的原地翻转次数；`runTheme(state)` 在试炼模式按试炼主题返回扇区主题，其余模式按 `sectorThemeFor(floorNumber)`。`createRun({ mode: 'trial', trialId })` 直接构建手作楼层（单层目标、无强化模块）。
 - `ModuleId = 'stabilizer' | 'pulse' | 'greedy' | 'hunter' | 'buffer'`；模块元数据、确定性三选一与效果计算集中在 `core/modules.ts`。
@@ -77,7 +77,7 @@ flowchart LR
 - 玩家形态只会在**有效行动**后翻转；被阻挡的行动不消耗回合、不消耗翻转次数、不改变状态引用。
 - `player.flips` 每层从 `startFlipsFor(state.modules)` 开始（基础 `BALANCE.startFlips` = 3，每个脉冲电容 +1），原地翻转 −1，最小为 0。
 - 玩家完整度上限为 `maxIntegrityFor(state.modules)`（基础 4，每个稳压器 +1）；每层清除后的治疗以新上限为封顶。
-- 模块选择只在层间发生：`advanceFloor(state, moduleChoice?)` 只接受 `rollModuleChoices(state.seed, state.floorNumber)` 给出的三个模块之一；未提供的选项被忽略，每日终层不产生选择。`bufferUsed` 在每次进入新层时重置为 `false`。
+- 模块选择只在层间发生：`advanceFloor(state, moduleChoice?)` 只接受 `rollModuleChoices(state.seed, state.floorNumber)` 给出的三个模块之一；未提供的选项被忽略，每日终层不产生选择。`bufferUsed` 在每次进入新层时重置为 0。
 - 棋盘是棋盘染色网格且每次移动必翻转形态，因此只有「原地翻转」能改变玩家相对于格色的相位——这正是翻转次数成为资源的原因。
 - 出口只有在 `remainingShards === 0` 时打开；`floorClear` 只在「出口已开且玩家踏入」时进入。
 - 相位传送门单向成对：落点（移动或原地翻转）的形态与入口的 `parity` 相同时，玩家立刻被移到同 `pairId` 的出口格；形态不变、不额外消耗步数。形态不同则停在入口格上（入口格等同普通地板），之后原地翻转凑成同号也能开启。出口格是安全落点，不再反向传送；若出口格被敌人占据（例如故障体走入），传送取消、玩家留在入口格。传送门不阻挡哨兵视线，故障体与分裂体可以正常经过/落在传送门格上（分裂体子体不会生在传送门格）。
@@ -91,7 +91,7 @@ flowchart LR
 2. **玩家阶段**：新形态 `nextParity = 1 - parity`。方向行动先处理击破（同形态走入敌人 → 移除、`kills+1`、故障体 `+killValueFor(modules)`、哨兵 `+sentinelKillValueFor(modules)`、分裂体 `+splitterKillValueFor(modules)`；基础分 40 / 50 / 60，每个猎手协议 +20），再移动；`wait` 扣 1 次翻转。`steps` 与 `turn` 递增，产生 `move` / `wait` 事件。
    - **分裂体分裂**：击破分裂体并完成移动后，按固定方向顺序 `CARDINALS`（上、右、下、左）检查其相邻格，取前两个可落脚格（非 `wall / void / gate / exit`、无其他敌人、非玩家当前位置；玩家刚离开的旧格此时已空出，可使用），依次生成形态 0、形态 1 的故障体，`id` 从 `max(3000, 现有最大 id) + 1` 递增；可用格不足 2 个时按顺序尽量生成，0 个则直接湮灭。随后产生 `enemiesSpawned` 事件（含 `from` 与实际 `spawned` 列表）。
 3. **落点图块**：按新形态结算。
-   - 干扰区同号：经统一伤害函数 `applyDamage` 结算。若拥有缓冲核心且本层尚未触发，第一次伤害被完全吸收（消耗 `bufferUsed`，产生 `absorbed`）并将完整度损失压低到 0；否则完整度 −1，产生 `hurt`；归零则立即 `gameOver` 并返回（不再有敌人阶段）。
+   - 干扰区同号：经统一伤害函数 `applyDamage` 结算。若拥有缓冲核心且本层已消耗次数 `bufferUsed` 小于缓冲核心数量，本次伤害被完全吸收（`bufferUsed` +1，产生 `absorbed`）并将完整度损失压低到 0——叠加 N 个缓冲核心每层可吸收 N 次伤害；额度用尽后完整度 −1，产生 `hurt`；归零则立即 `gameOver` 并返回（不再有敌人阶段）。
    - 电容格同号且未充能：充能、`+20`，产生 `charge`。
    - 相位传送门入口且新形态与入口 `parity` 相同：若同 `pairId` 的出口格没有敌人，移动玩家到出口格并产生 `teleport` 事件（含 `from`、`to`、`parity`、`pairId`）；出口缺失或被占时保持原位。随后继续按最终所在格结算拾取与出口检查。
 4. **拾取**：校验位 `+50`、剩余数减一；归零时打开出口并产生 `exitOpen`。数据核 `+moteValueFor(modules)`（基础 25，每个数据贪婪 +10）。
@@ -100,7 +100,7 @@ flowchart LR
    - **分裂体**：不移动也不攻击，直接跳过。
    - **哨兵**：不移动。若哨兵形态 === 玩家当前形态，且 `hasLineOfSight(floor, 哨兵, 玩家)`（同行或同列，中间无墙 / void / 闸门；目标格不阻挡）→ 走 `applyDamage(next, 'sentinel')`；否则无事发生。
    - **故障体**：对每个存活故障体做 BFS（墙、`gate` 阻挡；玩家所在格始终视为可达目标，其他敌人视为占位）。
-   - 路径长度为 1（相邻）：若故障体形态 === 玩家当前形态 → 走 `applyDamage(next, 'glitch')`（缓冲核心同样吸收本层第一次伤害，否则玩家 −1 完整度，归零则 `gameOver`）；否则 `enemyFizzle`。
+   - 路径长度为 1（相邻）：若故障体形态 === 玩家当前形态 → 走 `applyDamage(next, 'glitch')`（缓冲核心同样按剩余吸收次数吸收本次伤害，否则玩家 −1 完整度，归零则 `gameOver`）；否则 `enemyFizzle`。
    - 路径长度 > 1：沿路径走一步，产生 `enemyMove`。
    - 路径不存在：原地不动。
 7. 返回 `{ state, events }`。`state` 是深拷贝，输入状态永不被修改；通过校验的行动会在落点结算前追加到 `next.actions`（因此致命一击与清层的那一手也会被记录）。
@@ -109,12 +109,12 @@ flowchart LR
 
 - 若达到 `targetFloors`（每日模式第 6 层）：阶段变为 `won`，加 `100 × 剩余完整度`，产生 `win`；此分支忽略 `moduleChoice`，也不追加 `modulePicks`。
 - 否则若提供 `moduleChoice` 且它属于本层 `rollModuleChoices(seed, floorNumber)` 的结果，则追加到 `next.modules`（同类可叠加）；随后向 `next.modulePicks` 追加本次实际生效的模块（未提供或不在候选中记 `null`）。
-- 生成下一层（`buildFloorFor(mode, seed, floorNumber)`）：每日 / 自由模式经 `resolveFloor` 取层（第 1–2 层为 `tutorialFloorFor` 的固定教学图，第 3 层起调用 `generateFloor(seed, floorNumber)`；试炼模式的非首层兜底路径直接调用 `generateFloor`）；随后继承完整度并恢复 1 点（不超过 `maxIntegrityFor(modules)`），翻转次数设为 `startFlipsFor(modules)`，完整度上限为 `maxIntegrityFor(modules)`，玩家形态重置为 0，`bufferUsed` 重置为 `false`，累计可用校验位/数据核总数。`createRun` 同样使用 `buildFloorFor(mode, seed, 1)`，因此每日与自由模式的第 1 扇区始终是同一张教学图。
+- 生成下一层（`buildFloorFor(mode, seed, floorNumber)`）：每日 / 自由模式经 `resolveFloor` 取层（第 1–2 层为 `tutorialFloorFor` 的固定教学图，第 3 层起调用 `generateFloor(seed, floorNumber)`；试炼模式的非首层兜底路径直接调用 `generateFloor`）；随后继承完整度并恢复 1 点（不超过 `maxIntegrityFor(modules)`），翻转次数设为 `startFlipsFor(modules)`，完整度上限为 `maxIntegrityFor(modules)`，玩家形态重置为 0，`bufferUsed` 重置为 0，累计可用校验位/数据核总数。`createRun` 同样使用 `buildFloorFor(mode, seed, 1)`，因此每日与自由模式的第 1 扇区始终是同一张教学图。
 
 ### 强化模块（`core/modules.ts`）
 
 - `rollModuleChoices(seed, floorNumber)` 以 `deriveSeed(seed, "modules:<floorNumber>")` 建立独立 RNG，洗牌 `MODULE_IDS` 后取 `BALANCE.modules.choicesPerFloor`（3）个，因此清层后给出的三选一完全由种子与当前层号决定。
-- 模块效果全部由纯函数计算，数值集中在 `BALANCE.modules`：稳压器（`maxIntegrityFor`）、脉冲电容（`startFlipsFor`）、数据贪婪（`moteValueFor`）、猎手协议（`killValueFor`）、缓冲核心（规则层 `absorbDamage`，每层首次伤害按层数降低，最低 0）。
+- 模块效果全部由纯函数计算，数值集中在 `BALANCE.modules`：稳压器（`maxIntegrityFor`）、脉冲电容（`startFlipsFor`）、数据贪婪（`moteValueFor`）、猎手协议（`killValueFor`）、缓冲核心（规则层 `absorbDamage`：每层可吸收次数等于缓冲核心数量，`bufferUsed` 每次触发 +1，伤害按 `1 − 数量 × bufferDamageReduction` 降至最低 0，因此一枚即可完全吸收一次，叠加 N 枚每层可吸收 N 次）。
 - 求解器与生成器仍只按基础数值校验可解性（额外强化只会让关卡更容易），因此生成器质量红线不依赖模块状态。
 - `formatModuleList(modules)` 负责把已选模块（含叠加次数）格式化为界面与分享文本使用的文案。
 
@@ -273,11 +273,11 @@ flowchart LR
 - `tests/solver.test.ts`：寻路、故障体阻挡、伤害预算、翻转次数上限、相位传送门（仅同号开启、原地翻转开启、出口被敌人占据时取消、无配对出口时按普通地板）、压力板与联动闸门（先踩压力板开启闸门、绕路踩板、两组编号相互独立、初始开启闸门与初始按下压力板）。
 - `tests/generator.test.ts`：参数随深度增长（含传送门对数与压力板组数）、确定性、结构约束（含传送门成对、形态号与间隔；每组 1 块压力板 + 2 扇同编号联动闸门且初始未按下 / 关闭）、5 个种子 × 8 层可解性、30 个种子 × 6 层「零兜底」质量测试、每日 / 自由模式前两层固定教学图且第 3 层起按种子生成。
 - `tests/modules.test.ts`：三选一确定性、选项不重复且随种子/层变化、模块元数据、效果叠加、展示格式。
-- `tests/rules.test.ts`：移动/翻转/阻挡、闸门、干扰区与死亡、电容一次性、相位传送门（同号传送且只翻转一次、错号停在入口、原地翻转开启、按对配对、出口被占取消、无出口按普通格、分裂体不在传送门格生成）、校验位与出口锁、故障体击破/反击/抵消/移动/被闸门阻挡、哨兵（视线判定、同行/同列射击、墙与闸门遮挡、斜向不命中、同号击破 +50、猎手加成、缓冲核心吸收）、分裂体（固定不动与错号阻挡、按上/右/下/左顺序分裂为先 0 后 1 两只故障体、新分裂故障体当回合不行动、旧格可作分裂位、无空格湮灭、单空格只生成一只、跳过墙 / 闸门 / 出口、猎手加成）、压力板与联动闸门（关闭拦路且阻挡视线、`blocked` 原因为 `shutter`、落入或原地翻转按下压力板并开启同编号全部闸门、预览 `pressesPlate` / `opensLinkId`、已按下不重复触发、无对应闸门时开启列表为空、哨兵视线与射击、故障体寻路、分裂体不生成在联动闸门上）、预览、层间推进与每日胜利，以及层间模块（记录合法选项、忽略未提供选项与终层选择、五类效果与叠加、缓冲吸收与防致命一击、跨层重置）。`tests/helpers.ts` 提供 ASCII 地图 DSL（`# . S E 0 1 x y c d a m g h s t p q 2 3 4 5 L M K N k n`，`s/t` 为形态 0/1 哨兵，`p/q` 为形态 0/1 分裂体，`2/3` 与 `4/5` 为第 1/2 对传送门入口 / 出口，`L/M` 为编号 1/2 压力板，`K/N` 为关闭、`k/n` 为开启的编号 1/2 联动闸门）。
+- `tests/rules.test.ts`：移动/翻转/阻挡、闸门、干扰区与死亡、电容一次性、相位传送门（同号传送且只翻转一次、错号停在入口、原地翻转开启、按对配对、出口被占取消、无出口按普通格、分裂体不在传送门格生成）、校验位与出口锁、故障体击破/反击/抵消/移动/被闸门阻挡、哨兵（视线判定、同行/同列射击、墙与闸门遮挡、斜向不命中、同号击破 +50、猎手加成、缓冲核心吸收）、分裂体（固定不动与错号阻挡、按上/右/下/左顺序分裂为先 0 后 1 两只故障体、新分裂故障体当回合不行动、旧格可作分裂位、无空格湮灭、单空格只生成一只、跳过墙 / 闸门 / 出口、猎手加成）、压力板与联动闸门（关闭拦路且阻挡视线、`blocked` 原因为 `shutter`、落入或原地翻转按下压力板并开启同编号全部闸门、预览 `pressesPlate` / `opensLinkId`、已按下不重复触发、无对应闸门时开启列表为空、哨兵视线与射击、故障体寻路、分裂体不生成在联动闸门上）、预览、层间推进与每日胜利，以及层间模块（记录合法选项、忽略未提供选项与终层选择、五类效果与叠加、缓冲吸收与防致命一击、叠加缓冲每层多次吸收（2 枚吸收前两次伤害、第三次正常受伤）、跨层重置）。`tests/helpers.ts` 提供 ASCII 地图 DSL（`# . S E 0 1 x y c d a m g h s t p q 2 3 4 5 L M K N k n`，`s/t` 为形态 0/1 哨兵，`p/q` 为形态 0/1 分裂体，`2/3` 与 `4/5` 为第 1/2 对传送门入口 / 出口，`L/M` 为编号 1/2 压力板，`K/N` 为关闭、`k/n` 为开启的编号 1/2 联动闸门）。
 - `tests/progress.test.ts`：自由/每日成绩合并、连胜与断签、最佳分保护、30 天裁剪、损坏存档归一化、设置项默认值（含 `ambient`）与非法值回退、成就进度字段（`totalKills` / `bestFreeFloor` 取整与回退、成就白名单过滤去重、旧存档兼容）。
 - `tests/storage.test.ts`：存档与续玩快照的读写往返、清除、损坏 JSON 回退、局部字段归一化、存储抛错时不崩溃。
 - `tests/rating.test.ts`：步数预算、仅对通关每日返回评级、S/A/B/C 各档边界（完整度、数据核比例、步数）、稳压器扩展完整度上限、得分拆解文本、每层评价与无数据核楼层。
-- `tests/resume.test.ts`：真实自由 / 每日快照的 JSON 往返与行为一致性、`floorClear` 快照（含模块与楼层记录）、操作日志与 `modulePicks` 往返、旧快照缺少回放字段时补空数组、传送门图块快照往返与非法 `role` / `pairId` / 缺失入口形态号拒绝、压力板与联动闸门快照往返及非法 `linkId` / `pressed` / `open` 拒绝、拒绝非对象 / 版本 / 模式 / 日期 / 阶段 / 计数 / 模块 / 图块 / 玩家 / 敌人 / 物品 / 出口 / 非法 `actions` 与 `modulePicks` 等字段，以及 `isResumable` 的同日、隔日与已结束规则。
+- `tests/resume.test.ts`：真实自由 / 每日快照的 JSON 往返与行为一致性、`floorClear` 快照（含模块与楼层记录）、操作日志与 `modulePicks` 往返、旧快照缺少回放字段时补空数组、传送门图块快照往返与非法 `role` / `pairId` / 缺失入口形态号拒绝、压力板与联动闸门快照往返及非法 `linkId` / `pressed` / `open` 拒绝、缓冲吸收次数往返与旧布尔快照归一化（`true` → 1 / `false` → 0）、拒绝非对象 / 版本 / 模式 / 日期 / 阶段 / 计数 / 模块 / 图块 / 玩家 / 敌人 / 物品 / 出口 / 非法 `actions` 与 `modulePicks` 等字段，以及 `isResumable` 的同日、隔日与已结束规则。
 - `tests/replay.test.ts`：操作日志按顺序记录被接受的动作并跳过被阻挡的尝试、记录清层与致命一击的那一手、`advanceFloor` 记录有效 / 无效 / 未提供的模块选择且终层不追加、完整每日通关逐帧重放与终态深度一致且不修改源状态、失败局重放至 `gameOver` 帧、自由模式进行中重放、跳过已失效动作并忽略结束后多余动作、`formatReplayFrame` 的全部文案分支；通关 / 失败局的铺路复用 `e2e/helpers.ts` 中考虑敌人动态的 A* 规划器与 BFS 速死规划器（不再依赖静态求解器碰运气）。
 - `tests/share.test.ts`：各阶段清除层数、每日 / 自由模式战绩分享文本与种子码、评级与每层评价行（未通关 / 自由模式不出现）、已装配模块行。
 - `tests/simulate.test.ts`：确定性、早期楼层 100% 可解且 0 兜底、第 1–2 层为固定教学图的实际配置（内墙 / 闸门 / 干扰格 / 电容 / 校验位 / 数据核 / 步数 / 原地翻转）、第 3 层起按层平均配置（闸门 / 传送门 / 压力板 / 故障体 / 哨兵 / 分裂体 / 校验位）与深层分裂体均值、参数钳制、Markdown 报告结构（含教学层说明、传送门与压力板列）与行数（describe 级超时 30s）。
@@ -290,7 +290,7 @@ flowchart LR
 - `tests/tutorial.test.ts`：两张教学图的元数据与 9×9 结构、每次构建返回全新确定性楼层、第 1 层闸门 + 干扰区（无敌人）与第 2 层闸门 + 干扰区 + 故障体、零失血可解且第 2 层最优路径需要原地翻转、按真实规则与敌人动态均可无伤通关、`resolveFloor` 前两层返回教学图且第 3 层起与 `generateFloor` 一致、每日 / 自由模式第 1–2 层被教学图替换且第 3 层起与 `generateFloor(seed, 3)` 一致、试炼模式不受影响。
 - `tests/trials.test.ts`：试炼元数据唯一 / 查询 / 索引（`targetFloorsFor('trial') === 1`）、地图解析的确定性结构、全部图块字符解析与非法地图（过小 / 行宽不一 / 未知字符 / 缺起点 / 缺出口 / 无校验位）报错、第 6 张「回声哨廊」的 9×9 结构 / 哨兵与分裂体配置 / 3 扇闸门 / 击破分裂体后受闸门限制只裂变 1 个故障体 / 零伤 2 击杀通关、`createRun` 试炼字段与非法 `trialId` 回退、`runTheme` 与 `trialFlipsUsed`、6 张试炼按真实规则规划均可通关、试炼回放文案、失败局重放与分享文本、`applyRunResult` 仅通关记录并保留最小步数 / 翻转、`normalizeSave` 对 `trials` 字段白名单过滤与旧存档兼容、试炼续玩快照往返与非法 `mode / trialId / dayKey / targetFloors` 拒绝、旧自由快照缺 `trialId` 兼容、试炼通关不解锁 `first-stable` / `grade-s`。
 
-当前共 **217 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**`、`src/content/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（E6 完成后实测语句 94.27%、分支 89.99%、函数 96.82%、行 97.13%）。
+当前共 **219 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**`、`src/content/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（A7 完成后实测语句 94.28%、分支 90.02%、函数 96.82%、行 97.13%）。
 
 ### E2E（Playwright）
 
@@ -323,7 +323,7 @@ CI（`.github/workflows/ci.yml`）把 `lint`（格式 + ESLint + 类型）、`un
 
 ### 局间强化 / 模块
 
-已实现（见 4.1「强化模块」）：`RunState` 持有 `modules: ModuleId[]` 与 `bufferUsed`，`balance.ts` 集中数值，`core/modules.ts` 提供 `MODULES`、`rollModuleChoices` 与各效果函数，`advanceFloor` 接受可选的层间选择，`solver/generator` 仍按基础值验证可解性，UI 在 `floorClear` 与下一层之间插入三选一面板。新增模块时：
+已实现（见 4.1「强化模块」）：`RunState` 持有 `modules: ModuleId[]` 与 `bufferUsed`（本层已消耗的缓冲吸收次数），`balance.ts` 集中数值，`core/modules.ts` 提供 `MODULES`、`rollModuleChoices` 与各效果函数，`advanceFloor` 接受可选的层间选择，`solver/generator` 仍按基础值验证可解性，UI 在 `floorClear` 与下一层之间插入三选一面板。新增模块时：
 
 1. `types.ts` 的 `ModuleId` 增加 id；`balance.ts` 的 `BALANCE.modules` 增加对应数值。
 2. `core/modules.ts`：在 `MODULE_IDS`、`MODULES` 与相应效果函数中加入新模块（须为纯函数，读取 `modules` 数组）。

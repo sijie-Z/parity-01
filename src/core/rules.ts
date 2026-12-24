@@ -149,7 +149,7 @@ export function createRun(options: CreateRunOptions): RunState {
     floor,
     phase: 'playing',
     modules: [],
-    bufferUsed: false,
+    bufferUsed: 0,
     floorLog: [],
     actions: [],
     modulePicks: [],
@@ -268,8 +268,8 @@ export function getValidDirections(state: RunState): Direction[] {
 
 function absorbDamage(next: RunState): number {
   const buffer = countModule(next.modules, 'buffer');
-  if (buffer === 0 || next.bufferUsed) return 1;
-  next.bufferUsed = true;
+  if (buffer === 0 || next.bufferUsed >= buffer) return 1;
+  next.bufferUsed += 1;
   return Math.max(0, 1 - buffer * BALANCE.modules.bufferDamageReduction);
 }
 
@@ -584,7 +584,7 @@ export function advanceFloor(state: RunState, moduleChoice?: ModuleId): Transiti
   next.floorNumber = nextFloorNumber;
   next.floor = newFloor;
   next.phase = 'playing';
-  next.bufferUsed = false;
+  next.bufferUsed = 0;
   next.modulePicks.push(picked);
   next.shardsAvailable += newFloor.shardsTotal;
   next.motesAvailable += newFloor.motesTotal;
