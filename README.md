@@ -135,7 +135,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 - 自由回路与试炼始终可续；每日回路只在**当天**可续（隔天的每日存档会被丢弃）。
 - 完成本局、在结算后返回标题，或在确认框中「退出本局」，都会清除续玩存档。
-- 读取时会经过 `normalizeRunState` 的逐字段校验，损坏或结构不合法的数据安全回退为「没有可继续的回路」；旧版本快照缺少的回放日志字段会自动补为空数组。
+- 读取时会经过 `normalizeRunState` 的逐字段校验（含敌人 / 物品落点、重复位置、总数一致性与安全整数边界），损坏或结构不合法的数据安全回退为「没有可继续的回路」；旧版本快照缺少的回放日志字段会自动补为空数组，旧布尔缓冲记录归一化为 0 / 1。
 
 ### 回放
 
@@ -206,7 +206,7 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（219 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（220 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%

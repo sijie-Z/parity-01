@@ -64,7 +64,7 @@ flowchart LR
 - `ModuleId = 'stabilizer' | 'pulse' | 'greedy' | 'hunter' | 'buffer'`；模块元数据、确定性三选一与效果计算集中在 `core/modules.ts`。
 - `content/strings.ts`：纯数据与纯函数的多语言模块（不依赖 DOM）——`Language = 'zh' | 'en'`、`LanguagePreference = 'auto' | Language`、`STRINGS` 字典（按页面 / 功能分组）与 `t(lang, key, vars?)`（`{name}` 占位符插值）；`resolveLanguage(pref, languages)` 在 `auto` 时取浏览器首选语言（`zh*` → `zh`，其余 → `en`，空列表 → `zh`）；`htmlLang`、`nextLanguage`、`localized(lang, zh, en)`、`isLanguagePreference`。双语内容字段：`TrialDef` 带 `nameEn / briefEn`、`AchievementDef` 带 `nameEn / descriptionEn`、`ModuleDef` 带 `nameEn / descriptionEn`（`formatModuleList(modules, lang = 'zh')` 按语言输出模块名与 `未装配 / None`）、`TutorialDef` 带 `titleEn / briefEn`、`SectorTheme` 带 `nameEn`；中文 `name / brief / description` 仍为默认字段（既有调用与测试不变）；`core/daily.ts` 的 `formatMonthDay(dayKey, lang = 'zh')` / `formatDayLabel(dayKey, lang = 'zh')` 在英文下输出 `Dec` / `Dec 19`；`core/rating.ts` 的 `formatGradeDetail(rating, lang = 'zh')`、`core/replay.ts` 的 `formatReplayFrame(frame, lang = 'zh')`、`ui/share.ts` 的 `buildShareText(state, lang = 'zh')` 与 `Renderer.setLanguage(lang)` 全部接受可选语言（默认中文，既有调用与测试不变），`formatModuleList` 同步接收 `lang`。**C3 范围（已全部完成）**：顶栏、标题页（含实时演示文案）、帮助页、设置 / 确认弹窗、游戏界面、结算页（标题 / 副标题 / 评级 / 层芯片 / 新成就 / 试炼记录 / 统计 / 按钮 / 复制提示）、回放控制条与逐帧步骤、分享文本、评级拆解与渲染器浮字（`fx.*`）均为双语；`strings.ts` 字典已扩展至约 340 个键。
 - `Grade = 'S' | 'A' | 'B' | 'C'`；每日评级、每层评价与步数预算集中在 `core/rating.ts`（纯函数，不依赖 UI）。
-- `core/resume.ts`：`normalizeRunState(raw)` 对 JSON 解析后的整局快照做逐字段校验（版本、模式与日期 / 试炼编号、计数、模块、楼层记录、操作日志 `actions` 与 `modulePicks`、棋盘尺寸与图块、玩家、敌人、物品、出口、阶段必须是 `playing | floorClear`），返回 `RunState` 或 `null`；旧快照缺少 `actions` / `modulePicks` 时补为空数组，缺少 `trialId` 时补 `null`；`trial` 模式要求 `trialId` 为合法 `TrialId`、`dayKey` 为 `null` 且 `targetFloors === 1`，`daily` 模式要求 `trialId` 为 `null`。`isResumable(state, today)` 判定可续条件（自由模式与试炼始终可续，每日模式仅当天，且未结束）。
+- `core/resume.ts`：`normalizeRunState(raw)` 对 JSON 解析后的整局快照做逐字段校验（版本、模式与日期 / 试炼编号、计数、模块、楼层记录、操作日志 `actions` 与 `modulePicks`、棋盘尺寸与图块、玩家、敌人、物品、出口、阶段必须是 `playing | floorClear`），返回 `RunState` 或 `null`；全部整数使用 `Number.isSafeInteger` 安全整数边界，敌人 / 物品 id 必须为正安全整数且位置唯一。落点校验：玩家不可站在关闭联动闸门上；敌人不可与玩家重叠，也不可落在墙 / void / 闸门 / 关闭联动闸门上（故障体可经过或停在出口格）；物品只可位于地面格，未收集物品不可与玩家重叠（已收集物品可留在玩家脚下）；`exitOpen` 为真时所有校验位必须已收集；`floor.shardsTotal` / `motesTotal` / `capacitorsTotal` 必须与棋盘实际数量一致。旧快照缺少 `actions` / `modulePicks` 时补为空数组，缺少 `trialId` 时补 `null`，旧布尔 `bufferUsed` 归一化为 0 / 1；`trial` 模式要求 `trialId` 为合法 `TrialId`、`dayKey` 为 `null` 且 `targetFloors === 1`，`daily` 模式要求 `trialId` 为 `null`。`isResumable(state, today)` 判定可续条件（自由模式与试炼始终可续，每日模式仅当天，且未结束）。
 - `core/replay.ts`：`replayRun(source)` 只读重建整局——从 `source.mode / seed / dayKey / trialId` 调 `createRun`，按 `source.actions` 依次 `applyAction`，每当状态进入 `floorClear` 就按 `source.modulePicks[floorNumber - 1]` 调 `advanceFloor`（结束所有动作后继续推进终层直到 `won`），返回 `ReplayFrame[]`（`kind: 'start' | 'action' | 'advance'`、`action`、`module`、`state`、`events`）；被记录但已无法执行的动作会被跳过，结束后多余的动作被忽略。`formatReplayFrame(frame, lang = 'zh')` 输出回放控制条使用的步骤说明（试炼有专用文案；英文下动作 / 扇区 / 模块名均本地化）。全过程不修改源状态、不读写存档。
 - `Action = 'up' | 'down' | 'left' | 'right' | 'wait'`。
 - `GameEvent`：`move`、`teleport`、`wait`、`blocked`、`shard`、`mote`、`charge`、`exitOpen`、`hurt`、`absorbed`、`enemyKilled`、`enemiesSpawned`、`enemyFizzle`、`enemyMove`、`exitLocked`、`floorClear`、`win`、`gameOver`。
@@ -262,7 +262,7 @@ flowchart LR
 ### 续玩快照（`parity01.run.v1`）
 
 - `save/storage.ts` 同时导出 `loadRun` / `persistRun` / `clearRun`（键 `parity01.run.v1`），每次行动、清层与 `advanceFloor` 之后由 `App.persistActiveRun()` 覆盖写入当前 `RunState`（JSON）；`gameOver / won`、进入结算、确认退出时清除。每次写入都同步完成，状态 JSON 只有几 KB；不保留历史多局。
-- 读取时经 `normalizeRunState` 校验，任一字段不合法、JSON 损坏或 `localStorage` 不可用都返回 `null`，标题页按「没有可继续的回路」处理。
+- 读取时经 `normalizeRunState` 校验，任一字段不合法（含敌人 / 物品落点、重复位置、总数不一致、超出安全整数范围）、JSON 损坏或 `localStorage` 不可用都返回 `null`，标题页按「没有可继续的回路」处理（不显示继续卡片，也不会恢复该快照）。
 - 续玩条件由 `isResumable(state, today)` 决定：阶段必须为 `playing` 或 `floorClear`；自由模式与试炼始终可续；每日模式仅当 `state.dayKey === today`。
 - 清层后刷新不会丢失已获得的分数与 `floorLog`：快照阶段为 `floorClear`，恢复后重新打开清层 / 模块选择面板（模块选项由 `seed + floorNumber` 确定性给出）。
 
@@ -277,7 +277,7 @@ flowchart LR
 - `tests/progress.test.ts`：自由/每日成绩合并、连胜与断签、最佳分保护、30 天裁剪、损坏存档归一化、设置项默认值（含 `ambient`）与非法值回退、成就进度字段（`totalKills` / `bestFreeFloor` 取整与回退、成就白名单过滤去重、旧存档兼容）。
 - `tests/storage.test.ts`：存档与续玩快照的读写往返、清除、损坏 JSON 回退、局部字段归一化、存储抛错时不崩溃。
 - `tests/rating.test.ts`：步数预算、仅对通关每日返回评级、S/A/B/C 各档边界（完整度、数据核比例、步数）、稳压器扩展完整度上限、得分拆解文本、每层评价与无数据核楼层。
-- `tests/resume.test.ts`：真实自由 / 每日快照的 JSON 往返与行为一致性、`floorClear` 快照（含模块与楼层记录）、操作日志与 `modulePicks` 往返、旧快照缺少回放字段时补空数组、传送门图块快照往返与非法 `role` / `pairId` / 缺失入口形态号拒绝、压力板与联动闸门快照往返及非法 `linkId` / `pressed` / `open` 拒绝、缓冲吸收次数往返与旧布尔快照归一化（`true` → 1 / `false` → 0）、拒绝非对象 / 版本 / 模式 / 日期 / 阶段 / 计数 / 模块 / 图块 / 玩家 / 敌人 / 物品 / 出口 / 非法 `actions` 与 `modulePicks` 等字段，以及 `isResumable` 的同日、隔日与已结束规则。
+- `tests/resume.test.ts`：真实自由 / 每日快照的 JSON 往返与行为一致性、`floorClear` 快照（含模块与楼层记录）、操作日志与 `modulePicks` 往返、旧快照缺少回放字段时补空数组、传送门图块快照往返与非法 `role` / `pairId` / 缺失入口形态号拒绝、压力板与联动闸门快照往返及非法 `linkId` / `pressed` / `open` 拒绝、缓冲吸收次数往返与旧布尔快照归一化（`true` → 1 / `false` → 0）、拒绝非对象 / 版本 / 模式 / 日期 / 阶段 / 计数 / 模块 / 图块 / 玩家 / 敌人 / 物品 / 出口 / 非法 `actions` 与 `modulePicks` 等字段、敌人与物品落点 / 重复位置 / 玩家重叠 / 总数一致性 / 出口开启与安全整数边界（含敌人可停在出口、已收集物品可留在玩家脚下的合法例外），以及 `isResumable` 的同日、隔日与已结束规则。
 - `tests/replay.test.ts`：操作日志按顺序记录被接受的动作并跳过被阻挡的尝试、记录清层与致命一击的那一手、`advanceFloor` 记录有效 / 无效 / 未提供的模块选择且终层不追加、完整每日通关逐帧重放与终态深度一致且不修改源状态、失败局重放至 `gameOver` 帧、自由模式进行中重放、跳过已失效动作并忽略结束后多余动作、`formatReplayFrame` 的全部文案分支；通关 / 失败局的铺路复用 `e2e/helpers.ts` 中考虑敌人动态的 A* 规划器与 BFS 速死规划器（不再依赖静态求解器碰运气）。
 - `tests/share.test.ts`：各阶段清除层数、每日 / 自由模式战绩分享文本与种子码、评级与每层评价行（未通关 / 自由模式不出现）、已装配模块行。
 - `tests/simulate.test.ts`：确定性、早期楼层 100% 可解且 0 兜底、第 1–2 层为固定教学图的实际配置（内墙 / 闸门 / 干扰格 / 电容 / 校验位 / 数据核 / 步数 / 原地翻转）、第 3 层起按层平均配置（闸门 / 传送门 / 压力板 / 故障体 / 哨兵 / 分裂体 / 校验位）与深层分裂体均值、参数钳制、Markdown 报告结构（含教学层说明、传送门与压力板列）与行数（describe 级超时 30s）。
@@ -290,7 +290,7 @@ flowchart LR
 - `tests/tutorial.test.ts`：两张教学图的元数据与 9×9 结构、每次构建返回全新确定性楼层、第 1 层闸门 + 干扰区（无敌人）与第 2 层闸门 + 干扰区 + 故障体、零失血可解且第 2 层最优路径需要原地翻转、按真实规则与敌人动态均可无伤通关、`resolveFloor` 前两层返回教学图且第 3 层起与 `generateFloor` 一致、每日 / 自由模式第 1–2 层被教学图替换且第 3 层起与 `generateFloor(seed, 3)` 一致、试炼模式不受影响。
 - `tests/trials.test.ts`：试炼元数据唯一 / 查询 / 索引（`targetFloorsFor('trial') === 1`）、地图解析的确定性结构、全部图块字符解析与非法地图（过小 / 行宽不一 / 未知字符 / 缺起点 / 缺出口 / 无校验位）报错、第 6 张「回声哨廊」的 9×9 结构 / 哨兵与分裂体配置 / 3 扇闸门 / 击破分裂体后受闸门限制只裂变 1 个故障体 / 零伤 2 击杀通关、`createRun` 试炼字段与非法 `trialId` 回退、`runTheme` 与 `trialFlipsUsed`、6 张试炼按真实规则规划均可通关、试炼回放文案、失败局重放与分享文本、`applyRunResult` 仅通关记录并保留最小步数 / 翻转、`normalizeSave` 对 `trials` 字段白名单过滤与旧存档兼容、试炼续玩快照往返与非法 `mode / trialId / dayKey / targetFloors` 拒绝、旧自由快照缺 `trialId` 兼容、试炼通关不解锁 `first-stable` / `grade-s`。
 
-当前共 **219 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**`、`src/content/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（A7 完成后实测语句 94.28%、分支 90.02%、函数 96.82%、行 97.13%）。
+当前共 **220 项单元测试**，覆盖率门槛写在 `vite.config.ts`：包含 `src/core/**`（不含纯类型文件）、`src/save/**`、`src/content/**` 与 `src/ui/share.ts`，要求语句 / 函数 / 行 ≥ 90%、分支 ≥ 85%（D8 完成后实测语句 94.39%、分支 90.29%、函数 96.85%、行 97.19%）。
 
 ### E2E（Playwright）
 
