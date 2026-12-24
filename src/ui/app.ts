@@ -264,6 +264,9 @@ export class App {
         onSpace: () => this.handleSpace(),
         onEnter: () => this.handleEnter(),
         onEscape: () => this.handleEscape(),
+        onHelp: () => this.handleHelpShortcut(),
+        onReplay: () => this.handleReplayShortcut(),
+        onJump: (edge) => this.handleReplayJump(edge),
         onTap: () => this.handleTap(),
         onActivity: () => {
           this.unlockAudio();
@@ -1519,6 +1522,23 @@ export class App {
       return;
     }
     if (this.screen === 'game' && this.state?.phase === 'playing') this.handleAction('wait');
+  }
+
+  private handleHelpShortcut(): void {
+    if (this.confirmDialog.open || this.settingsDialog.open) return;
+    this.handleHelpButton();
+  }
+
+  private handleReplayShortcut(): void {
+    if (this.confirmDialog.open || this.screen !== 'result' || this.replay) return;
+    this.startReplay();
+  }
+
+  private handleReplayJump(edge: 'start' | 'end'): boolean {
+    const replay = this.replay;
+    if (!replay) return false;
+    this.scrubReplay(edge === 'start' ? 0 : replay.frames.length - 1);
+    return true;
   }
 
   private handleEscape(): void {

@@ -6,6 +6,7 @@
 
 ### Added
 
+- **帮助 / 回放快捷键（路线图 C8）**：新增全局快捷键 `?`（`Shift+/`）与 `H` 打开 / 关闭帮助（标题、游戏、回放、结算与帮助页通用；输入框聚焦与对话框打开时不触发）；结算页按 `R` 进入只读回放；回放中新增 `Home` / `End` 跳到首帧 / 末帧。`ui/input.ts` 新增 `onHelp` / `onReplay` / `onJump` 处理器，`App` 对应 `handleHelpShortcut` / `handleReplayShortcut` / `handleReplayJump`；帮助页「操作」与「回放」说明中英文同步（`help.controls.keysHtml` / `replayHtml`）并更新 `index.html` 静态回退文本。新增桌面 E2E「toggles help with ? / H and drives replay from the keyboard」（E2E 共 **22 项**）；`play.html` 252.6 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
 - **第六张试炼「回声哨廊」（路线图 E6）**：新增 9×9 手作试炼 `echo`（回声哨廊 / Echo Watch，熔金 COPPER 主题，固定种子 7106，2 枚校验位、3 扇闸门、3 个哨兵 `s` / `t` 与 1 个分裂体 `q`）。最短通关路线 12 步（0 翻转、0 失血、击破 2）：集齐校验位后穿过 `q` 与闸门 0，依次击破分裂体与哨兵 `t`；分裂体右侧被闸门挡住，只沿左侧裂变出 1 个形态 0 的故障体，追赶不及；经闸门 1 绕行右侧走廊的备选路线（16 步）会被哨兵视线惩罚，静态求解仍可零失血绕过所有敌人。标题页试炼卡片网格改为桌面 3 列 × 2 行 / ≤600px 2 列 × 3 行，`title.trials.note` 与静态说明更新为 6 张；`tests/trials.test.ts` 更新为 6 张并新增第 6 张结构 / 裂变数量 / 零伤 2 击杀通关用例，E2E 试炼用例断言 6 张卡片与「回声哨廊」卡片（单元测试共 **217 项**、E2E 20 项）；`play.html` 249.4 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
 
 ### Fixed
