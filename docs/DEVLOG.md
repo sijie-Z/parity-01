@@ -2,6 +2,30 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-24 · C6 设置弹窗关闭焦点恢复 — 键盘焦点回到触发按钮
+
+### 做了什么
+
+- **根因**：`App.openSettings()` 在 `showModal()` 前调用 `blurActive()`，`settingsDialog` 的 `close` 监听又调用 `blurActive()`；两处把原生 `<dialog>` 的焦点归还机制清掉，关闭设置（点「完成」或 `Esc`）后 `document.activeElement` 退回 `body`，键盘 / 读屏用户失去位置。
+- **修复（`src/ui/app.ts`）**：新增 `settingsReturnFocus: HTMLElement | null`；`openSettings()` 先记录当前焦点元素（非 `body` 的 `HTMLElement`，否则回退 `#settings-btn`）再直接 `showModal()`，由原生对话框把焦点移入首个控件（`#setting-sound`）；`close` 监听改为在 `target.isConnected` 时对该元素 `focus({ preventScroll: true })`，否则回退聚焦 `#settings-btn`，随后清空记录。不再在打开前 / 关闭后 blur。
+- **测试（`e2e/game.desktop.spec.ts`）**：现有设置面板用例在点击 `#settings-close` 与按 `Esc` 关闭后各加一条 `expect(page.locator('#settings-btn')).toBeFocused()`。
+
+### 为什么这样做
+
+- 路线图「其他小项」中的可访问性问题：原生 `<dialog>.showModal()` 本会在关闭时把焦点还给打开它的元素，但原先为防误触加的 `blurActive()` 破坏了这一行为；记录并显式恢复触发元素既保留键盘 / 读屏连续性，也不影响输入层对对话框打开期间（`dialog[open]` 早退）的键盘暂停逻辑。
+- 关闭后焦点落在顶栏「设置」按钮上：游戏页按 `Space` 仍由 `installInput` 优先解释为原地翻转（`isGameplayActive()` 分支），不会误触重开弹窗；标题页按 Enter / Space 重新打开设置则是标准按钮行为。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **219 项**单元测试全绿；覆盖率语句 94.28%、分支 90.02%、函数 96.82%、行 97.13%。
+- `npm run build && npm run size`：`play.html` 250.0 KB（gzip 67.9 KB）；`dist/sw.js` 8 项预缓存（hash `77876dd935`）；体积预算 3/3 通过——JS 153.6 / 47.4 KB（96% / 91%）、CSS 45.8 / 9.0 KB（82% / 75%）、单文件 250.0 / 67.9 KB（96% / 92%），累计 gzip 124.3 KB。
+- `npm run test:e2e`：**20 项**全部通过（1.3m），含设置面板「完成」/`Esc` 关闭后焦点回到 `#settings-btn` 的断言，以及每日 6 层、试炼、回放、PWA 离线、单文件离线、语言与移动端用例。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：1280×800 聚焦 `#settings-btn` 按 `Enter` 打开设置 → 焦点位于 `#setting-sound`；`Esc` 关闭后 `document.activeElement` 为 `#settings-btn`；再次 Enter 打开并点击「完成」关闭后仍回到 `#settings-btn`；进入每日第 1 扇区后打开设置、Esc 关闭，焦点回到 `#settings-btn`，随后按 `Space` 对话框保持关闭且翻转次数 3 → 2（正常原地翻转）；英文环境 Esc 关闭后同样回到 `#settings-btn`；390×844 触屏打开并点「完成」后焦点回到 `#settings-btn`，`scrollWidth` 无横向溢出。
+
+### 下一步
+
+- 按路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；其余「其他小项」可继续挑选：续玩校验补强（物品 / 敌人落点与数值边界）、求解器路径回放对照测试、`prefers-contrast` 与标题预览高对比、低对比辅助文字、帮助 / 回放快捷键。
+
 ## 2026-12-24 · A7 叠加缓冲核心修复 — `bufferUsed` 改为每层吸收计数
 
 ### 做了什么

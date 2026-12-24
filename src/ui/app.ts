@@ -66,6 +66,7 @@ export class App {
   private readonly settingsBtn = byId<HTMLButtonElement>('settings-btn');
   private readonly helpBtn = byId<HTMLButtonElement>('help-btn');
   private readonly settingsDialog = byId<HTMLDialogElement>('settings-dialog');
+  private settingsReturnFocus: HTMLElement | null = null;
   private readonly settingInputs: Record<ToggleSetting, HTMLInputElement> = {
     sound: byId<HTMLInputElement>('setting-sound'),
     ambient: byId<HTMLInputElement>('setting-ambient'),
@@ -165,7 +166,12 @@ export class App {
     this.soundBtn.addEventListener('click', () => this.toggleSound());
     this.settingsBtn.addEventListener('click', () => this.openSettings());
     this.helpBtn.addEventListener('click', () => this.handleHelpButton());
-    this.settingsDialog.addEventListener('close', () => this.blurActive());
+    this.settingsDialog.addEventListener('close', () => {
+      const target = this.settingsReturnFocus;
+      this.settingsReturnFocus = null;
+      if (target && target.isConnected) target.focus({ preventScroll: true });
+      else this.settingsBtn.focus({ preventScroll: true });
+    });
     for (const key of Object.keys(this.settingInputs) as ToggleSetting[]) {
       this.settingInputs[key].addEventListener('change', () => {
         this.updateSetting(key, this.settingInputs[key].checked);
@@ -390,7 +396,9 @@ export class App {
     for (const key of Object.keys(this.settingInputs) as ToggleSetting[]) {
       this.settingInputs[key].checked = this.save.settings[key];
     }
-    this.blurActive();
+    const active = document.activeElement;
+    this.settingsReturnFocus =
+      active instanceof HTMLElement && active !== document.body ? active : this.settingsBtn;
     this.settingsDialog.showModal();
   }
 

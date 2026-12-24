@@ -38,6 +38,9 @@
   - `RunState.bufferUsed` 由布尔值改为本层已消耗的缓冲吸收次数 `number`；规则层 `absorbDamage` 在 `bufferUsed < 缓冲核心数量` 时吸收本次伤害并 `bufferUsed += 1`，因此叠加 N 枚缓冲核心每层可吸收 N 次伤害（原实现第二次选择缓冲核心不产生额外收益），超过后恢复正常受伤；进入新层时重置为 0。
   - `normalizeRunState` 兼容旧续玩快照：布尔 `true` → 1、`false` → 0，新快照校验为非负整数并原样保留；`e2e/helpers.ts` 规划器 `stateKey` 纳入完整计数。模块卡 / 帮助页（中英文）、README 与架构文档的描述更新为「叠加每次多吸收 1 次」。
   - 验收：`tests/rules.test.ts` 新增叠加缓冲用例（2 枚吸收前两次伤害、第三次正常受伤），`tests/resume.test.ts` 新增缓冲计数往返与旧布尔快照归一化用例；单元测试 219 项；浏览器实测续玩 2 枚缓冲核心：两次受击完整度保持 4/4（`bufferUsed` 1 → 2），第三次受击 3/4，HUD 显示「缓冲核心 ×2」，模块三选一与帮助页中英文描述更新、桌面与 390px 无溢出；`play.html` 249.7 KB（体积预算 3/3 通过）；E2E 20 项。
+- [x] **C6** 设置弹窗关闭焦点恢复（2026-12-24 完成）
+  - `App.openSettings()` 打开前记录当前焦点元素（默认回退 `#settings-btn`），移除打开前的 `blurActive()`，由原生 `<dialog>.showModal()` 把焦点移入对话框（首个开关 `#setting-sound`）；`close` 事件不再把焦点清到 `body`，改为恢复到触发元素（若已断开则回退 `#settings-btn`），点击「完成」与 `Esc` 关闭均生效。
+  - 验收：E2E 设置用例新增两处 `toBeFocused()` 断言（点击「完成」与 `Esc` 后焦点回到 `#settings-btn`）；浏览器实测键盘 Enter 打开 → Esc 关闭、点「完成」关闭、游戏页打开 → Esc 关闭后焦点均回到 `#settings-btn`（英文与 390×844 同样成立），其后游戏页 `Space` 仍正常原地翻转（翻转 3 → 2）而不会重新打开设置；无横向溢出、控制台零报错；`play.html` 250.0 KB（体积预算 3/3 通过）；单元测试 219 项、E2E 20 项。
 
 ## v0.4.0 — 每日日历、分裂体与设置面板（2026-12-21 发布）
 
@@ -161,6 +164,9 @@
 - [x] **C4 PWA / 离线可玩**（2026-12-24 完成）
   - `public/` 新增 `manifest.webmanifest`（名称 / 简介 / `start_url: './'` / `scope: './'` / `display: 'standalone'` / `theme_color: '#eaece4'` / SVG + 192 + 512 + maskable 512 + apple-touch-icon 图标）与新 0/1 印刷标 `favicon.svg`（Playwright 渲染生成 192 / 512 / maskable 512 / 180 PNG）；`index.html` 引用 manifest 与 apple-touch-icon；`package.json` 的 `build` 追加 `node scripts/make-sw.mjs`，扫描 `dist/`（排除 `sw.js`、`play.html` 与单文件模式下不再引用的 `assets/`）生成带内容哈希缓存名 `parity01-<hash>` 的 `dist/sw.js`（8 项预缓存：`./`、`index.html`、manifest、图标；install `addAll + skipWaiting`，activate 清旧缓存 + `clients.claim`，导航 network-first 回退缓存 `index.html`，静态资源 cache-first）；`src/main.ts` 仅在生产 http(s) 下注册 `./sw.js`，开发与 `file://` 单文件不注册。
   - 新增 E2E「serves a web app manifest and keeps playing offline through the service worker」（校验 manifest 字段与图标、SW 接管与缓存内容、断网刷新后仍可开局移动；E2E 共 19 项）；`play.html` 248.4 KB（预算 3/3 通过），单元测试 214 项通过。
+- [x] **C6 设置弹窗关闭焦点恢复**（2026-12-24 完成）
+  - `App.openSettings()` 记录打开前的焦点元素（默认 `#settings-btn`）并移除打开前的 `blurActive()`；对话框 `close` 事件改为把焦点恢复到触发元素（断开时回退 `#settings-btn`），不再清空到 `body`。
+  - 验收：E2E 设置用例新增点击「完成」与 `Esc` 后 `#settings-btn` 获得焦点的断言；桌面 / 英文 / 390×844 浏览器实测焦点恢复、游戏页 `Space` 仍正常翻转且不会重开弹窗；无横向溢出、控制台零报错；`play.html` 250.0 KB（体积预算 3/3 通过）；单元测试 219 项、E2E 20 项。
 
 ### D. 工程与质量
 
@@ -209,7 +215,7 @@
 ## 推荐顺序（接下来 5 天）
 
 1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76 的 peer 为 `typescript >=4.8.4 <6.1.0`）
-2. 其他小项：续玩校验补强（物品 / 敌人落点与数值边界）、求解器路径回放对照测试、设置弹窗关闭焦点恢复、`prefers-contrast` 与标题预览高对比、低对比辅助文字、帮助 / 回放快捷键
+2. 其他小项：续玩校验补强（物品 / 敌人落点与数值边界）、求解器路径回放对照测试、`prefers-contrast` 与标题预览高对比、低对比辅助文字、帮助 / 回放快捷键
 
 ## 明确不做
 
