@@ -40,7 +40,7 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（221 项）
+npm test               # 仅单元测试（222 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
 npm run test:e2e       # Playwright E2E（22 项；需先 build，首次 npx playwright install chromium）
@@ -121,3 +121,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-25：D8 续玩快照校验补强 —— `normalizeRunState` 全部整数改为 `Number.isSafeInteger`；敌人 / 物品 id 必须为正安全整数且位置唯一；敌人不可与玩家重叠或落在墙 / void / 闸门 / 关闭联动闸门（可停在出口）；物品必须位于地面格且未收集时不压玩家；玩家不可站在关闭联动闸门；`exitOpen` 为真时校验位须全收集；`shardsTotal / motesTotal / capacitorsTotal` 与棋盘实际数量一致；单元测试 220 项（新增放置 / 总数 / 边界用例）、E2E 21 项；`play.html` 251.4 KB。
 - 2026-12-25：C8 帮助 / 回放快捷键 —— `ui/input.ts` 新增 `onHelp` / `onReplay` / `onJump`：`?`（`Shift+/`）与 `H` 开关帮助（输入框 / 对话框打开时不触发），结算页 `R` 进入回放，回放中 `Home` / `End` 跳到首帧 / 末帧；帮助页操作与回放说明中英文更新；E2E 新增快捷键用例（共 22 项）；单元测试 220 项；`play.html` 252.6 KB；刷新 `docs/screenshots/`。
 - 2026-12-25：D9 求解器路径回放对照测试 —— `tests/solver.test.ts` 新增「replays solver paths under real rules with matching cost and steps」：清空动态敌人后，将 `solveFloor` 在 4 种子 × 扇区 3/4/6/8/10、2 张教学图与 6 张试炼（共 28 样本）返回的路径交给真实 `applyAction` 执行，断言 `floorClear`、`integrityLost === minHpLoss`、`steps === path.length`、`shardsCollected === shardsTotal` 与 `floorLog[0]` 一致；单元测试 221 项；未改运行时代码 / `play.html`。
+- 2026-12-26：A8 新模块「超频线圈」—— 新增第六种强化模块 `overclock`（超频线圈 / Overclock Coil，`◉`）：每充能一个电容格本扇区翻转次数 +1，`BALANCE.modules.overclockFlipBonus = 1`、`overclockFlipsFor(modules)` 支持叠加；帮助页模块列表与文案（中英文）新增第 6 项；`MODULE_IDS` / `MODULES` 与三选一（6 选 3）自动包含，旧存档兼容；单元测试 222 项（模块名册 / 叠加 / 展示与规则充能增翻转用例）、E2E 帮助页断言 6 个模块（22 项）；`play.html` 253.5 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。

@@ -255,6 +255,11 @@ const STRINGS = {
     zh: '每扇区首次受到的伤害 −1（最低 0）；叠加选择时每层多吸收 1 次。',
     en: 'The first damage each sector is reduced by 1 (minimum 0); each extra stack absorbs one more hit per sector.',
   },
+  'help.modules.overclock.title': { zh: '超频线圈', en: 'Overclock Coil' },
+  'help.modules.overclock.desc': {
+    zh: '每充能一个电容格，本扇区翻转次数 +1。',
+    en: 'Each capacitor charged grants +1 flip this sector.',
+  },
 
   'help.controls.title': { zh: '操作', en: 'Controls' },
   'help.controls.keysHtml': {

@@ -2,6 +2,30 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-26 · A8 新模块「超频线圈」 — 充能电容格换取本扇区额外翻转
+
+### 做了什么
+
+- **核心（`types.ts` / `balance.ts` / `modules.ts` / `rules.ts`）**：`ModuleId` 新增 `'overclock'`，`MODULE_IDS` 末尾加入 `'overclock'`；`BALANCE.modules.overclockFlipBonus = 1`；`MODULES.overclock` 定义名称「超频线圈 / Overclock Coil」、字形 `◉` 与中英文描述；新增纯函数 `overclockFlipsFor(modules) = countModule(modules, 'overclock') * overclockFlipBonus`。规则层 `applyAction` 在电容格充能分支（首次且同号）里执行 `player.flips += overclockFlipsFor(next.modules)`：每充能一个电容格 +1 翻转，叠加 N 枚 +N，已充能（`spent`）电容重踩不再触发。数值集中在 `balance.ts`，生成器 / 求解器仍按基础值工作。
+- **界面**：帮助页「强化模块」列表新增第 6 项（`◉` 超频线圈 + 说明），`strings.ts` 新增 `help.modules.overclock.title / desc`（中英文）；模块三选一与 HUD「本局记录」/ 结算 / 分享列表均从 `MODULES` / `formatModuleList` 自动渲染，无需额外 UI 分支；`normalizeRunState` 的模块白名单基于 `MODULE_IDS`，旧存档 / 续玩 / 回放与新模块兼容。
+- **测试**：`tests/modules.test.ts` 名册列表加入超频线圈、`overclockFlipsFor` 零 / 叠加断言、`formatModuleList` 中英文断言；`tests/rules.test.ts` 新增「grants extra flips when charging capacitors with overclock coil」（基线两次充能不增翻转；1 枚两次充能 3 → 5；2 枚 3 → 7；回踩已充能电容保持 5）；`tests/replay.test.ts` 的 `ALL_MODULES` 补入 `'overclock'`。E2E 帮助页用例新增 `.glyph-module` 共 6 个与超频线圈标题 / 说明断言。
+
+### 为什么这样做
+
+- v0.6.0 发布后进入 v0.7.0 迭代收集阶段（D6 仍被 `typescript-eslint` 阻塞），第一个新内容是给模块池补一个与现有图块强关联的模块：电容格此前只提供 +20 分，存在感较弱；「超频线圈」把充能电容从单纯得分变成可换取的翻转资源，让绕路踩电容的决策更有价值，也补充了「脉冲电容（开局固定 +1 翻转）」之外的局内翻转来源。
+- 选追加到 `MODULE_IDS` 末尾而不改动已有 5 个模块的效果；三选一由 `rollModuleChoices(seed, floorNumber)` 洗牌 6 个模块取 3 个，仍完全由种子与层号确定（每日同图 / 回放确定性不变），旧快照中的 `modules` 无需迁移。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **222 项**单元测试全绿；覆盖率语句 94.40%、分支 90.29%、函数 96.86%、行 97.19%。
+- `npm run build && npm run size`：`play.html` 253.5 KB（gzip 68.7 KB）；`dist/sw.js` 8 项预缓存（hash `42a6ab29a5`）；体积预算 3/3 通过——JS 155.8 / 48.1 KB（97% / 92%）、CSS 46.6 / 9.0 KB（83% / 75%）、单文件 253.5 / 68.7 KB（98% / 93%），累计 gzip 125.8 KB。
+- `npm run test:e2e`：**22 项**全部通过（1.2m），含帮助页 6 个模块条目与超频线圈文案断言，以及新模块加入后每日 6 层的动态三选一与各界面流程。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：用携带 `modules: ['overclock']` 的续玩快照（7×5 测试图含 `d` / `c` 两枚电容）恢复自由模式；HUD「本局记录 · 模块」显示「超频线圈」，初始翻转 3 / 得分 0；连续两次 `→` 依次充能 `d`、`c`，翻转 3 → 4 → 5、得分 0 → 20 → 40，快照记录 `flips: 5, charged: 2, score: 40`；回踩已充能的 `d` 翻转保持 5、得分保持 40；另用清层快照进入模块三选一，3 个选项含 `overclock`，卡片描述「每充能一个电容格，本扇区翻转次数 +1」，点选后进入扇区 02 且 HUD 模块显示「超频线圈」；帮助页中英文均有 6 个模块条目（`Overclock Coil` / `Each capacitor charged grants +1 flip this sector.`），1280×800、英文与 390×844 均无横向溢出（`scrollWidth` 差值 0）。已运行 `.scratch/screens.mjs` 刷新 `docs/screenshots/`。
+
+### 下一步
+
+- 路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；继续为 v0.7.0 收集新迭代（当前 1/若干），可考虑新图块 / 新敌人 / 每日体验或工程方向的小目标。
+
 ## 2026-12-25 · 发布 v0.6.0 — 第六张试炼、可访问性与键盘操作打磨、校验与测试补强
 
 ### 做了什么
