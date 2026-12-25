@@ -705,6 +705,11 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#screen-help')).toBeVisible();
     await expect(page.locator('#help-start-btn')).toBeVisible();
     await expect(page.locator('#help-btn')).toHaveText('关闭玩法');
+    await expect(page.locator('.glyph-module')).toHaveCount(6);
+    await expect(page.locator('[data-i18n="help.modules.overclock.title"]')).toHaveText('超频线圈');
+    await expect(page.locator('[data-i18n="help.modules.overclock.desc"]')).toHaveText(
+      '每充能一个电容格，本扇区翻转次数 +1。',
+    );
     await page.click('#help-back-btn');
     await expect(page.locator('#screen-title')).toBeVisible();
 

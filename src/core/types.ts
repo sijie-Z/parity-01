@@ -41,7 +41,7 @@ export interface Item {
 
 export type EnemyKind = 'glitch' | 'sentinel' | 'splitter';
 
-export type ModuleId = 'stabilizer' | 'pulse' | 'greedy' | 'hunter' | 'buffer';
+export type ModuleId = 'stabilizer' | 'pulse' | 'greedy' | 'hunter' | 'buffer' | 'overclock';
 
 export type DamageSource = 'static' | 'glitch' | 'sentinel';
 

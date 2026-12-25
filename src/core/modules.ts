@@ -12,7 +12,14 @@ export interface ModuleDef {
   descriptionEn: string;
 }
 
-export const MODULE_IDS: readonly ModuleId[] = ['stabilizer', 'pulse', 'greedy', 'hunter', 'buffer'];
+export const MODULE_IDS: readonly ModuleId[] = [
+  'stabilizer',
+  'pulse',
+  'greedy',
+  'hunter',
+  'buffer',
+  'overclock',
+];
 
 export const MODULES: Record<ModuleId, ModuleDef> = {
   stabilizer: {
@@ -55,6 +62,14 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     description: '每扇区首次受到的伤害 −1；叠加每次多吸收 1 次',
     descriptionEn: 'First damage each sector −1; each stack absorbs once more',
   },
+  overclock: {
+    id: 'overclock',
+    name: '超频线圈',
+    nameEn: 'Overclock Coil',
+    glyph: '◉',
+    description: '每充能一个电容格，本扇区翻转次数 +1',
+    descriptionEn: 'Each capacitor charged grants +1 flip this sector',
+  },
 };
 
 /** Deterministic three-way offer for the reward shown after clearing `floorNumber`. */
@@ -93,6 +108,10 @@ export function sentinelKillValueFor(modules: readonly ModuleId[]): number {
 
 export function splitterKillValueFor(modules: readonly ModuleId[]): number {
   return BALANCE.score.splitterKill + countModule(modules, 'hunter') * BALANCE.modules.hunterKillBonus;
+}
+
+export function overclockFlipsFor(modules: readonly ModuleId[]): number {
+  return countModule(modules, 'overclock') * BALANCE.modules.overclockFlipBonus;
 }
 
 export function formatModuleList(modules: readonly ModuleId[], lang: Language = 'zh'): string {

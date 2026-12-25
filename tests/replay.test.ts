@@ -6,7 +6,7 @@ import { advanceFloor, applyAction, createRun, getValidDirections } from '../src
 import type { ModuleId, RunState } from '../src/core/types';
 import { makeFloor, makeRun, play } from './helpers';
 
-const ALL_MODULES: readonly ModuleId[] = ['stabilizer', 'pulse', 'greedy', 'hunter', 'buffer'];
+const ALL_MODULES: readonly ModuleId[] = ['stabilizer', 'pulse', 'greedy', 'hunter', 'buffer', 'overclock'];
 
 /** Clears the current floor with the enemy-aware A* planner used by the browser tests. */
 function clearCurrentFloor(start: RunState): RunState {

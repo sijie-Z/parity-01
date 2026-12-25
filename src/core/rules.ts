@@ -7,6 +7,7 @@ import {
   killValueFor,
   maxIntegrityFor,
   moteValueFor,
+  overclockFlipsFor,
   rollModuleChoices,
   sentinelKillValueFor,
   splitterKillValueFor,
@@ -460,6 +461,7 @@ export function applyAction(state: RunState, action: Action): Transition {
     landed.spent = true;
     next.capacitorsCharged += 1;
     next.score += BALANCE.score.capacitor;
+    player.flips += overclockFlipsFor(next.modules);
     events.push({ type: 'charge', pos: { ...player.pos }, value: BALANCE.score.capacitor });
   } else if (landed.type === 'portal' && landed.role === 'entry' && landed.parity === player.parity) {
     // Phase portal: an entry opened by the landing parity sends the player to its paired exit.

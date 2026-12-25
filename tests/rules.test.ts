@@ -480,6 +480,22 @@ describe('inter-floor modules', () => {
     expect(stacked.state.score).toBe(BALANCE.score.kill + 40);
   });
 
+  it('grants extra flips when charging capacitors with overclock coil', () => {
+    const floor = makeFloor(['#######', '#Sdc.E#', '#######']);
+    const plain = play(makeRun(floor), ['right', 'right']);
+    expect(plain.state.capacitorsCharged).toBe(2);
+    expect(plain.state.floor.player.flips).toBe(BALANCE.startFlips);
+
+    const single = play(makeRun(floor, { modules: ['overclock'] }), ['right', 'right']);
+    expect(single.state.floor.player.flips).toBe(BALANCE.startFlips + 2);
+
+    const stacked = play(makeRun(floor, { modules: ['overclock', 'overclock'] }), ['right', 'right']);
+    expect(stacked.state.floor.player.flips).toBe(BALANCE.startFlips + 4);
+
+    const revisit = play(single.state, ['left']);
+    expect(revisit.state.floor.player.flips).toBe(BALANCE.startFlips + 2);
+  });
+
   it('absorbs the first static hit of a floor with buffer core, then takes damage normally', () => {
     const floor = makeFloor(['######', '#Sy.E#', '######']);
     const first = applyAction(makeRun(floor, { modules: ['buffer'] }), 'right');

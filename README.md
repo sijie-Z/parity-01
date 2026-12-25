@@ -92,6 +92,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 | 数据贪婪 `✦` | 每颗数据核额外 +10 分                                    |
 | 猎手协议 `◎` | 击破敌人额外 +20 分                                      |
 | 缓冲核心 `⬡` | 每扇区首次受到的伤害 −1（最低 0）；叠加时每层多吸收 1 次 |
+| 超频线圈 `◉` | 每充能一个电容格，本扇区翻转次数 +1；同类可叠加          |
 
 ### 计分
 
@@ -206,7 +207,7 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（221 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（222 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
