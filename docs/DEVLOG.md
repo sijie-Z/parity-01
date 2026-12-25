@@ -2,6 +2,31 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-25 · 发布 v0.6.0 — 第六张试炼、可访问性与键盘操作打磨、校验与测试补强
+
+### 做了什么
+
+- **按路线图推荐顺序发版**：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞（8.77.0 的 peer 仍为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新 7.1.2），路线图唯一可执行项即发布 `v0.6.0`。从 `develop` 切 `release/v0.6.0`，`npm version 0.6.0 --no-git-tag-version` 升级 `package.json` / `package-lock.json`。
+- **发布内容（9 项迭代）**：E6 第六张试炼「回声哨廊」、D7 教学层同步到 CLI 与平衡报告、A7 叠加缓冲核心修复、C5 语言切换一致性修复、C6 设置弹窗关闭焦点恢复、C7 对比度可访问性、C8 帮助 / 回放快捷键、D8 续玩快照校验补强、D9 求解器路径回放对照测试。
+- **文档与版本同步**：`CHANGELOG.md` 增设 `## [0.6.0] - 2026-12-25`（`[Unreleased]` 留空待下一轮）；`docs/ROADMAP.md` 的 v0.6.0 改为已发布章节并补汇总行，「推荐顺序」更新为 D6（仍阻塞）+ 继续收集下一版迭代；`docs/ARCHITECTURE.md` 适用版本 → v0.6.0；`CLAUDE.md` 版本行与 `index.html` 标题页页脚版本 → v0.6.0；重新 `npm run build` 更新 `play.html`（252.6 KB，内联页脚版本号同步）。
+- **发布流程**：`release/v0.6.0` → PR 到 `main`（merge commit）→ 在 `main` 打 `v0.6.0` 标签并推送（触发 Release 与 Pages 部署）→ PR 把 `main` 回合并到 `develop`。
+- **环境备注**：首次 `npm run check` 遇到机器瞬时卡顿，3 个用例超时（整轮 36 分钟）；单独重跑失败文件 4.3s 通过，随后完整 `npm run check` 7.6s 通过。本机残留一个 12-23 启动的 Vite preview 进程（PID 16056，4174 端口）持有 Vite 8 的 command lock；未结束该进程，而是在 4173 端口用 `--bypass-lock` 启动本次预览供 Playwright 复用，验证后已停止。
+
+### 为什么这样做
+
+- `Unreleased` 已累积 9 项经过单元测试与 E2E 验证的迭代，路线图「推荐顺序」明确将发布 v0.6.0 列为下一步；按期发版能让 `main`、GitHub Release、在线 Pages 与 `v0.6.0` 标签保持一致，同时为下一轮迭代清空 `Unreleased`。
+- 未刷新 `docs/screenshots/`：本次仅页脚版本文字变化，截图取景不含页脚（与此前 v0.5.0 发版一致）。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **221 项**单元测试全绿（7.6s）；覆盖率语句 94.39%、分支 90.29%、函数 96.85%、行 97.19%。
+- `npm run build && npm run size`：`play.html` 252.6 KB（gzip 68.5 KB，页脚 `v0.6.0 · MIT License`）；`dist/sw.js` 8 项预缓存（hash `67be2f2689`）；体积预算 3/3 通过——JS 155.2 / 47.9 KB（97% / 92%）、CSS 46.6 / 9.0 KB（83% / 75%）、单文件 252.6 / 68.5 KB（97% / 93%），累计 gzip 125.4 KB。
+- `npm run test:e2e`：**22 项**全部通过（1.2m），对生产预览 4173 运行；`curl` 确认线上构建与 `play.html` 页脚均为 `v0.6.0 · MIT License`。发版后核对 GitHub Release 附件、Pages 线上地址与 `package.json` 版本一致。
+
+### 下一步
+
+- D6（TypeScript 7）仍等待 `typescript-eslint` 支持（可关注其 peer 范围是否放开到 `>=7`）；`Unreleased` 已清空，下一轮重新从路线图 / 新想法收集迭代，累积到合适体量再发 `v0.7.0`。
+
 ## 2026-12-25 · D9 求解器路径回放对照测试 — 静态求解与真实规则逐步对齐
 
 ### 做了什么
