@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
 ### Added
 
 - **帮助 / 回放快捷键（路线图 C8）**：新增全局快捷键 `?`（`Shift+/`）与 `H` 打开 / 关闭帮助（标题、游戏、回放、结算与帮助页通用；输入框聚焦与对话框打开时不触发）；结算页按 `R` 进入只读回放；回放中新增 `Home` / `End` 跳到首帧 / 末帧。`ui/input.ts` 新增 `onHelp` / `onReplay` / `onJump` 处理器，`App` 对应 `handleHelpShortcut` / `handleReplayShortcut` / `handleReplayJump`；帮助页「操作」与「回放」说明中英文同步（`help.controls.keysHtml` / `replayHtml`）并更新 `index.html` 静态回退文本。新增桌面 E2E「toggles help with ? / H and drives replay from the keyboard」（E2E 共 **22 项**）；`play.html` 252.6 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。

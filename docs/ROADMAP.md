@@ -22,7 +22,7 @@
 - [x] **C4** PWA / 离线可玩：manifest、0/1 应用图标与 Service Worker 预缓存
 - [x] 单元测试 214 项、Playwright E2E 19 项、覆盖率门槛维持 90/85/90/90，`play.html` 约 248 KB（体积预算 3/3 通过）
 
-## v0.6.0 — 迭代中（未发布）
+## v0.6.0 — 第六张试炼、可访问性与键盘操作打磨、校验与测试补强（2026-12-25 发布）
 
 - [x] **C5** 语言切换一致性修复（2026-12-24 完成）
   - 修复在帮助页 / 回放中切换语言后，返回游戏或结算页时动态文案仍是旧语言的问题：`closeHelp()` 刷新游戏视图（HUD / 清层 / 模块三选一 / 回放帧）或重新渲染结算页；`exitReplay()` 经 `showResult()` 重建结算页；新增 `refreshGameView()` 统一语言刷新并同步仍在显示的进场横幅。
@@ -54,6 +54,7 @@
   - 验收：E2E 新增「toggles help with ? / H and drives replay from the keyboard」（种子输入框键入 `hr?` 不触发快捷键；标题与游戏中 `?` / `H` 开关帮助且保持进度；打通双闸初试后结算页 `R` 进入回放、`End` / `Home` 跳到末帧 / 首帧、`Esc` 退出；E2E 22 项）；桌面 1280×800、英文与 390×844 浏览器实测帮助页无横向溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 252.6 KB（体积预算 3/3 通过）；单元测试 220 项。
 - [x] **D9** 求解器路径回放对照测试（2026-12-25 完成）
   - `tests/solver.test.ts` 新增「replays solver paths under real rules with matching cost and steps」：对 4 种子（1 / 42 / 123 / 20261225）× 5 个生成扇区（3 / 4 / 6 / 8 / 10）+ 2 张教学图 + 6 张试炼共 28 个样本，清空动态敌人后把 `solveFloor` 返回的路径交给真实 `applyAction` 逐步执行，断言到达 `floorClear`、`integrityLost === minHpLoss`、`steps === path.length`、`shardsCollected === shardsTotal` 与 `floorLog[0]` 一致；单元测试 221 项。
+- [x] 单元测试 221 项、Playwright E2E 22 项、覆盖率门槛维持 90/85/90/90，`play.html` 约 253 KB（体积预算 3/3 通过）
 
 ## v0.4.0 — 每日日历、分裂体与设置面板（2026-12-21 发布）
 
@@ -238,8 +239,8 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76 的 peer 为 `typescript >=4.8.4 <6.1.0`）
-2. **发布 v0.6.0** —— `Unreleased` 已累积 C5、D7、E6、A7、C6、C7、D8、C8、D9 九项迭代；按 `docs/GIT_FLOW.md` 从 `develop` 切 `release/v0.6.0` 发版到 `main`、打标签并回合并
+1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.77.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
+2. **在 `v0.6.0` 之后继续收集新迭代**（玩法 / 体验 / 工程均可），累积到合适体量再发 `v0.7.0`
 
 ## 明确不做
 
