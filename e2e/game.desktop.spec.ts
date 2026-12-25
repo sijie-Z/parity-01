@@ -60,7 +60,8 @@ test.describe('PARITY//01 desktop flows', () => {
 
     await page.goto('/');
     const cards = page.locator('#trials-list .trial-card');
-    await expect(cards).toHaveCount(5);
+    await expect(cards).toHaveCount(6);
+    await expect(page.locator('.trial-card[data-trial="echo"] b')).toHaveText('回声哨廊');
     const card = page.locator(`.trial-card[data-trial="${trial.id}"]`);
     await expect(card).toContainText('双闸初试');
     await expect(card).toContainText('尚未通过');
@@ -104,6 +105,66 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(card).toHaveAttribute('data-cleared', 'true');
     await expect(card).toContainText(`最少步数 ${expectedSteps} · 最少翻转 ${expectedFlips}`);
     await expect(card.locator('.trial-btn')).toHaveText('再次挑战');
+  });
+
+  test('toggles help with ? / H and drives replay from the keyboard', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#screen-title')).toBeVisible();
+
+    // Shortcut letters typed into the seed field stay in the field.
+    await page.locator('#seed-input').click();
+    await page.keyboard.type('hr');
+    await expect(page.locator('#seed-input')).toHaveValue('hr');
+    await expect(page.locator('#screen-help')).toBeHidden();
+    await page.locator('#seed-input').blur();
+
+    // ? and H toggle the help screen from the title.
+    await page.keyboard.press('Shift+Slash');
+    await expect(page.locator('#screen-help')).toBeVisible();
+    await page.keyboard.press('Shift+Slash');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await page.keyboard.press('KeyH');
+    await expect(page.locator('#screen-help')).toBeVisible();
+    await page.keyboard.press('KeyH');
+    await expect(page.locator('#screen-title')).toBeVisible();
+
+    // Clear the live-demo trial, opening and closing help mid-run.
+    const trial = TRIALS[0]!;
+    const run = createRun({ mode: 'trial', trialId: trial.id });
+    const actions = planFloorClear(run);
+    expect(actions).not.toBeNull();
+    await page.click('#hero-try');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-sector')).toHaveText('试炼 01 · 双闸初试');
+    await page.keyboard.press('KeyH');
+    await expect(page.locator('#screen-help')).toBeVisible();
+    await expect(page.locator('#help-start-btn')).toBeHidden();
+    await page.keyboard.press('KeyH');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-sector')).toHaveText('试炼 01 · 双闸初试');
+    await pressActions(page, actions!);
+    await expect(page.locator('#clear-overlay')).toBeVisible();
+    await page.click('#btn-next-floor');
+    await expect(page.locator('#screen-result')).toBeVisible();
+
+    // R opens the replay from the result screen; Home / End jump to its edges.
+    const totalFrames = actions!.length + 2;
+    await page.keyboard.press('KeyR');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#replay-bar')).toBeVisible();
+    await expect(page.locator('#replay-counter')).toHaveText(`第 1 / ${totalFrames} 步`);
+    await expect(page.locator('#replay-label')).toHaveText('起点 · 试炼');
+    await page.keyboard.press('End');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 ${totalFrames} / ${totalFrames} 步`);
+    await expect(page.locator('#replay-label')).toHaveText('试炼通过 · 结算');
+    await expect(page.locator('#replay-next')).toBeDisabled();
+    await page.keyboard.press('Home');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 1 / ${totalFrames} 步`);
+    await expect(page.locator('#replay-prev')).toBeDisabled();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#replay-bar')).toBeHidden();
   });
 
   test('clears the full daily run via real keyboard input and persists the streak', async ({ page }) => {
@@ -311,6 +372,50 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('.achievement-item[data-achievement="streak-7"]')).not.toHaveClass(
       /is-unlocked/,
     );
+  });
+
+  test('honours prefers-contrast preferences and keeps helper text readable', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#trials-list .trial-card')).toHaveCount(6);
+    await expect(page.locator('body')).not.toHaveClass(/high-contrast/);
+
+    const ratios = await page.evaluate(() => {
+      const parse = (value: string): [number, number, number] => {
+        const nums = value.match(/\d+(\.\d+)?/g)!.map(Number);
+        return [nums[0]!, nums[1]!, nums[2]!];
+      };
+      const luminance = ([r, g, b]: [number, number, number]): number => {
+        const channel = (v: number): number => {
+          const c = v / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+      };
+      const contrast = (fg: string, bg: string): number => {
+        const l1 = luminance(parse(fg));
+        const l2 = luminance(parse(bg));
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      };
+      const bodyBg = getComputedStyle(document.body).backgroundColor;
+      const soft = getComputedStyle(document.querySelector('.trials-note')!).color;
+      const faint = getComputedStyle(document.querySelector('.trial-best.is-empty')!).color;
+      return { soft: contrast(soft, bodyBg), faint: contrast(faint, bodyBg) };
+    });
+    expect(ratios.soft).toBeGreaterThanOrEqual(4.5);
+    expect(ratios.faint).toBeGreaterThanOrEqual(4.5);
+
+    await page.emulateMedia({ contrast: 'more' });
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await expect(page.locator('.trials-note')).toHaveCSS('color', 'rgb(214, 216, 204)');
+    const boardFilter = await page.locator('#board').evaluate((el) => getComputedStyle(el).filter);
+    expect(boardFilter).not.toBe('none');
+    const previewFilter = await page
+      .locator('#hero-board-canvas')
+      .evaluate((el) => getComputedStyle(el).filter);
+    expect(previewFilter).not.toBe('none');
+
+    await page.emulateMedia({ contrast: 'no-preference' });
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(234, 236, 228)');
   });
 
   test('shows the last 14 days of daily results in the title calendar', async ({ page }) => {
@@ -660,9 +765,14 @@ test.describe('PARITY//01 desktop flows', () => {
     });
     const filter = await page.locator('#board').evaluate((el) => getComputedStyle(el).filter);
     expect(filter).not.toBe('none');
+    const previewFilter = await page
+      .locator('#hero-board-canvas')
+      .evaluate((el) => getComputedStyle(el).filter);
+    expect(previewFilter).not.toBe('none');
 
     await page.click('#settings-close');
     await expect(page.locator('#settings-dialog')).not.toBeVisible();
+    await expect(page.locator('#settings-btn')).toBeFocused();
 
     await page.reload();
     await expect(page.locator('body')).toHaveClass(/reduce-motion/);
@@ -683,6 +793,7 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#sound-btn')).toHaveText('音效 开');
     await page.keyboard.press('Escape');
     await expect(page.locator('#settings-dialog')).not.toBeVisible();
+    await expect(page.locator('#settings-btn')).toBeFocused();
     expect((await readSave(page))?.settings).toEqual({
       sound: true,
       ambient: false,
@@ -804,5 +915,61 @@ test.describe('PARITY//01 language', () => {
     await page.click('#replay-exit');
     await expect(page.locator('#screen-result')).toBeVisible();
     await expect(page.locator('#result-title')).toHaveText('Trial cleared');
+  });
+
+  test('keeps overlays and typed seeds in sync when switching language mid-flow', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+    await page.fill('#seed-input', 'abc123');
+    await page.click('#lang-btn');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('#seed-input')).toHaveValue('abc123');
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /零一回路/);
+    await page.click('#lang-btn');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#seed-input')).toHaveValue('abc123');
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /Zero-One Circuit/);
+
+    // Toggling language inside help refreshes the HUD of the run underneath once help closes.
+    await page.click('#btn-daily');
+    await expect(page.locator('#game-mode')).toHaveText('Daily Run');
+    await page.click('#help-btn');
+    await expect(page.locator('#screen-help')).toBeVisible();
+    await page.click('#lang-btn');
+    await expect(page.locator('#help-title')).toHaveText('三步读懂回路');
+    await expect(page.locator('#help-btn')).toHaveText('关闭玩法');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('每日回路');
+    await expect(page.locator('#game-sector')).toHaveText('扇区 01 / 06');
+    await expect(page.locator('#game-theme')).toHaveText('深空 · SPACE');
+    await expect(page.locator('#hud-modules')).toHaveText('未装配');
+    await expect(page.locator('#next-flips')).toHaveText('本扇区剩余翻转：3 次');
+    await expect(page.locator('#board')).toHaveAttribute('aria-label', /第 1 扇区棋盘/);
+
+    // Toggling language inside the replay bar refreshes its controls, and leaving replay re-renders the result.
+    await page.goto('/');
+    const run = createRun({ mode: 'trial', trialId: TRIALS[0]!.id });
+    const actions = planFloorClear(run)!;
+    await page.click('#hero-try');
+    await pressActions(page, actions);
+    await expect(page.locator('#clear-overlay')).toBeVisible();
+    await page.click('#btn-next-floor');
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#result-title')).toHaveText('试炼通过');
+    await page.click('#btn-watch-replay');
+    await expect(page.locator('#replay-label')).toHaveText('起点 · 试炼');
+    await page.click('#lang-btn');
+    await expect(page.locator('#replay-prev')).toHaveText('← Prev');
+    await expect(page.locator('#replay-label')).toHaveText('Start · Trial');
+    await page.click('#replay-exit');
+    await expect(page.locator('#screen-result')).toBeVisible();
+    await expect(page.locator('#result-kicker')).toHaveText('TRIAL 01 · Twin Gates');
+    await expect(page.locator('#result-title')).toHaveText('Trial cleared');
+    await expect(page.locator('#btn-replay')).toHaveText('Try again');
+    await expect(page.locator('#btn-watch-replay')).toHaveText('Replay run');
+    await expect(page.locator('#btn-copy')).toHaveText('Copy result');
+    await expect(page.locator('#btn-back')).toHaveText('Back to title');
   });
 });

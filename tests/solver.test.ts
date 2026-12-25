@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../src/core/balance';
+import { applyAction, createRun } from '../src/core/rules';
 import { solveFloor } from '../src/core/solver';
+import { buildTrialFloor, TRIALS } from '../src/core/trials';
+import { resolveFloor, TUTORIAL_FLOOR_COUNT, tutorialFloorFor } from '../src/core/tutorial';
+import type { FloorState, RunState } from '../src/core/types';
 import { makeFloor } from './helpers';
 
 describe('solver', () => {
@@ -103,6 +108,53 @@ describe('solver', () => {
 
     const missingPlate = makeFloor(['##########', '#SLK..N.E#', '##########']);
     expect(solveFloor(missingPlate, 0).solved).toBe(false);
+  });
+
+  it('replays solver paths under real rules with matching cost and steps', () => {
+    const cases: { label: string; floor: FloorState; seed: number }[] = [];
+    for (const seed of [1, 42, 123, 20261225]) {
+      for (const floorNumber of [3, 4, 6, 8, 10]) {
+        cases.push({
+          label: `seed ${seed} floor ${floorNumber}`,
+          floor: resolveFloor(seed, floorNumber),
+          seed,
+        });
+      }
+    }
+    for (let floorNumber = 1; floorNumber <= TUTORIAL_FLOOR_COUNT; floorNumber += 1) {
+      cases.push({ label: `tutorial ${floorNumber}`, floor: tutorialFloorFor(floorNumber)!, seed: 1 });
+    }
+    for (const trial of TRIALS) {
+      cases.push({ label: `trial ${trial.id}`, floor: buildTrialFloor(trial), seed: trial.seed });
+    }
+
+    for (const { label, floor, seed } of cases) {
+      // The solver is a static model that treats enemies as fixed obstacles; drop dynamic enemies
+      // so the replay isolates movement, flips, gates, portals, plates, hazards, shards and the exit.
+      const staticFloor = structuredClone(floor);
+      staticFloor.enemies = [];
+      const solved = solveFloor(staticFloor, BALANCE.generator.maxSolveHpLoss);
+      expect(solved.solved, label).toBe(true);
+
+      let state: RunState = {
+        ...createRun({ mode: 'free', seed }),
+        floor: staticFloor,
+        floorNumber: staticFloor.index,
+        shardsAvailable: staticFloor.shardsTotal,
+        motesAvailable: staticFloor.motesTotal,
+      };
+      for (const action of solved.path) state = applyAction(state, action).state;
+
+      expect(state.phase, label).toBe('floorClear');
+      expect(state.floor.integrityLost, label).toBe(solved.minHpLoss);
+      expect(state.steps, label).toBe(solved.path.length);
+      expect(state.shardsCollected, label).toBe(staticFloor.shardsTotal);
+      expect(state.floorLog[0], label).toMatchObject({
+        floor: staticFloor.index,
+        steps: solved.path.length,
+        integrityLost: solved.minHpLoss,
+      });
+    }
   });
 
   it('respects shutters that start open or plates that start pressed', () => {

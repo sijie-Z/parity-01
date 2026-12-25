@@ -14,7 +14,7 @@ import {
 } from './modules';
 import { randomSeed } from './rng';
 import { buildTrialFloor, isTrialId, trialById, TRIALS, type TrialId } from './trials';
-import { tutorialFloorFor } from './tutorial';
+import { resolveFloor } from './tutorial';
 import type {
   Action,
   BlockReason,
@@ -127,11 +127,7 @@ export interface CreateRunOptions {
 }
 
 function buildFloorFor(mode: Mode, seed: number, floorNumber: number): FloorState {
-  if (mode !== 'trial') {
-    const tutorial = tutorialFloorFor(floorNumber);
-    if (tutorial) return tutorial;
-  }
-  return generateFloor(seed, floorNumber);
+  return mode === 'trial' ? generateFloor(seed, floorNumber) : resolveFloor(seed, floorNumber);
 }
 
 export function createRun(options: CreateRunOptions): RunState {
@@ -153,7 +149,7 @@ export function createRun(options: CreateRunOptions): RunState {
     floor,
     phase: 'playing',
     modules: [],
-    bufferUsed: false,
+    bufferUsed: 0,
     floorLog: [],
     actions: [],
     modulePicks: [],
@@ -272,8 +268,8 @@ export function getValidDirections(state: RunState): Direction[] {
 
 function absorbDamage(next: RunState): number {
   const buffer = countModule(next.modules, 'buffer');
-  if (buffer === 0 || next.bufferUsed) return 1;
-  next.bufferUsed = true;
+  if (buffer === 0 || next.bufferUsed >= buffer) return 1;
+  next.bufferUsed += 1;
   return Math.max(0, 1 - buffer * BALANCE.modules.bufferDamageReduction);
 }
 
@@ -588,7 +584,7 @@ export function advanceFloor(state: RunState, moduleChoice?: ModuleId): Transiti
   next.floorNumber = nextFloorNumber;
   next.floor = newFloor;
   next.phase = 'playing';
-  next.bufferUsed = false;
+  next.bufferUsed = 0;
   next.modulePicks.push(picked);
   next.shardsAvailable += newFloor.shardsTotal;
   next.motesAvailable += newFloor.motesTotal;

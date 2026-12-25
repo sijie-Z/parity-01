@@ -4,6 +4,27 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
+### Added
+
+- **帮助 / 回放快捷键（路线图 C8）**：新增全局快捷键 `?`（`Shift+/`）与 `H` 打开 / 关闭帮助（标题、游戏、回放、结算与帮助页通用；输入框聚焦与对话框打开时不触发）；结算页按 `R` 进入只读回放；回放中新增 `Home` / `End` 跳到首帧 / 末帧。`ui/input.ts` 新增 `onHelp` / `onReplay` / `onJump` 处理器，`App` 对应 `handleHelpShortcut` / `handleReplayShortcut` / `handleReplayJump`；帮助页「操作」与「回放」说明中英文同步（`help.controls.keysHtml` / `replayHtml`）并更新 `index.html` 静态回退文本。新增桌面 E2E「toggles help with ? / H and drives replay from the keyboard」（E2E 共 **22 项**）；`play.html` 252.6 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+- **第六张试炼「回声哨廊」（路线图 E6）**：新增 9×9 手作试炼 `echo`（回声哨廊 / Echo Watch，熔金 COPPER 主题，固定种子 7106，2 枚校验位、3 扇闸门、3 个哨兵 `s` / `t` 与 1 个分裂体 `q`）。最短通关路线 12 步（0 翻转、0 失血、击破 2）：集齐校验位后穿过 `q` 与闸门 0，依次击破分裂体与哨兵 `t`；分裂体右侧被闸门挡住，只沿左侧裂变出 1 个形态 0 的故障体，追赶不及；经闸门 1 绕行右侧走廊的备选路线（16 步）会被哨兵视线惩罚，静态求解仍可零失血绕过所有敌人。标题页试炼卡片网格改为桌面 3 列 × 2 行 / ≤600px 2 列 × 3 行，`title.trials.note` 与静态说明更新为 6 张；`tests/trials.test.ts` 更新为 6 张并新增第 6 张结构 / 裂变数量 / 零伤 2 击杀通关用例，E2E 试炼用例断言 6 张卡片与「回声哨廊」卡片（单元测试共 **217 项**、E2E 20 项）；`play.html` 249.4 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
+### Fixed
+
+- **续玩快照校验补强（路线图 D8）**：`normalizeRunState` 全部整数改用 `Number.isSafeInteger` 安全整数边界；敌人 / 物品 id 必须为正安全整数且位置唯一（不同敌人不可重叠，不同物品不可重叠）；敌人不可与玩家重叠，也不可落在墙 / void / 闸门 / 关闭联动闸门上（故障体仍可经过或停在出口格）；物品只可位于地面格，未收集物品不可与玩家重叠（已收集物品可留在玩家脚下）；玩家不可站在关闭联动闸门上；`exitOpen` 为真时校验位必须全部收集；`shardsTotal` / `motesTotal` / `capacitorsTotal` 必须与棋盘实际数量一致。新增对应单测（单元测试共 **220 项**）；`play.html` 251.4 KB（体积预算 3/3 通过）。
+- **设置弹窗关闭焦点恢复（路线图 C6）**：`App.openSettings()` 记录打开前的焦点元素（默认回退 `#settings-btn`）并移除打开前的 `blurActive()`；对话框 `close` 事件不再把焦点清空到 `body`，而是恢复到触发按钮（元素断开时回退 `#settings-btn`），点击「完成」与 `Esc` 关闭后键盘焦点都回到顶栏「设置」按钮，游戏页关闭后 `Space` 仍正常原地翻转而不会重新打开弹窗。E2E 设置用例新增焦点断言（E2E 20 项）；`play.html` 250.0 KB（体积预算 3/3 通过）。
+- **叠加缓冲核心修复（路线图 A7）**：`RunState.bufferUsed` 由布尔值改为本层已消耗的缓冲吸收次数（`number`），规则层 `absorbDamage` 在 `bufferUsed` 小于缓冲核心数量时吸收本次伤害并递增计数，因此叠加 N 枚缓冲核心每层可吸收 N 次伤害（此前多次选择缓冲核心不会产生额外收益），额度用尽后恢复正常受伤，进入新层时重置为 0。`normalizeRunState` 兼容旧续玩快照：布尔 `true` → 1、`false` → 0，新快照校验为非负整数并原样保留；`e2e/helpers.ts` 状态键纳入完整计数。`MODULES.buffer`、帮助页（中英文）、README 与架构文档描述更新为「叠加每次多吸收 1 次」。新增叠加缓冲规则用例与续玩计数往返 / 旧布尔快照归一化用例（单元测试共 **219 项**）；`play.html` 249.7 KB（体积预算 3/3 通过）。
+- **语言切换一致性修复（路线图 C5）**：在帮助页或回放中切换语言后，返回原界面时动态文案不再停留在旧语言——`closeHelp()` 会按新语言刷新所返回的游戏 HUD / 清层面板 / 模块三选一面板、重建回放帧或重新渲染结算页；`exitReplay()` 改为经 `showResult()` 重新渲染结算页，回放条上的控制文案切换时即时更新。语言刷新统一走新的 `refreshGameView()`，并同步刷新仍可见的进场横幅。标题页切换语言不再清空已输入的自定义种子（重置移入 `showTitle()`）。
+- **剩余双语遗漏**：`<meta name="description">` 随语言同步（`applyI18n` 新增 `data-i18n-content` 与 `doc.description` 文案）；棋盘画布上的出口 / 锁定标签改用 `fx.exit` / `fx.lock`（中文「出口 / 锁定」，英文 `EXIT / LOCK`）；帮助页中文触屏说明补上「环境音」，模式小节标题改为「回路模式 / Run modes」。新增 E2E「帮助页 / 回放中切换语言后返回界面与种子输入同步」（E2E 共 **20 项**）与字符串断言（单元测试 214 项通过）。
+
+### Changed
+
+- **求解器路径回放对照测试（路线图 D9）**：`tests/solver.test.ts` 新增对照用例，将 `solveFloor` 对 4 个种子 × 5 个生成扇区（3 / 4 / 6 / 8 / 10）、2 张教学图与 6 张试炼（清空动态敌人后的静态模型）返回的路径交给真实 `applyAction` 逐步执行，校验到达 `floorClear`、`integrityLost === minHpLoss`、`steps === path.length`、`shardsCollected === shardsTotal` 且 `floorLog[0]` 一致（单元测试共 **221 项**）。
+- **对比度可访问性（路线图 C7）**：`styles.css` 新增 `@media (prefers-contrast: more)`，系统高对比偏好下无需开启设置开关即自动套用黑底白字高对比变量、移除网格背景，并为游戏棋盘 `#board` 与标题页演示棋盘 `#hero-board-canvas` 加上对比度滤镜；`body.high-contrast` 的滤镜选择器同步扩展覆盖 `#hero-board-canvas`，设置里的「高对比配色」在标题页演示棋盘同样生效。纸面辅助文字 `--ink-soft` 加深为 `#4b544b`、`--ink-faint` 加深为 `#5a635a`，在 `--paper` / `--paper-2` 上对比度均 ≥ 4.5:1（WCAG AA）。设置面板「高对比配色」说明（中英文）注明系统的高对比偏好始终生效。E2E 新增 prefers-contrast 与辅助文字对比度用例并补充演示棋盘滤镜断言（E2E 共 **21 项**）；`play.html` 250.8 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+- **教学层同步到 CLI 与平衡报告（路线图 D7）**：新增 `core/tutorial.ts` 的 `resolveFloor(seed, floorNumber)`（第 1–2 层返回固定教学图、第 3 层起调用 `generateFloor`），`rules.ts` 的 `buildFloorFor`、`core/floor-view.ts` 与 `core/simulate.ts` 共用同一楼层解析。`npm run floor` 默认展示每日 / 自由模式实际游玩的楼层，第 1–2 扇区在「来源」一行标注「教学层 01 · 闸门与干扰区」/「教学层 02 · 翻转与故障体（每日 / 自由模式固定图，所有种子相同）」，并新增 `--raw` 跳过教学层强制预览生成器原图；`npm run report` 的第 1–2 层改按固定教学图统计并在参数摘要中注明（第 3 层起仍按种子生成），默认 30 种子 × 6 层基线失血样本 8.3% → 7.8%、平均步数 14.9 → 15.0 → 29.9、平均翻转 0.2 → 0.0 → 1.3。新增 `resolveFloor`、教学层楼层预览与 `raw` 跳过用例并更新模拟断言（单元测试共 **216 项**）；`play.html` 249.1 KB（体积预算 3/3 通过）。
+
 ## [0.5.0] - 2026-12-24
 
 ### Added

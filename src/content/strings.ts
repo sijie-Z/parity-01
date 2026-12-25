@@ -3,6 +3,10 @@ export type LanguagePreference = 'auto' | Language;
 
 const STRINGS = {
   'doc.title': { zh: 'PARITY//01 · 零一回路', en: 'PARITY//01 · Zero-One Circuit' },
+  'doc.description': {
+    zh: 'PARITY//01 零一回路：每一步都在 0 与 1 之间翻转的轻量回合制 Roguelike 解谜游戏。每日回路与自由模式。',
+    en: 'PARITY//01 Zero-One Circuit — a lightweight turn-based roguelike puzzle where every step flips you between 0 and 1. Daily runs, free runs and trials.',
+  },
 
   'topbar.brand': { zh: 'PARITY 01 · 返回标题', en: 'PARITY 01 · Back to title' },
   'topbar.soundOn': { zh: '音效 开', en: 'Sound On' },
@@ -111,8 +115,8 @@ const STRINGS = {
 
   'title.trials.name': { zh: '试炼模式', en: 'Trials' },
   'title.trials.note': {
-    zh: '5 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转',
-    en: '5 handcrafted maps · no modules · tracks best steps and flips',
+    zh: '6 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转',
+    en: '6 handcrafted maps · no modules · tracks best steps and flips',
   },
   'title.trials.aria': { zh: '试炼关卡', en: 'Trial maps' },
   'title.trials.best': {
@@ -219,7 +223,7 @@ const STRINGS = {
     en: '<b>Shape coding</b>: Read parity without color — 0 is rounded (ring / circle / <code>/</code> stripes), 1 is angular (door / diamond / star / <code>\\</code> stripes).',
   },
 
-  'help.modes.title': { zh: '两种回路', en: 'Two run types' },
+  'help.modes.title': { zh: '回路模式', en: 'Run modes' },
   'help.modes.dailyHtml': {
     zh: '<b>每日回路</b>：按本地日期生成固定种子，共 6 个扇区。同一天所有玩家拿到同一张地图；完成全部扇区可延续连续完成天数。',
     en: '<b>Daily Run</b>: a fixed seed from your local date, six sectors. Everyone gets the same maps that day; clearing all sectors extends your streak.',
@@ -248,22 +252,22 @@ const STRINGS = {
   'help.modules.hunter.desc': { zh: '击破敌人额外 +20 分。', en: '+20 points per enemy destroyed.' },
   'help.modules.buffer.title': { zh: '缓冲核心', en: 'Buffer Core' },
   'help.modules.buffer.desc': {
-    zh: '每扇区首次受到的伤害 −1（最低 0）。',
-    en: 'The first damage each sector is reduced by 1 (minimum 0).',
+    zh: '每扇区首次受到的伤害 −1（最低 0）；叠加选择时每层多吸收 1 次。',
+    en: 'The first damage each sector is reduced by 1 (minimum 0); each extra stack absorbs one more hit per sector.',
   },
 
   'help.controls.title': { zh: '操作', en: 'Controls' },
   'help.controls.keysHtml': {
-    zh: '<kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动；<kbd>Space</kbd> / <kbd>.</kbd> / <kbd>E</kbd> 原地翻转；<kbd>Esc</kbd> 退出本局。选择强化模块时可用 <kbd>←</kbd> <kbd>→</kbd> 与 <kbd>Enter</kbd>，或直接按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>。',
-    en: '<kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move; <kbd>Space</kbd> / <kbd>.</kbd> / <kbd>E</kbd> to flip in place; <kbd>Esc</kbd> to exit the run. In the module draft, use <kbd>←</kbd> <kbd>→</kbd> and <kbd>Enter</kbd>, or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> directly.',
+    zh: '<kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动；<kbd>Space</kbd> / <kbd>.</kbd> / <kbd>E</kbd> 原地翻转；<kbd>Esc</kbd> 退出本局；<kbd>?</kbd> / <kbd>H</kbd> 打开或关闭帮助。选择强化模块时可用 <kbd>←</kbd> <kbd>→</kbd> 与 <kbd>Enter</kbd>，或直接按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>。',
+    en: '<kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move; <kbd>Space</kbd> / <kbd>.</kbd> / <kbd>E</kbd> to flip in place; <kbd>Esc</kbd> to exit the run; <kbd>?</kbd> / <kbd>H</kbd> toggles help. In the module draft, use <kbd>←</kbd> <kbd>→</kbd> and <kbd>Enter</kbd>, or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> directly.',
   },
   'help.controls.touchHtml': {
-    zh: '触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地；顶栏「设置」可开关音效、减少动态效果与高对比配色。',
+    zh: '触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地；顶栏「设置」可开关音效、环境音、减少动态效果与高对比配色。',
     en: 'Touch: swipe on the board to move, tap the board or the Flip button to flip in place, or use the on-screen D-pad. Progress and settings stay in your browser; Settings in the top bar toggles sound effects, ambient audio, reduced motion and high contrast.',
   },
   'help.controls.replayHtml': {
-    zh: '结算页的「重放本局」会用同一颗种子与记录下来的操作逐步重现整局：<kbd>←</kbd> <kbd>→</kbd> 切换步骤，<kbd>Space</kbd> 播放 / 暂停，<kbd>Esc</kbd> 退出回放。回放只读，不影响存档。',
-    en: '"Replay run" on the result screen rebuilds the whole run from the same seed and recorded actions: <kbd>←</kbd> <kbd>→</kbd> step through, <kbd>Space</kbd> plays / pauses, <kbd>Esc</kbd> exits replay. Replay is read-only and never touches your save.',
+    zh: '结算页的「重放本局」会用同一颗种子与记录下来的操作逐步重现整局（也可在结算页按 <kbd>R</kbd> 进入）：<kbd>←</kbd> <kbd>→</kbd> 切换步骤，<kbd>Home</kbd> / <kbd>End</kbd> 跳到起点 / 终点，<kbd>Space</kbd> 播放 / 暂停，<kbd>Esc</kbd> 退出回放。回放只读，不影响存档。',
+    en: '"Replay run" on the result screen rebuilds the whole run from the same seed and recorded actions (or press <kbd>R</kbd> on the result screen): <kbd>←</kbd> <kbd>→</kbd> step through, <kbd>Home</kbd> / <kbd>End</kbd> jump to the start / end, <kbd>Space</kbd> plays / pauses, <kbd>Esc</kbd> exits replay. Replay is read-only and never touches your save.',
   },
   'help.back': { zh: '← 返回', en: '← Back' },
 
@@ -459,8 +463,8 @@ const STRINGS = {
   },
   'settings.highContrast.title': { zh: '高对比配色', en: 'High contrast' },
   'settings.highContrast.desc': {
-    zh: '加深背景、提亮形态色与边框，弱光或强光下更易辨认。',
-    en: 'Darker backdrop, brighter parity colors and borders for low or harsh light.',
+    zh: '加深背景、提亮形态色与边框，弱光或强光下更易辨认；系统的高对比偏好始终生效。',
+    en: 'Darker backdrop, brighter parity colors and borders for low or harsh light. System contrast preferences always apply.',
   },
   'settings.close': { zh: '完成', en: 'Done' },
 
@@ -621,6 +625,8 @@ const STRINGS = {
   'fx.split': { zh: '分裂', en: 'Split' },
   'fx.fizzle': { zh: '湮灭', en: 'Fizzle' },
   'fx.block': { zh: '抵消', en: 'Block' },
+  'fx.exit': { zh: '出口', en: 'EXIT' },
+  'fx.lock': { zh: '锁定', en: 'LOCK' },
 } as const satisfies Record<string, Record<Language, string>>;
 
 export type StringKey = keyof typeof STRINGS;

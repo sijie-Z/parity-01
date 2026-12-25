@@ -10,7 +10,7 @@
 - **远端**：`origin` → `git@github.com:sijie-Z/parity-01.git`（SSH）；默认分支 `develop`（集成分支），`main` 只放稳定发布版本。
 - **在线地址**：https://sijie-z.github.io/parity-01/ （GitHub Pages，GitHub Actions 部署；推送到 `main` 后由 `deploy.yml` 自动发布）。
 - **仓库**：https://github.com/sijie-Z/parity-01 （public）。
-- **版本**：v0.5.0（2026-12-24：B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就、A5 压力板、E2 试炼模式、E3 环境音、A6 教学层、C3 中英双语、E4/E5 视觉重做、C4 PWA；v0.4.0 为每日记录日历 B2 / 分裂体 A3 / 设置面板 C1；v0.3.1 单文件离线修复；v0.3.0 模块 / 哨兵 / 评级 / 续玩 / 平衡报告；v0.2.0 工程基线；v0.1.0 首发）。
+- **版本**：v0.6.0（2026-12-25：E6 第六张试炼「回声哨廊」、D7 教学层同步 CLI / 平衡报告、A7 叠加缓冲核心修复、C5 语言切换一致性修复、C6 设置弹窗焦点恢复、C7 对比度可访问性、C8 帮助 / 回放快捷键、D8 续玩快照校验补强、D9 求解器路径回放对照测试；v0.5.0 为 B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就、A5 压力板、E2 试炼模式、E3 环境音、A6 教学层、C3 中英双语、E4/E5 视觉重做、C4 PWA；v0.4.0 为每日记录日历 B2 / 分裂体 A3 / 设置面板 C1；v0.3.1 单文件离线修复；v0.3.0 模块 / 哨兵 / 评级 / 续玩 / 平衡报告；v0.2.0 工程基线；v0.1.0 首发）。
 - **分支保护**：`main` 与 `develop` 都禁止直接推送，PR 必须通过 `lint` / `unit` / `build` / `e2e` 四个必需检查（严格同步基线）才能合并。
 
 ## 每日迭代流程（默认工作方式，Git Flow）
@@ -40,12 +40,12 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（214 项）
+npm test               # 仅单元测试（221 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（19 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（22 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
-npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor 或 --help）
+npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor/--raw 或 --help）
 npm run size           # 构建体积预算检查（先 build；支持 --budget <文件> 或 --help）
 npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 ```
@@ -112,3 +112,12 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-23：E5 视觉再设计 —— 用户反馈 E4 仍偏模板化：改为冷调浅纸底 `#EAECE4` + 网格 + 墨黑 2px 边框 + 蓝 / 橙双强调色 + 纸色主按钮 + 硬边阴影的“印刷海报 / 操作手册”风格；中文标题用宋体、Bahnschrift 留给字标数字；隐藏装饰眉题与按钮箭头；标题页新增**实时演示棋盘**（第二 `Renderer` + `solveFloor` 路径循环演示试炼 01，可一键进入，减少动态下静态）；纸面语义色改深墨值，暗色 NEXT 面板保留亮色；E2E 新增实时演示用例（17 项）；CSS 45.9 KB、JS 143.4 KB、`play.html` 238.3 KB；刷新截图与背景色断言；单元测试 213 项。
 - 2026-12-24：C3 第 3 步（C3 完成）—— 结算页静态 + 动态文案、回放控制条与 `formatReplayFrame(frame, lang)`、`formatGradeDetail(rating, lang)`、`buildShareText(state, lang)`、`Renderer.setLanguage` 八种浮字全部双语；结算页 / 回放中切语言即时刷新；标题页预览步进触发粒子浮字；新增约 120 个文案键；单元测试 214 项、E2E 18 项（英文试炼结算 / 复制 / 回放用例）；`play.html` 248.0 KB（预算 3/3 通过）。
 - 2026-12-24：C4 PWA / 离线可玩 —— `public/manifest.webmanifest` + 新 0/1 图标（SVG / 192 / 512 / maskable 512 / apple-touch-icon）；`scripts/make-sw.mjs` 生成 `dist/sw.js`（`parity01-<hash>` 预缓存 8 项、导航 network-first 回退、静态资源 cache-first、旧缓存清理）；`main.ts` 仅生产 http(s) 注册；E2E 新增 manifest + 断网刷新用例（共 19 项）；`play.html` 248.4 KB；单元测试 214 项。
+- 2026-12-24：C5 语言切换一致性修复 —— 在帮助页 / 回放中切换语言后，`closeHelp()` / `exitReplay()` 按新语言刷新所返回的游戏 HUD / 清层与模块面板 / 回放条 / 结算页（统一走 `refreshGameView()`，`exitReplay()` 经 `showResult()`），并同步仍在显示的进场横幅；标题页切换语言不再清空已输入的自定义种子（重置移入 `showTitle()`）；`<meta name="description">` 随语言同步（`applyI18n` 新增 `data-i18n-content`、`doc.description`）；画布出口 / 锁定标签改用 `fx.exit` / `fx.lock`；帮助页中文触屏说明补上「环境音」、模式小节标题改为「回路模式 / Run modes」；E2E 新增语言切换同步用例（共 20 项）、字符串单测补断言（单元测试 214 项）；`play.html` 249.1 KB。
+- 2026-12-24：D7 教学层同步到 CLI 与平衡报告 —— 新增 `core/tutorial.ts` 的 `resolveFloor(seed, floorNumber)`（第 1–2 层固定教学图、第 3 层起 `generateFloor`），`rules.ts` 的 `buildFloorFor`、`core/floor-view.ts` 与 `core/simulate.ts` 共用；`npm run floor` 默认展示实际游玩楼层并在「来源」标注教学层编号与名称，新增 `raw` 选项与 CLI `--raw` 跳过教学层；`runBalanceSimulation` 第 1–2 层改按教学图统计，报告注明前两层为固定教学图（基线失血样本 7.8%、平均步数 15.0→29.9、平均翻转 0.0→1.3）；单元测试 216 项、E2E 20 项；`play.html` 249.1 KB。
+- 2026-12-24：E6 第六张试炼「回声哨廊」—— 新增 9×9 试炼 `echo`（回声哨廊 / Echo Watch，熔金主题，种子 7106，3 哨兵 + 分裂体 `q` + 3 扇闸门 + 2 校验位）；最短 12 步（0 翻转、0 失血、击破分裂体与哨兵 `t`，分裂体被闸门挡住只裂变 1 个故障体），经闸门 1 的绕行路线 16 步且受哨兵视线威胁；标题页试炼卡片网格改为桌面 3 列 × 2 行 / 手机 2 列 × 3 行，说明更新为 6 张；单元测试 217 项、E2E 20 项；`play.html` 249.4 KB。
+- 2026-12-24：A7 叠加缓冲核心修复 —— `RunState.bufferUsed` 由布尔值改为本层已消耗的吸收次数 `number`，`absorbDamage` 在 `bufferUsed < 缓冲核心数量` 时吸收伤害并递增，叠加 N 枚每层可吸收 N 次（此前多次选缓冲核心无额外收益），进入新层重置为 0；`normalizeRunState` 兼容旧布尔快照（`true` → 1 / `false` → 0）；`e2e/helpers.ts` 状态键纳入计数；模块卡 / 帮助页 / README / 架构文档描述更新；单元测试 219 项（新增叠加缓冲、续玩往返用例）、E2E 20 项；`play.html` 249.7 KB。
+- 2026-12-24：C6 设置弹窗关闭焦点恢复 —— `App.openSettings()` 记录触发元素（默认 `#settings-btn`）并移除打开前的 `blurActive()`；对话框 `close` 事件改为恢复焦点到触发元素（断开时回退 `#settings-btn`），「完成」与 `Esc` 关闭后焦点回到顶栏「设置」按钮，游戏页关闭后 `Space` 仍正常原地翻转；E2E 设置用例新增焦点断言（共 20 项）；单元测试 219 项；`play.html` 250.0 KB。
+- 2026-12-25：C7 对比度可访问性 —— `styles.css` 新增 `@media (prefers-contrast: more)`（无 `body.high-contrast` 类也自动黑底白字、去网格、`.dialog` 黑底、`#board` 与 `#hero-board-canvas` 加对比度滤镜）；`body.high-contrast #board` 扩展覆盖 `#hero-board-canvas`；纸面辅助文字 `--ink-soft` → `#4b544b`、`--ink-faint` → `#5a635a`（在 `--paper` / `--paper-2` 上 ≥ 4.5:1，WCAG AA）；设置面板高对比说明中英文注明系统偏好始终生效；E2E 新增 prefers-contrast 与辅助文字对比度用例（共 21 项）；单元测试 219 项；`play.html` 250.8 KB；刷新 `docs/screenshots/`。
+- 2026-12-25：D8 续玩快照校验补强 —— `normalizeRunState` 全部整数改为 `Number.isSafeInteger`；敌人 / 物品 id 必须为正安全整数且位置唯一；敌人不可与玩家重叠或落在墙 / void / 闸门 / 关闭联动闸门（可停在出口）；物品必须位于地面格且未收集时不压玩家；玩家不可站在关闭联动闸门；`exitOpen` 为真时校验位须全收集；`shardsTotal / motesTotal / capacitorsTotal` 与棋盘实际数量一致；单元测试 220 项（新增放置 / 总数 / 边界用例）、E2E 21 项；`play.html` 251.4 KB。
+- 2026-12-25：C8 帮助 / 回放快捷键 —— `ui/input.ts` 新增 `onHelp` / `onReplay` / `onJump`：`?`（`Shift+/`）与 `H` 开关帮助（输入框 / 对话框打开时不触发），结算页 `R` 进入回放，回放中 `Home` / `End` 跳到首帧 / 末帧；帮助页操作与回放说明中英文更新；E2E 新增快捷键用例（共 22 项）；单元测试 220 项；`play.html` 252.6 KB；刷新 `docs/screenshots/`。
+- 2026-12-25：D9 求解器路径回放对照测试 —— `tests/solver.test.ts` 新增「replays solver paths under real rules with matching cost and steps」：清空动态敌人后，将 `solveFloor` 在 4 种子 × 扇区 3/4/6/8/10、2 张教学图与 6 张试炼（共 28 样本）返回的路径交给真实 `applyAction` 执行，断言 `floorClear`、`integrityLost === minHpLoss`、`steps === path.length`、`shardsCollected === shardsTotal` 与 `floorLog[0]` 一致；单元测试 221 项；未改运行时代码 / `play.html`。

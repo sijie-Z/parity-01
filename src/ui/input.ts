@@ -7,6 +7,10 @@ export interface InputHandlers {
   onEscape(): void;
   onTap(): void;
   onActivity(): void;
+  onHelp(): void;
+  onReplay(): void;
+  /** Returns true when the replay consumed the Home / End jump. */
+  onJump(edge: 'start' | 'end'): boolean;
   /** True only while the board accepts moves (game screen, phase === "playing"). */
   isGameplayActive(): boolean;
 }
@@ -57,6 +61,25 @@ export function installInput(options: {
       if (event.repeat) return;
       event.preventDefault();
       handlers.onAction(direction);
+      return;
+    }
+
+    if (event.code === 'KeyH' || (event.code === 'Slash' && event.shiftKey)) {
+      if (event.repeat) return;
+      event.preventDefault();
+      handlers.onHelp();
+      return;
+    }
+
+    if (event.code === 'KeyR') {
+      if (event.repeat) return;
+      handlers.onReplay();
+      return;
+    }
+
+    if (event.code === 'Home' || event.code === 'End') {
+      if (event.repeat) return;
+      if (handlers.onJump(event.code === 'Home' ? 'start' : 'end')) event.preventDefault();
       return;
     }
 

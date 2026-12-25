@@ -7,6 +7,7 @@
     <meta
       name="description"
       content="PARITY//01 零一回路：每一步都在 0 与 1 之间翻转的轻量回合制 Roguelike 解谜游戏。每日回路与自由模式。"
+      data-i18n-content="doc.description"
     />
     <title>PARITY//01 · 零一回路</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -212,7 +213,7 @@
                   <h2 id="trials-title" data-i18n="title.trials.name">试炼模式</h2>
                 </div>
                 <p class="trials-note" data-i18n="title.trials.note">
-                  5 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转
+                  6 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转
                 </p>
               </div>
               <ol
@@ -224,7 +225,7 @@
             </section>
 
             <footer class="title-foot">
-              <span>v0.5.0 · MIT License</span>
+              <span>v0.6.0 · MIT License</span>
               <span class="sep">/</span>
               <span data-i18n="title.foot.hint">方向键或 WASD 移动 · 空格原地翻转 · 支持触屏滑动</span>
             </footer>
@@ -905,7 +906,9 @@
                     <span class="glyph glyph-module" aria-hidden="true">⬡</span>
                     <div>
                       <b data-i18n="help.modules.buffer.title">缓冲核心</b
-                      ><span data-i18n="help.modules.buffer.desc">每扇区首次受到的伤害 −1（最低 0）。</span>
+                      ><span data-i18n="help.modules.buffer.desc"
+                        >每扇区首次受到的伤害 −1（最低 0）；叠加选择时每层多吸收 1 次。</span
+                      >
                     </div>
                   </li>
                 </ul>
@@ -916,15 +919,16 @@
                 <p data-i18n-html="help.controls.keysHtml">
                   <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd
                   ><kbd>D</kbd> 移动；<kbd>Space</kbd> / <kbd>.</kbd> / <kbd>E</kbd> 原地翻转；<kbd>Esc</kbd>
-                  退出本局。选择强化模块时可用 <kbd>←</kbd> <kbd>→</kbd> 与 <kbd>Enter</kbd>，或直接按
-                  <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>。
+                  退出本局；<kbd>?</kbd> / <kbd>H</kbd> 打开或关闭帮助。选择强化模块时可用 <kbd>←</kbd>
+                  <kbd>→</kbd> 与 <kbd>Enter</kbd>，或直接按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>。
                 </p>
                 <p data-i18n-html="help.controls.touchHtml">
                   触屏设备：在棋盘上滑动移动，点按棋盘或「翻转」键原地翻转，也可使用屏幕方向键。进度与设置保存在浏览器本地；顶栏「设置」可开关音效、减少动态效果与高对比配色。
                 </p>
                 <p data-i18n-html="help.controls.replayHtml">
-                  结算页的「重放本局」会用同一颗种子与记录下来的操作逐步重现整局：<kbd>←</kbd>
-                  <kbd>→</kbd> 切换步骤，<kbd>Space</kbd> 播放 / 暂停，<kbd>Esc</kbd>
+                  结算页的「重放本局」会用同一颗种子与记录下来的操作逐步重现整局（也可在结算页按
+                  <kbd>R</kbd> 进入）：<kbd>←</kbd> <kbd>→</kbd> 切换步骤，<kbd>Home</kbd> /
+                  <kbd>End</kbd> 跳到起点 / 终点，<kbd>Space</kbd> 播放 / 暂停，<kbd>Esc</kbd>
                   退出回放。回放只读，不影响存档。
                 </p>
               </section>
@@ -994,7 +998,7 @@
             <span class="setting-text">
               <b id="setting-high-contrast-label" data-i18n="settings.highContrast.title">高对比配色</b>
               <small data-i18n="settings.highContrast.desc"
-                >加深背景、提亮形态色与边框，弱光或强光下更易辨认。</small
+                >加深背景、提亮形态色与边框，弱光或强光下更易辨认；系统的高对比偏好始终生效。</small
               >
             </span>
             <span class="switch">

@@ -1,7 +1,8 @@
 import { BALANCE, floorSizeFor } from './balance';
-import { floorParams, generateFloor } from './generator';
+import { floorParams } from './generator';
 import { deriveSeed } from './rng';
 import { solveFloor } from './solver';
+import { resolveFloor, TUTORIAL_FLOOR_COUNT } from './tutorial';
 import type { FloorState } from './types';
 
 export const DEFAULT_SIM_BASE_SEED = 20261219;
@@ -114,7 +115,7 @@ export function runBalanceSimulation(options: SimulationOptions): SimulationRepo
 
     for (let index = 0; index < seeds; index += 1) {
       const seed = deriveSeed(baseSeed, `sim:${index}`);
-      const floor = generateFloor(seed, floorNumber);
+      const floor = resolveFloor(seed, floorNumber);
       if (looksLikeFallback(floor, floorNumber)) totals.fallbacks += 1;
 
       totals.interiorWalls += interiorWallCount(floor);
@@ -209,6 +210,12 @@ export function renderBalanceReport(report: SimulationReport): string {
   lines.push(
     `- 可解率：${pct(report.solvedRate)} · 至少需损失 1 点完整度的样本：${pct(report.hpLossRate)} · 兜底/缺配楼层：${report.totalFallbacks}`,
   );
+  const tutorialFloors = Math.min(report.floors, TUTORIAL_FLOOR_COUNT);
+  if (tutorialFloors > 0) {
+    const range = tutorialFloors === 1 ? '第 1 层' : `第 1–${tutorialFloors} 层`;
+    const tail = report.floors > tutorialFloors ? `；第 ${tutorialFloors + 1} 层起按种子生成` : '';
+    lines.push(`- ${range}为游戏实际使用的固定教学图（每日 / 自由模式相同，与种子无关）${tail}。`);
+  }
   lines.push('');
   lines.push('## 每层平均指标');
   lines.push('');
@@ -222,6 +229,8 @@ export function renderBalanceReport(report: SimulationReport): string {
     );
   }
   lines.push('');
-  lines.push('> 由 `npm run report` 基于 `core/generator` 与 `core/solver` 生成；结果完全由种子决定。');
+  lines.push(
+    '> 由 `npm run report` 基于 `core/tutorial`（第 1–2 层）、`core/generator` 与 `core/solver` 生成；结果完全由种子决定。',
+  );
   return lines.join('\n');
 }

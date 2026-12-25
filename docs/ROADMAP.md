@@ -22,6 +22,40 @@
 - [x] **C4** PWA / 离线可玩：manifest、0/1 应用图标与 Service Worker 预缓存
 - [x] 单元测试 214 项、Playwright E2E 19 项、覆盖率门槛维持 90/85/90/90，`play.html` 约 248 KB（体积预算 3/3 通过）
 
+## v0.6.0 — 第六张试炼、可访问性与键盘操作打磨、校验与测试补强（2026-12-25 发布）
+
+- [x] **C5** 语言切换一致性修复（2026-12-24 完成）
+  - 修复在帮助页 / 回放中切换语言后，返回游戏或结算页时动态文案仍是旧语言的问题：`closeHelp()` 刷新游戏视图（HUD / 清层 / 模块三选一 / 回放帧）或重新渲染结算页；`exitReplay()` 经 `showResult()` 重建结算页；新增 `refreshGameView()` 统一语言刷新并同步仍在显示的进场横幅。
+  - 标题页切换语言不再清空已输入的自定义种子（重置移入 `showTitle()`）；`<meta name="description">` 随语言更新（`applyI18n` 新增 `data-i18n-content`）；画布出口 / 锁定标签改用 `fx.exit` / `fx.lock`；帮助页中文触屏说明补上「环境音」，模式小节标题改为「回路模式 / Run modes」。
+  - 验收：字符串单测补充断言（单元测试 214 项）、新增 E2E「帮助页 / 回放中切换语言后返回界面与种子输入同步」（E2E 20 项）；桌面 1280×800 与 390×844 浏览器实测通过、控制台零报错；`play.html` 249.1 KB（体积预算 3/3 通过）。
+- [x] **D7** 教学层同步到 CLI 与平衡报告（2026-12-24 完成）
+  - 新增 `core/tutorial.ts` 的 `resolveFloor(seed, floorNumber)`（第 1–2 层固定教学图、第 3 层起 `generateFloor`），`rules.ts` 的 `buildFloorFor`、`core/floor-view.ts` 与 `core/simulate.ts` 共用同一解析；`npm run floor` 默认展示实际游玩楼层并在「来源」标注教学层编号与名称，新增 `raw` 选项 / CLI `--raw` 跳过教学层；`npm run report` 第 1–2 层改按固定教学图统计并在报告中注明（基线失血样本 8.3% → 7.8%、平均步数 15.0 → 29.9、平均翻转 0.0 → 1.3）。
+  - 验收：`tests/tutorial.test.ts` / `tests/floor-view.test.ts` 新增用例、`tests/simulate.test.ts` 更新断言，单元测试 216 项；`npm run floor` / `npm run report` CLI 实测；E2E 20 项通过；`play.html` 249.1 KB（体积预算 3/3 通过）。
+- [x] **E6** 第六张试炼「回声哨廊」：哨兵 / 分裂体主题（2026-12-24 完成）
+  - 新增 9×9 手作试炼 `echo`（回声哨廊 / Echo Watch，熔金 COPPER 主题，固定种子 7106）：2 枚校验位、3 扇闸门、3 个哨兵（`s` 与 `t`）与 1 个分裂体 `q`。最短通关路线 12 步（0 翻转、0 失血、击破 2）：集齐校验位后穿过 `q` 与闸门 0，依次击破分裂体与哨兵 `t`，分裂体因右侧闸门阻挡只裂变出 1 个故障体；经闸门 1 绕行右侧走廊的备选路线会被哨兵视线惩罚，静态求解仍可在零失血下绕过所有敌人（16 步）。
+  - 标题页试炼卡片网格桌面 3 列 × 2 行 / ≤600px 2 列 × 3 行，`title.trials.note` 与静态说明更新为 6 张；`tests/trials.test.ts` 更新为 6 张并新增第 6 张结构 / 裂变数量 / 零伤 2 击杀通关用例，E2E 更新为 6 张卡片并断言「回声哨廊」卡片；刷新 `docs/screenshots/`；`play.html` 249.4 KB（体积预算 3/3 通过）；单元测试 217 项、E2E 20 项。
+- [x] **A7** 叠加缓冲核心修复（2026-12-24 完成）
+  - `RunState.bufferUsed` 由布尔值改为本层已消耗的缓冲吸收次数 `number`；规则层 `absorbDamage` 在 `bufferUsed < 缓冲核心数量` 时吸收本次伤害并 `bufferUsed += 1`，因此叠加 N 枚缓冲核心每层可吸收 N 次伤害（原实现第二次选择缓冲核心不产生额外收益），超过后恢复正常受伤；进入新层时重置为 0。
+  - `normalizeRunState` 兼容旧续玩快照：布尔 `true` → 1、`false` → 0，新快照校验为非负整数并原样保留；`e2e/helpers.ts` 规划器 `stateKey` 纳入完整计数。模块卡 / 帮助页（中英文）、README 与架构文档的描述更新为「叠加每次多吸收 1 次」。
+  - 验收：`tests/rules.test.ts` 新增叠加缓冲用例（2 枚吸收前两次伤害、第三次正常受伤），`tests/resume.test.ts` 新增缓冲计数往返与旧布尔快照归一化用例；单元测试 219 项；浏览器实测续玩 2 枚缓冲核心：两次受击完整度保持 4/4（`bufferUsed` 1 → 2），第三次受击 3/4，HUD 显示「缓冲核心 ×2」，模块三选一与帮助页中英文描述更新、桌面与 390px 无溢出；`play.html` 249.7 KB（体积预算 3/3 通过）；E2E 20 项。
+- [x] **C6** 设置弹窗关闭焦点恢复（2026-12-24 完成）
+  - `App.openSettings()` 打开前记录当前焦点元素（默认回退 `#settings-btn`），移除打开前的 `blurActive()`，由原生 `<dialog>.showModal()` 把焦点移入对话框（首个开关 `#setting-sound`）；`close` 事件不再把焦点清到 `body`，改为恢复到触发元素（若已断开则回退 `#settings-btn`），点击「完成」与 `Esc` 关闭均生效。
+  - 验收：E2E 设置用例新增两处 `toBeFocused()` 断言（点击「完成」与 `Esc` 后焦点回到 `#settings-btn`）；浏览器实测键盘 Enter 打开 → Esc 关闭、点「完成」关闭、游戏页打开 → Esc 关闭后焦点均回到 `#settings-btn`（英文与 390×844 同样成立），其后游戏页 `Space` 仍正常原地翻转（翻转 3 → 2）而不会重新打开设置；无横向溢出、控制台零报错；`play.html` 250.0 KB（体积预算 3/3 通过）；单元测试 219 项、E2E 20 项。
+- [x] **C7** 对比度可访问性：系统高对比偏好、标题预览高对比与辅助文字（2026-12-25 完成）
+  - `styles.css` 新增 `@media (prefers-contrast: more)`：无 `body.high-contrast` 类也自动套用高对比变量（纯黑底 / 白墨线 / 亮色语义）、去掉背景网格、把 `.dialog` 设为黑底，并为 `#board` 与 `#hero-board-canvas` 加上 `contrast(1.12) brightness(1.12) saturate(1.1)` 滤镜；`body.high-contrast #board` 选择器扩展为同时覆盖 `#hero-board-canvas`，使设置里的「高对比配色」在标题页演示棋盘同样生效。
+  - 纸面辅助文字 `--ink-soft` 由 `#586058` 加深为 `#4b544b`（在 `--paper` 6.60:1 / `--paper-2` 6.03:1），`--ink-faint` 由 `#8a9288` 加深为 `#5a635a`（5.23:1 / 4.78:1），均达到 WCAG AA 4.5:1；设置面板「高对比配色」说明与帮助页同步注明「系统的高对比偏好始终生效」（中英文）。
+  - 验收：E2E 新增「honours prefers-contrast preferences and keeps helper text readable」（`page.emulateMedia({ contrast: 'more' })` 下黑底、双棋盘滤镜、辅助文字对比度 ≥ 4.5:1），设置用例补充演示棋盘滤镜断言（E2E 21 项）；桌面 1280×800、英文、390×844（普通与 `contrast: more`）浏览器实测无横向溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 250.8 KB（体积预算 3/3 通过）。
+- [x] **D8** 续玩快照校验补强（2026-12-25 完成）
+  - `core/resume.ts` 的 `normalizeRunState` 补强物品 / 敌人落点与数值边界：所有整数改用 `Number.isSafeInteger`；敌人 / 物品 id 必须为正安全整数且位置唯一；敌人不可与玩家重叠，也不可落在墙 / void / 闸门 / 关闭联动闸门上（故障体可经过出口格）；物品只可位于地面格，未收集物品不可与玩家重叠；玩家不可站在关闭联动闸门上；`exitOpen` 为真时校验位必须全部收集；`shardsTotal` / `motesTotal` / `capacitorsTotal` 必须与棋盘实际数量一致。
+  - 验收：`tests/resume.test.ts` 新增「rejects invalid enemy and item placements, totals and out-of-range integers」覆盖上述拒绝与合法例外；单元测试 220 项；浏览器实测含玩家重叠敌人的损坏快照不显示「继续上局」，合法快照仍正常恢复（1280×800 与 390×844、无横向溢出、控制台零报错）；`play.html` 251.4 KB（体积预算 3/3 通过）；E2E 21 项。
+- [x] **C8** 帮助 / 回放快捷键（2026-12-25 完成）
+  - `ui/input.ts` 新增 `onHelp` / `onReplay` / `onJump`：`KeyH` 或 `Shift+/`（`?`）在任意界面（标题、游戏、回放、结算、帮助）切换帮助（输入框聚焦与 `dialog[open]` 时不触发）；结算页按 `KeyR` 进入只读回放；回放中 `Home` / `End` 跳到首帧 / 末帧（`onJump` 返回是否消费以决定是否阻止默认滚动）。
+  - `App` 新增 `handleHelpShortcut` / `handleReplayShortcut` / `handleReplayJump`；帮助页「操作」与「回放」说明同步更新中英文（`help.controls.keysHtml` / `replayHtml`）与 `index.html` 静态回退文本。
+  - 验收：E2E 新增「toggles help with ? / H and drives replay from the keyboard」（种子输入框键入 `hr?` 不触发快捷键；标题与游戏中 `?` / `H` 开关帮助且保持进度；打通双闸初试后结算页 `R` 进入回放、`End` / `Home` 跳到末帧 / 首帧、`Esc` 退出；E2E 22 项）；桌面 1280×800、英文与 390×844 浏览器实测帮助页无横向溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 252.6 KB（体积预算 3/3 通过）；单元测试 220 项。
+- [x] **D9** 求解器路径回放对照测试（2026-12-25 完成）
+  - `tests/solver.test.ts` 新增「replays solver paths under real rules with matching cost and steps」：对 4 种子（1 / 42 / 123 / 20261225）× 5 个生成扇区（3 / 4 / 6 / 8 / 10）+ 2 张教学图 + 6 张试炼共 28 个样本，清空动态敌人后把 `solveFloor` 返回的路径交给真实 `applyAction` 逐步执行，断言到达 `floorClear`、`integrityLost === minHpLoss`、`steps === path.length`、`shardsCollected === shardsTotal` 与 `floorLog[0]` 一致；单元测试 221 项。
+- [x] 单元测试 221 项、Playwright E2E 22 项、覆盖率门槛维持 90/85/90/90，`play.html` 约 253 KB（体积预算 3/3 通过）
+
 ## v0.4.0 — 每日日历、分裂体与设置面板（2026-12-21 发布）
 
 - [x] **B2** 每日记录日历：标题页每日卡片可展开最近 14 天（7×2）记录日历
@@ -74,8 +108,8 @@
 
 ### A. 玩法深度
 
-- [x] **A1 层间模块三选一**（2026-12-19 完成）
-  - 每层清除后、进入下一层前，从模块池按种子提供 3 选 1；`RunState.modules` 记录已选模块；`bufferUsed` 记录本层缓冲核心是否已触发。
+- [x] **A1 层间模块三选一**（2026-12-19 完成；缓冲核心叠加于 2026-12-24 由 A7 修复）
+  - 每层清除后、进入下一层前，从模块池按种子提供 3 选 1；`RunState.modules` 记录已选模块；`bufferUsed` 记录本层缓冲核心已消耗的吸收次数（0 为未触发）。
   - 初始池（数值集中在 `balance.ts` 的 `BALANCE.modules`）：`稳压器` 最大完整度 +1；`脉冲电容` 每层翻转次数 +1；`数据贪婪` 数据核 +10 分；`猎手协议` 击破故障体额外 +20 分；`缓冲核心` 每层首次受到的伤害 −1（最低 0）。同类可叠加。
   - 已实现：`core/modules.ts` 确定性三选一与效果函数；清层面板键盘 / 触屏可操作（`← →` + `Enter`、数字键、点选）；HUD / 结算 / 分享文本展示；规则、求解器与生成器仍按基础数值校验可解性；新增 `tests/modules.test.ts` 与规则测试。
 - [x] **A2 新敌人：哨兵（Sentinel）**（2026-12-19 完成）
@@ -99,6 +133,10 @@
   - 每日与自由模式前 2 个扇区改为固定 9×9 教学图（`src/core/tutorial.ts`）：第 1 扇区「闸门与干扰区」（闸门、干扰区与校验位，无敌人），第 2 扇区「翻转与故障体」（闸门、干扰区与 1 只故障体，最优路径需原地翻转）；第 3 扇区起沿用原种子生成器（`generateFloor(seed, n)` 不变，30 种子 × 6 层生成器质量测试照常通过）。
   - 抽出共用地图 DSL 解析器 `src/core/floor-map.ts`（`buildFloorFromMap`），试炼与教学层共用；`createRun` / `advanceFloor` 经 `buildFloorFor` 取层，试炼不受影响；进场横幅显示 `TUTORIAL 01 · 闸门与干扰区` / `TUTORIAL 02 · 翻转与故障体`；帮助页 / README / 架构文档同步。
   - 验收：`tests/tutorial.test.ts` 6 项（结构、确定性新对象、教学元素、零失血可解且第 2 层需要翻转、真实规则规划无伤通关、每日 / 自由第 3 层起按种子生成）；单元测试共 211 项、E2E 15 项（每日 6 层校验位 `15/15`）；桌面 1280×800 与 390×844 浏览器实测横幅、帮助页文案、无横向溢出、控制台零报错；`play.html` 202.9 KB（预算 92%）。
+- [x] **A7 叠加缓冲核心修复**（2026-12-24 完成）
+  - `RunState.bufferUsed` 由布尔值改为本层已消耗的缓冲吸收次数 `number`；`absorbDamage` 在 `bufferUsed < 缓冲核心数量` 时吸收本次伤害并 `bufferUsed += 1`，叠加 N 枚缓冲核心每层可吸收 N 次伤害（原实现第二次选择缓冲核心不产生额外收益），超出后恢复正常受伤；进入新层重置为 0。
+  - `normalizeRunState` 兼容旧续玩快照（布尔 `true` → 1 / `false` → 0，新快照校验非负整数并保留）；`e2e/helpers.ts` 状态键纳入完整计数；模块卡 / 帮助页 / README / 架构文档描述更新为「叠加每次多吸收 1 次」。
+  - 验收：`tests/rules.test.ts` 新增叠加缓冲用例（2 枚吸收前两次伤害、第三次正常受伤），`tests/resume.test.ts` 新增计数往返与旧布尔快照归一化用例；单元测试 219 项；浏览器实测续玩 2 枚缓冲核心两次受击完整度保持 4/4（`bufferUsed` 1 → 2）、第三次 3/4、HUD 显示「缓冲核心 ×2」、模块三选一与帮助页中英文描述更新且桌面 / 390px 无溢出；`play.html` 249.7 KB（体积预算 3/3 通过）；E2E 20 项。
 
 ### B. 每日与元进程
 
@@ -140,6 +178,20 @@
 - [x] **C4 PWA / 离线可玩**（2026-12-24 完成）
   - `public/` 新增 `manifest.webmanifest`（名称 / 简介 / `start_url: './'` / `scope: './'` / `display: 'standalone'` / `theme_color: '#eaece4'` / SVG + 192 + 512 + maskable 512 + apple-touch-icon 图标）与新 0/1 印刷标 `favicon.svg`（Playwright 渲染生成 192 / 512 / maskable 512 / 180 PNG）；`index.html` 引用 manifest 与 apple-touch-icon；`package.json` 的 `build` 追加 `node scripts/make-sw.mjs`，扫描 `dist/`（排除 `sw.js`、`play.html` 与单文件模式下不再引用的 `assets/`）生成带内容哈希缓存名 `parity01-<hash>` 的 `dist/sw.js`（8 项预缓存：`./`、`index.html`、manifest、图标；install `addAll + skipWaiting`，activate 清旧缓存 + `clients.claim`，导航 network-first 回退缓存 `index.html`，静态资源 cache-first）；`src/main.ts` 仅在生产 http(s) 下注册 `./sw.js`，开发与 `file://` 单文件不注册。
   - 新增 E2E「serves a web app manifest and keeps playing offline through the service worker」（校验 manifest 字段与图标、SW 接管与缓存内容、断网刷新后仍可开局移动；E2E 共 19 项）；`play.html` 248.4 KB（预算 3/3 通过），单元测试 214 项通过。
+- [x] **C6 设置弹窗关闭焦点恢复**（2026-12-24 完成）
+  - `App.openSettings()` 记录打开前的焦点元素（默认 `#settings-btn`）并移除打开前的 `blurActive()`；对话框 `close` 事件改为把焦点恢复到触发元素（断开时回退 `#settings-btn`），不再清空到 `body`。
+  - 验收：E2E 设置用例新增点击「完成」与 `Esc` 后 `#settings-btn` 获得焦点的断言；桌面 / 英文 / 390×844 浏览器实测焦点恢复、游戏页 `Space` 仍正常翻转且不会重开弹窗；无横向溢出、控制台零报错；`play.html` 250.0 KB（体积预算 3/3 通过）；单元测试 219 项、E2E 20 项。
+- [x] **C7 对比度可访问性：系统高对比偏好、标题预览高对比与辅助文字**（2026-12-25 完成）
+  - `styles.css` 新增 `@media (prefers-contrast: more)` 高对比变量 / 去网格 / 黑底对话框 / 双棋盘滤镜；`body.high-contrast` 滤镜选择器同步覆盖 `#hero-board-canvas`；`--ink-soft` → `#4b544b`、`--ink-faint` → `#5a635a`（`--paper` / `--paper-2` 上均 ≥ 4.5:1）；设置面板说明中英文注明系统偏好始终生效。
+  - 验收：E2E 新增 prefers-contrast 与辅助文字对比度用例（共 21 项），设置用例补充演示棋盘滤镜断言；桌面 / 英文 / 390×844（普通与 `contrast: more`）浏览器实测无横向溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 250.8 KB（体积预算 3/3 通过）；单元测试 219 项。
+- [x] **D8 续玩快照校验补强**（2026-12-25 完成）
+  - `normalizeRunState` 全部整数改为安全整数边界；敌人 / 物品 id 必须为正安全整数且位置唯一；敌人不可压玩家或落在墙 / void / 闸门 / 关闭联动闸门；物品必须在地面格且未收集时不压玩家；玩家不可站在关闭联动闸门上；`exitOpen` 为真时校验位须全部收集；楼层 `shardsTotal` / `motesTotal` / `capacitorsTotal` 与棋盘实际数量一致。
+  - 验收：`tests/resume.test.ts` 新增放置 / 总数 / 边界用例，单元测试 220 项；浏览器实测损坏快照不显示续玩卡片、合法快照正常恢复；`play.html` 251.4 KB（体积预算 3/3 通过）；E2E 21 项。
+- [x] **C8 帮助 / 回放快捷键**（2026-12-25 完成）
+  - `ui/input.ts` 新增 `onHelp` / `onReplay` / `onJump`：`?` / `H` 开关帮助（输入框 / 对话框打开时不触发），结算页 `R` 进入回放，回放中 `Home` / `End` 跳到首帧 / 末帧；帮助页操作与回放说明中英文同步。
+  - 验收：E2E 新增快捷键用例（共 22 项）；桌面 / 英文 / 390×844 浏览器实测帮助页无溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 252.6 KB（体积预算 3/3 通过）；单元测试 220 项。
+- [x] **D9 求解器路径回放对照测试**（2026-12-25 完成）
+  - `tests/solver.test.ts` 新增求解器路径经真实规则回放的对照测试（28 个样本：4 种子 × 扇区 3/4/6/8/10、2 张教学图、6 张试炼；清空动态敌人后校验 `floorClear` / 失血 / 步数 / 校验位 / `floorLog` 一致）；单元测试 221 项。
 
 ### D. 工程与质量
 
@@ -158,6 +210,8 @@
   - 预算基线：JS 110 KB / gzip 34 KB、CSS 52 KB / 12 KB、单文件 `play.html` 200 KB / gzip 56 KB（后续 E2 试炼模式新增内容后已在 PR 中显式上调为 120/38、56/12、220/62 KB）。当前三项为 90.1 / 27.9 KB（82% / 82%）、43.7 / 9.5 KB（84% / 79%）、170.6 / 46.7 KB（85% / 83%），全部在预算内。CI `build` 检查在构建后自动运行 `npm run size`，超限即阻断合并；`tests/size-budget.test.ts` 5 项，单元测试共 168 项。
 - [ ] **D6 升级 TypeScript 7**
   - 等待 `typescript-eslint` 发布支持 TypeScript 7 的版本后，将 `typescript` 升到 7.x、移除 `.github/dependabot.yml` 中的 TypeScript semver-major ignore，并复跑 `npm run check`、`npm run build`、`npm run test:e2e`。
+- [x] **D7 教学层同步到 CLI 与平衡报告**（2026-12-24 完成）
+  - `core/tutorial.ts` 新增 `resolveFloor(seed, floorNumber)` 统一楼层解析（第 1–2 层固定教学图、第 3 层起 `generateFloor`），`rules.ts` / `core/floor-view.ts` / `core/simulate.ts` 共用。`renderFloorView` 默认渲染实际游玩楼层并在「来源」标注教学层编号与名称，新增 `raw` 选项与 CLI `--raw`；`runBalanceSimulation` 第 1–2 层改按教学图统计并在报告中注明。默认 30 种子 × 6 层基线：可解率 100%、兜底 0、失血样本 7.8%、平均步数 15.0 → 29.9、平均翻转 0.0 → 1.3。`tests/tutorial.test.ts` / `tests/floor-view.test.ts` 新增用例、`tests/simulate.test.ts` 更新断言，单元测试 216 项。
 
 ### E. 内容与氛围
 
@@ -178,11 +232,15 @@
 - [x] **E5 视觉再设计：印刷海报风 + 实时演示棋盘**（2026-12-23 完成）
   - 用户反馈 E4 仍偏模板化、缺吸引力：改为冷调浅纸底 `#EAECE4` + 32px 细网格、墨黑 2px 边框、蓝 `#1F3FE0` / 橙 `#FF5A2B` 双强调色、纸色素面主按钮与硬边偏移阴影，中文标题与标语改用宋体（Songti / SimSun）、Bahnschrift 保留给字标与数字；去掉全部等宽微标签 / 眉题、按钮 `→` 箭头与圆角卡片套件，统计区改为印刷表格样式；纸面语义色改为同色相深墨值，暗色 NEXT 面板保留亮色 0/1。
   - 标题页新增**实时演示棋盘** `#hero-board-canvas`：`App` 用第二个 `Renderer` 按真实规则与 `solveFloor` 路径循环演示试炼 01「双闸初试」（9 步、含原地翻转与出口解锁），离开标题页 / 打开帮助即停止，减少动态效果或系统偏好下只显示静态首帧；「试玩这一关 / Play this trial」按钮直接进入该试炼（新增双语 `title.preview.*` 文案）。`theme.ts` `FONT_DISPLAY` 回到 Bahnschrift；E2E 新增实时演示入口用例（共 17 项）；刷新 `docs/screenshots/` 5 张截图与离线背景色断言（`rgb(234, 236, 228)`）；CSS 45.9 KB、JS 143.4 KB、`play.html` 238.3 KB，预算 3/3 通过。
+- [x] **E6 第六张试炼「回声哨廊」（哨兵 / 分裂体主题）**（2026-12-24 完成）
+  - 新增 9×9 固定试炼 `echo`（回声哨廊 / Echo Watch，熔金 COPPER 主题，固定种子 7106）：`TRIALS` 第 6 项，含 2 枚校验位、3 扇闸门（`0/1/0`）、3 个哨兵（`s` 与 `t`）与 1 个分裂体 `q`。
+  - 最短通关路线 12 步（0 翻转、0 失血、击破 2）：集齐两枚校验位后穿过 `q` 与闸门 0，依次击破分裂体与哨兵 `t`；分裂体右侧被闸门挡住，只沿左侧裂变出 1 个形态 0 的故障体（当回合不行动，追赶不及）。经闸门 1 的绕行路线（16 步）会被哨兵 `s`（列 7，形态 0）与 `t`（行 3，形态 1）的视线惩罚；静态求解仍可零失血绕过所有敌人（16 步）。
+  - 标题页试炼卡片网格改为桌面 3 列 × 2 行 / ≤600px 2 列 × 3 行；`title.trials.note` 与 `index.html` 静态说明更新为 6 张；`tests/trials.test.ts` 更新为 6 张并新增第 6 张结构 / 裂变数量 / 零伤 2 击杀通关用例；E2E 试炼用例断言 6 张卡片并核对「回声哨廊」卡片；刷新 `docs/screenshots/`；`play.html` 249.4 KB（体积预算 3/3 通过）；单元测试 217 项、E2E 20 项。
 
 ## 推荐顺序（接下来 5 天）
 
-1. **D6** 升级 TypeScript 7 —— 等待 typescript-eslint 支持后升级并复跑全部检查
-2. 在 `v0.5.0` 之后继续收集新迭代（玩法 / 体验 / 工程均可），累积到合适体量再发 `v0.6.0`
+1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.77.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
+2. **在 `v0.6.0` 之后继续收集新迭代**（玩法 / 体验 / 工程均可），累积到合适体量再发 `v0.7.0`
 
 ## 明确不做
 

@@ -52,8 +52,8 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     name: '缓冲核心',
     nameEn: 'Buffer Core',
     glyph: '⬡',
-    description: '每扇区首次受到的伤害 −1（最低 0）',
-    descriptionEn: 'First damage each sector −1 (min 0)',
+    description: '每扇区首次受到的伤害 −1；叠加每次多吸收 1 次',
+    descriptionEn: 'First damage each sector −1; each stack absorbs once more',
   },
 };
 
