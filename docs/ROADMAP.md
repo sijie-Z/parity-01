@@ -4,6 +4,14 @@
 > 单个条目应能在一次 20–40 分钟的会话内完成；大功能先拆成小步再逐日推进。
 > 状态：`[x]` 已完成 · `[ ]` 待做 · `[~]` 进行中（若标记进行中，请在 DEVLOG 写明剩余步骤）。
 
+## v0.8.0 — 迭代中（未发布）
+
+- [x] **B7** 种子分享链接（2026-12-27 完成）
+  - `ui/share.ts` 新增纯函数 `sharedSeedFromSearch(search)`（解析 `?seed=` 并规范为 7 位种子码，缺失 / 非法返回 `null`）与 `buildSeedLink(href, seedCode)`（写入 `seed` 查询参数、保留其他参数并清除 hash）。
+  - 标题页自由回路卡片新增「复制种子链接 / Copy seed link」按钮 `#btn-seed-link`（`title.free.shareSeed / shareSeedTitle` 中英文）：输入框有合法种子时规范为 7 位码并复制链接；为空时用 `randomSeed()` 生成随机种子填入并复制；非法输入提示 `toast.badSeed`；复制结果提示 `toast.seedLinkCopied` / `toast.copyFailed`。启动时若 URL 带合法 `?seed=`（不区分大小写）自动填入 `#seed-input` 并提示 `toast.seedLoaded`。
+  - `title.free.seedNote` 中英文与 `index.html` 静态文本更新说明支持 `?seed=` 链接；`seed-share-row` 行内布局在桌面与 390px 下换行正常。
+  - 验收：`tests/share.test.ts` 新增解析 / 生成链接用例（单元测试 228 项）；E2E 新增「loads a shared seed from the URL and copies seed links」（24 项）；浏览器实测 `/?seed=3f` 填入 `000003F` 并提示、点击复制得到 `?seed=000003F`、空输入生成随机 7 位码并复制链接、英文 / 390×844 无溢出、控制台零报错；`play.html` 258.0 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
 ## v0.7.0 — 超频线圈、提示下一步与成就扩充（2026-12-26 发布）
 
 - [x] **A8** 新模块「超频线圈」（2026-12-26 完成）
@@ -193,6 +201,10 @@
   - 新增 `trial-master`（通关全部 6 张试炼）与 `capacitor-6`（单局充能 6 个电容格）两项成就，成就总数 10；阈值 `BALANCE.achievements.capacitorCharges = 6`；标题 / 结算动态计数与旧存档兼容。
   - 验收：`tests/achievements.test.ts` 更新至 10 项并新增两项条件与 `applyRunResult` 联动用例（单元测试 227 项）；E2E 断言改为动态 `ACHIEVEMENTS.length`（23 项）；浏览器实测中英文 / 390×844 成就卡片 10 项、预置解锁显示 `2 / 10 已解锁`；`play.html` 256.0 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
 
+- [x] **B7 种子分享链接**（2026-12-27 完成）
+  - `ui/share.ts` 的 `sharedSeedFromSearch` / `buildSeedLink` 解析与生成 `?seed=CODE` 链接；标题页 `#btn-seed-link` 复制种子链接（空输入生成随机种子，非法输入提示），启动时读取 URL 的 `seed` 参数自动填入并提示。
+  - 验收：`tests/share.test.ts` 新增解析 / 构建用例（单元测试 228 项）；E2E 新增 URL 种子加载与复制链接用例（24 项）；浏览器实测中英文 / 390×844 无溢出、控制台零报错；`play.html` 258.0 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
 ### C. 体验与可访问性
 
 - [x] **C1 设置面板**（2026-12-21 完成）
@@ -271,7 +283,7 @@
 ## 推荐顺序（接下来 5 天）
 
 1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.77.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
-2. **继续为下一版收集新迭代** —— 玩法 / 体验 / 工程方向均可，累积到合适体量再发 `v0.8.0`
+2. **继续为下一版收集新迭代** —— v0.8.0 迭代中（当前已完成 B7 种子分享链接），玩法 / 体验 / 工程方向均可
 
 ## 明确不做
 

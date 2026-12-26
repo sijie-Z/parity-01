@@ -5,7 +5,7 @@ import { ACHIEVEMENTS } from '../src/core/achievements';
 import { formatModuleList } from '../src/core/modules';
 import { applyRunResult, defaultSave } from '../src/core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../src/core/rating';
-import { parseSeedCode } from '../src/core/rng';
+import { parseSeedCode, seedToCode } from '../src/core/rng';
 import { createRun } from '../src/core/rules';
 import { TRIALS } from '../src/core/trials';
 import {
@@ -395,6 +395,45 @@ test.describe('PARITY//01 desktop flows', () => {
     await hintButton.click();
     await expect(page.locator('#board-hint')).toHaveText('提示：向上移动');
     await expect(page.locator('#screen-game')).toBeVisible();
+  });
+
+  test('loads a shared seed from the URL and copies seed links', async ({ page }) => {
+    await page.goto('/?seed=000003f');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#seed-input')).toHaveValue('000003F');
+    await expect(page.locator('#toast')).toContainText('已载入分享的种子');
+
+    await page.click('#btn-free');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    const run = await page.evaluate(
+      () =>
+        JSON.parse(window.localStorage.getItem('parity01.run.v1') ?? 'null') as {
+          seed: number;
+          mode: string;
+        },
+    );
+    expect(run.mode).toBe('free');
+    expect(run.seed).toBe(123);
+
+    await page.goto('/');
+    await expect(page.locator('#seed-input')).toHaveValue('');
+    await page.click('#btn-seed-link');
+    await expect(page.locator('#toast')).toContainText('种子链接已复制');
+    const generated = await page.locator('#seed-input').inputValue();
+    expect(generated).toMatch(/^[0-9A-Z]{7}$/);
+    const generatedClip = await page.evaluate(() => navigator.clipboard.readText());
+    expect(generatedClip).toContain(`?seed=${generated}`);
+
+    await page.fill('#seed-input', 'abc');
+    await page.click('#btn-seed-link');
+    const canonical = seedToCode(parseSeedCode('abc')!);
+    await expect(page.locator('#seed-input')).toHaveValue(canonical);
+    const canonicalClip = await page.evaluate(() => navigator.clipboard.readText());
+    expect(canonicalClip).toContain(`?seed=${canonical}`);
+
+    await page.fill('#seed-input', '?!');
+    await page.click('#btn-seed-link');
+    await expect(page.locator('#toast')).toContainText('种子需为 1–7 位字母或数字');
   });
 
   test('honours prefers-contrast preferences and keeps helper text readable', async ({ page }) => {

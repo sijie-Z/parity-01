@@ -187,9 +187,21 @@
                     <span class="btn-arrow" aria-hidden="true">→</span>
                   </button>
                 </form>
-                <p class="seed-note" data-i18n="title.free.seedNote">
-                  输入好友分享的 1–7 位种子，可复现同一局地图。
-                </p>
+                <div class="seed-share-row">
+                  <p class="seed-note" data-i18n="title.free.seedNote">
+                    输入好友分享的 1–7 位种子，或打开带 ?seed= 的链接，即可复现同一局地图。
+                  </p>
+                  <button
+                    id="btn-seed-link"
+                    class="btn btn-ghost seed-link-btn"
+                    type="button"
+                    data-i18n="title.free.shareSeed"
+                    data-i18n-title="title.free.shareSeedTitle"
+                    title="复制带当前种子的链接；输入框为空时生成一个随机种子"
+                  >
+                    复制种子链接
+                  </button>
+                </div>
               </article>
 
               <details id="achievements" class="achievements-card">

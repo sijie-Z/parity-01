@@ -29,7 +29,7 @@ import { clearRun, loadRun, loadSave, persistRun, persistSave } from '../save/st
 import { byId, formatScore, pad2 } from './dom';
 import { applyI18n } from './i18n';
 import { installInput } from './input';
-import { buildShareText, clearedFloors, copyText } from './share';
+import { buildSeedLink, buildShareText, clearedFloors, copyText, sharedSeedFromSearch } from './share';
 
 type Screen = 'title' | 'game' | 'result' | 'help';
 type HelpOrigin = 'title' | 'game' | 'result';
@@ -174,6 +174,7 @@ export class App {
     this.renderTitle();
     this.showScreen('title');
     this.startPreview();
+    this.applySharedSeed();
   }
 
   // ---------------------------------------------------------------- events
@@ -218,6 +219,10 @@ export class App {
     byId<HTMLFormElement>('seed-form').addEventListener('submit', (event) => {
       event.preventDefault();
       this.handleFreeSubmit();
+    });
+
+    byId<HTMLButtonElement>('btn-seed-link').addEventListener('click', () => {
+      void this.handleSeedLink();
     });
 
     this.trialsList.addEventListener('click', (event) => {
@@ -747,6 +752,34 @@ export class App {
     if (!state) return;
     if (state.phase === 'playing' || state.phase === 'floorClear') persistRun(state);
     else clearRun();
+  }
+
+  private applySharedSeed(): void {
+    const code = sharedSeedFromSearch(window.location.search);
+    if (!code) return;
+    byId<HTMLInputElement>('seed-input').value = code;
+    this.showToast(t(this.language, 'toast.seedLoaded'));
+  }
+
+  private async handleSeedLink(): Promise<void> {
+    const input = byId<HTMLInputElement>('seed-input');
+    const raw = input.value.trim();
+    let code: string;
+    if (raw.length === 0) {
+      code = seedToCode(randomSeed());
+      input.value = code;
+    } else {
+      const seed = parseSeedCode(raw);
+      if (seed === null) {
+        this.showToast(t(this.language, 'toast.badSeed'));
+        input.focus();
+        return;
+      }
+      code = seedToCode(seed);
+      input.value = code;
+    }
+    const ok = await copyText(buildSeedLink(window.location.href, code));
+    this.showToast(t(this.language, ok ? 'toast.seedLinkCopied' : 'toast.copyFailed'));
   }
 
   private handleFreeSubmit(): void {
