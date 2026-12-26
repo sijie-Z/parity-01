@@ -40,10 +40,10 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（227 项）
+npm test               # 仅单元测试（228 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（23 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（24 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
 npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor/--raw 或 --help）
 npm run size           # 构建体积预算检查（先 build；支持 --budget <文件> 或 --help）
@@ -124,3 +124,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-26：A8 新模块「超频线圈」—— 新增第六种强化模块 `overclock`（超频线圈 / Overclock Coil，`◉`）：每充能一个电容格本扇区翻转次数 +1，`BALANCE.modules.overclockFlipBonus = 1`、`overclockFlipsFor(modules)` 支持叠加；帮助页模块列表与文案（中英文）新增第 6 项；`MODULE_IDS` / `MODULES` 与三选一（6 选 3）自动包含，旧存档兼容；单元测试 222 项（模块名册 / 叠加 / 展示与规则充能增翻转用例）、E2E 帮助页断言 6 个模块（22 项）；`play.html` 253.5 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
 - 2026-12-26：A9 提示下一步 —— 新增 `core/hint.ts` 的 `hintForState(state)`（以 `integrity - 1` 为静态失血预算调用 `solveFloor`，返回首步或空提示）；侧栏「本局记录」新增 `#btn-hint`「提示下一步」按钮，经 `#board-hint` 信息条显示方向 / 原地翻转 / 无安全路线，行动后隐藏，清层 / 回放期间禁用；`hint.suggest.*` / `game.hint.*` 中英文文案；体积预算显式上调至 JS 168/56 KB、单文件 272/78 KB（当前 94% / 89%）；单元测试 226 项（新增 `tests/hint.test.ts` 4 项）、E2E 新增提示按钮用例（23 项）；`play.html` 255.4 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
 - 2026-12-26：B6 成就扩充：试炼大师与电容专家 —— 新增 `trial-master`（通关全部 6 张试炼）与 `capacitor-6`（单局充能 6 个电容格，`BALANCE.achievements.capacitorCharges = 6`），成就 8 → 10；`index.html` 回退 `0 / 10 已解锁`；单元测试 227 项（元数据 10 项 + 两项条件与 `applyRunResult` 联动）、E2E 中英文断言改为动态 `ACHIEVEMENTS.length`（23 项）；`play.html` 256.0 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
+- 2026-12-27：B7 种子分享链接 —— `ui/share.ts` 新增 `sharedSeedFromSearch` / `buildSeedLink`；标题页新增 `#btn-seed-link`「复制种子链接」（规范当前种子 / 空输入生成随机种子 / 非法提示），启动时读取 URL `?seed=` 自动填入并提示；`seed-note` 中英文与 `seed-share-row` 布局更新；单元测试 228 项、E2E 新增 URL 种子 / 复制链接用例（24 项）；`play.html` 258.0 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。

@@ -2,6 +2,31 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-27 · B7 种子分享链接 — `?seed=` 自动填入与「复制种子链接」
+
+### 做了什么
+
+- **纯函数（`src/ui/share.ts`）**：新增 `sharedSeedFromSearch(search)`——读取查询串中的 `seed` 参数，经 `parseSeedCode` 校验后返回规范化 7 位种子码（缺失 / 空 / 非法返回 `null`，大小写不敏感）；新增 `buildSeedLink(href, seedCode)`——用 `URL` / `URLSearchParams` 写入 `seed` 参数、覆盖旧值并保留其他查询参数、清除 hash。
+- **标题页（`index.html` / `styles.css` / `ui/app.ts`）**：自由回路卡片种子表单下方改为 `seed-share-row`：`seed-note` 文案更新为「输入好友分享的 1–7 位种子，或打开带 ?seed= 的链接，即可复现同一局地图。」（中英文同步）并新增 ghost 按钮 `#btn-seed-link`「复制种子链接 / Copy seed link」（`title.free.shareSeed` + `data-i18n-title="title.free.shareSeedTitle"`）。`App.handleSeedLink()`：输入为空时用 `randomSeed()` 生成 7 位种子码填入；非空时经 `parseSeedCode` 校验（非法提示 `toast.badSeed` 并聚焦输入框）并规范为 7 位码；随后 `buildSeedLink(window.location.href, code)` 交给 `copyText`，提示 `toast.seedLinkCopied` / `toast.copyFailed`。`App` 构造时调用 `applySharedSeed()` 读取当前 URL，命中有效 `?seed=` 时填入 `#seed-input` 并提示 `toast.seedLoaded`。
+- **文案**：新增 `title.free.shareSeed / shareSeedTitle`、`toast.seedLoaded / seedLinkCopied`（中英文）；`title.free.seedNote` 与 `index.html` 静态回退文本同步。
+- **测试**：`tests/share.test.ts` 新增「parses shared seed query parameters and builds seed links」——空串 / 无参数 / 空值 / 非法字符返回 `null`，`3f` / `000003f` 规范为 `000003F`，`0` 补为 `0000000`；`buildSeedLink` 保留其他参数、覆盖旧 seed 并去掉 hash。E2E 新增「loads a shared seed from the URL and copies seed links」——打开 `/?seed=000003f` 验证输入框为 `000003F` 与 toast 提示，点击开始自由回路后续玩快照 seed 为 123；回到干净标题页后空输入点击复制得到 7 位随机码与含 `?seed=` 的剪贴板内容，输入 `abc` 规范为对应 7 位码并复制，输入 `?!` 提示非法种子。
+
+### 为什么这样做
+
+- v0.8.0 首个迭代：自由回路已有种子输入框和「输入好友分享的种子」的提示，但没有生成或解析分享链接的能力。`?seed=CODE` 链接让「分享好友的图」真正一键可用（无需对方手动抄写 7 位码），同时不依赖后端、不改变核心规则与 RNG。
+- 链接解析放在 `ui/share.ts` 与现有分享/复制逻辑同处并保持纯函数可测；启动时只读取一次 URL（不覆盖 `showTitle()` 的清空逻辑），空输入生成随机种子让「复制种子链接」在任意时刻点都有意义。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **228 项**单元测试全绿；覆盖率语句 94.46%、分支 90.32%、函数 96.91%、行 97.22%。
+- `npm run build && npm run size`：`play.html` 258.0 KB（gzip 70.1 KB）；`dist/sw.js` 8 项预缓存（hash `cf7d9decaf`）；体积预算 3/3 通过——JS 158.9 / 49.1 KB（95% / 88%）、CSS 46.9 / 9.1 KB（84% / 76%）、单文件 258.0 / 70.1 KB（95% / 90%），累计 gzip 128.3 KB。
+- `npm run test:e2e`：**24 项**全部通过（1.3m），含新种子链接用例以及每日 6 层、试炼、回放、对比度、快捷键、提示、成就、PWA 离线、单文件离线、语言与移动端用例。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：1280×800 打开 `/?seed=3f` 后输入框为 `000003F`、toast 为「已载入分享的种子，点击『开始自由回路』复现同一局」、`seed-note` 与按钮文案/ title 正确；点击「复制种子链接」toast 变为「种子链接已复制」、剪贴板为 `http://127.0.0.1:4173/?seed=000003F`；清空输入后点击生成随机码 `0G2RMNX` 并复制对应链接；英文环境 `/?seed=abc` 填入 `0000ABC`、toast `Shared seed loaded — start a Free Run to replay it`、按钮 `Copy seed link`；390×844 输入框填入 `000003F`、种子说明两行换行且复制按钮独占一行；各视口无横向溢出（`scrollWidth` 差值 0）。已运行 `.scratch/screens.mjs` 刷新 `docs/screenshots/`。
+
+### 下一步
+
+- 路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；v0.8.0 已累积 B7 种子分享链接（1 项），继续收集下一项迭代。
+
 ## 2026-12-26 · 发布 v0.7.0 — 超频线圈、提示下一步与成就扩充
 
 ### 做了什么

@@ -96,8 +96,13 @@ const STRINGS = {
   'title.free.seedPlaceholder': { zh: '自定义种子（可选）', en: 'Custom seed (optional)' },
   'title.free.start': { zh: '开始自由回路', en: 'Start free run' },
   'title.free.seedNote': {
-    zh: '输入好友分享的 1–7 位种子，可复现同一局地图。',
-    en: 'Enter a 1–7 character seed shared by a friend to replay the same map.',
+    zh: '输入好友分享的 1–7 位种子，或打开带 ?seed= 的链接，即可复现同一局地图。',
+    en: 'Enter a 1–7 character seed from a friend, or open a link with ?seed=, to replay the same map.',
+  },
+  'title.free.shareSeed': { zh: '复制种子链接', en: 'Copy seed link' },
+  'title.free.shareSeedTitle': {
+    zh: '复制带当前种子的链接；输入框为空时生成一个随机种子',
+    en: 'Copy a link with this seed; generates a random seed when the field is empty',
   },
 
   'title.achievements.title': { zh: '成就', en: 'Achievements' },
@@ -426,6 +431,11 @@ const STRINGS = {
 
   'toast.noResume': { zh: '没有可继续的回路', en: 'No resumable run' },
   'toast.badSeed': { zh: '种子需为 1–7 位字母或数字', en: 'Seed must be 1–7 letters or digits' },
+  'toast.seedLoaded': {
+    zh: '已载入分享的种子，点击「开始自由回路」复现同一局',
+    en: 'Shared seed loaded — start a Free Run to replay it',
+  },
+  'toast.seedLinkCopied': { zh: '种子链接已复制', en: 'Seed link copied' },
   'hint.gate': {
     zh: '闸门只认相同形态的落点 — 先看「下一次」',
     en: 'Gates only accept matching parity — check "Next" first',

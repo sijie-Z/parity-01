@@ -2,13 +2,29 @@ import { localized, t, type Language } from '../content/strings';
 import { BALANCE } from '../core/balance';
 import { formatModuleList } from '../core/modules';
 import { dailyRating, floorRatings } from '../core/rating';
-import { seedToCode } from '../core/rng';
+import { parseSeedCode, seedToCode } from '../core/rng';
 import { TRIALS, trialById } from '../core/trials';
 import type { RunState } from '../core/types';
 
 export function clearedFloors(state: RunState): number {
   if (state.phase === 'won' || state.phase === 'floorClear') return state.floorNumber;
   return Math.max(0, state.floorNumber - 1);
+}
+
+/** Reads a valid \`seed\` query parameter and returns its canonical 7-character seed code. */
+export function sharedSeedFromSearch(search: string): string | null {
+  const raw = new URLSearchParams(search).get('seed');
+  if (!raw) return null;
+  const seed = parseSeedCode(raw);
+  return seed === null ? null : seedToCode(seed);
+}
+
+/** Builds a link that carries the given seed code as a \`seed\` query parameter. */
+export function buildSeedLink(href: string, seedCode: string): string {
+  const url = new URL(href);
+  url.searchParams.set('seed', seedCode);
+  url.hash = '';
+  return url.toString();
 }
 
 export function buildShareText(state: RunState, lang: Language = 'zh'): string {

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **种子分享链接（路线图 B7）**：`ui/share.ts` 新增 `sharedSeedFromSearch(search)`（读取 `?seed=` 并规范为 7 位种子码，缺失 / 非法返回 `null`）与 `buildSeedLink(href, seedCode)`（写入 `seed` 参数、保留其他查询参数并清除 hash）。标题页自由回路卡片新增「复制种子链接 / Copy seed link」按钮 `#btn-seed-link`：输入框有合法种子时规范为 7 位码并复制链接，为空时生成随机种子填入并复制，非法输入提示 `toast.badSeed`；启动时若 URL 带合法 `?seed=` 自动填入 `#seed-input` 并提示 `toast.seedLoaded`；`title.free.seedNote` 中英文与静态文本说明支持 `?seed=` 链接。`tests/share.test.ts` 新增解析 / 生成链接用例（单元测试共 **228 项**）；E2E 新增「loads a shared seed from the URL and copies seed links」（24 项）；`play.html` 258.0 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
 ## [0.7.0] - 2026-12-26
 
 ### Added
