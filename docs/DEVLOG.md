@@ -2,6 +2,104 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-26 · 发布 v0.7.0 — 超频线圈、提示下一步与成就扩充
+
+### 做了什么
+
+- **按路线图推荐顺序发版**：v0.7.0 迭代收集阶段已完成 A8 新模块「超频线圈」、A9 提示下一步、B6 成就扩充（8 → 10 项）三项。从 `develop` 切 `release/v0.7.0`，`npm version 0.7.0 --no-git-tag-version` 升级 `package.json` / `package-lock.json`。
+- **CHANGELOG 分区修正**：上一轮 v0.6.0 发版时 `[Unreleased]` 已清空，本轮 A8 / A9 / B6 三条 Added 曾写入 `[0.6.0]` 的 `### Added` 顶部；本次把三条移入新的 `## [0.7.0] - 2026-12-26` 的 `### Added`，`[0.6.0]` 恢复为 9 项已发布内容，`[Unreleased]` 保持清空待下一轮。
+- **文档与版本同步**：`docs/ROADMAP.md` 的 v0.7.0 改为已发布章节并补汇总行（「推荐顺序」更新为 D6 仍阻塞 + 继续为 v0.8.0 收集新迭代）；`docs/ARCHITECTURE.md` 适用版本 → v0.7.0（2026-12-26）；`CLAUDE.md` 版本行 → v0.7.0 并保留 v0.6.0 / v0.5.0 摘要；`index.html` 标题页页脚 → `v0.7.0 · MIT License`；重新 `npm run build` 更新 `play.html`（256.0 KB，`dist/sw.js` 预缓存 hash `dde970a244`）。
+- **发布流程**：`release/v0.7.0` → PR 到 `main`（merge commit）→ 在 `main` 打 `v0.7.0` 标签并推送（触发 Release 工作流与 GitHub Pages 部署）→ PR 把 `main` 回合并到 `develop`。
+
+### 为什么这样做
+
+- v0.7.0 经过三项迭代（A8、A9、B6）已形成完整的小版本主题：新模块、解谜求助与成就目标；按用户「不断迭代打 tag 发新的 release」的要求，完成一轮验证后及时打标签发布，让 `main`、GitHub Release 附件、在线 Pages 与 `v0.7.0` 标签保持一致，同时清空 `Unreleased` 开启下一轮收集。
+- 发布前发现 CHANGELOG 中 v0.7.0 条目落入旧版本小节，先修正分区再提交 release，避免 `[0.6.0]` 混入未发布的 v0.7.0 内容。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **227 项**单元测试全绿；覆盖率语句 94.43%、分支 90.29%、函数 96.88%、行 97.20%。
+- `npm run build && npm run size`：`play.html` 256.0 KB（gzip 69.5 KB，页脚 `v0.7.0 · MIT License`）；`dist/sw.js` 8 项预缓存（hash `dde970a244`）；体积预算 3/3 通过——JS 157.7 / 48.7 KB（94% / 87%）、CSS 46.7 / 9.0 KB（83% / 75%）、单文件 256.0 / 69.5 KB（94% / 89%），累计 gzip 127.3 KB。
+- `npm run test:e2e`：**23 项**全部通过（3.0m），对生产预览 4173 运行；Playwright 冒烟确认标题页页脚为 `v0.7.0 · MIT License` 且无横向溢出。
+- 发版后核对 GitHub Release 附件（`parity-01-v0.7.0.zip`）、Release / Pages 工作流状态、线上地址 `https://sijie-z.github.io/parity-01/` 的版本号与 manifest / sw 可访问性，并同步回合并到 `develop`。
+
+### 下一步
+
+- 路线图仅剩 D6（TypeScript 7，等待 `typescript-eslint` 支持）；`Unreleased` 已清空，继续为 v0.8.0 收集新迭代（玩法 / 体验 / 工程方向均可）。
+
+## 2026-12-26 · B6 成就扩充：试炼大师与电容专家 — 10 项本地成就
+
+### 做了什么
+
+- **核心（`achievements.ts` / `balance.ts`）**：`AchievementId` 与 `ACHIEVEMENTS` 末尾新增两项——`trial-master`「试炼大师 / Trial Master」（`✪`，通关全部 6 张试炼）与 `capacitor-6`「电容专家 / Capacitor Expert」（`↻`，单局充能 6 个电容格）；`BALANCE.achievements.capacitorCharges = 6` 集中阈值。`earnedAchievements(progress, state)` 新增：`TRIALS.every((trial) => Boolean(progress.trials[trial.id]))` 判定 `trial-master`（`applyRunResult` 先写入本局试炼记录再评估，所以通过最后一张试炼时即解锁）；`state.capacitorsCharged >= capacitorCharges` 判定 `capacitor-6`。名称 / 描述的中英文直接由 `AchievementDef` 提供，无需新文案键。
+- **界面**：标题页「成就」卡片由 `renderAchievements` 按 `ACHIEVEMENTS.length` 动态渲染（现 10 项、2 列 5 行，已解锁高亮逻辑不变）；`index.html` 静态回退文字 `0 / 8 已解锁` → `0 / 10 已解锁`；旧存档中已有的成就 id 原样保留，白名单 `isAchievementId` 自动包含新 id。
+- **测试**：`tests/achievements.test.ts` 元数据断言改为 10 项，新增用例覆盖：仅 5 张试炼记录不解锁 `trial-master`、6 张齐全解锁、`applyRunResult` 在已有 5 张记录时通关最后一张试炼后写入记录并解锁 `trial-master`；`capacitorsCharged` 5 不解锁 / 6 解锁 `capacitor-6`。E2E 英文与中文标题页的 `0 / 8` 断言改为动态 `0 / ${ACHIEVEMENTS.length}`。
+
+### 为什么这样做
+
+- v0.7.0 的第三个迭代：为刚加入的第六张试炼（E6）与电容 / 超频主题（A8）补齐对应的长期目标；`trial-master` 复用现有 `progress.trials` 不需要存档结构变化，`capacitor-6` 直接读取 `RunState.capacitorsCharged`（已有字段），两项都能在每日 / 自由 / 试炼结算时自然触发，且与旧存档完全兼容。
+- 阈值 6 介于「一局每日可稳定充能 4–8 个」之间，需要刻意绕路踩电容但不会太苛刻；成就数量从 8 变 10 后标题页两列布局刚好排满 5 行，无需改版式。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **227 项**单元测试全绿；覆盖率语句 94.43%、分支 90.29%、函数 96.88%、行 97.20%。
+- `npm run build && npm run size`：`play.html` 256.0 KB（gzip 69.5 KB）；`dist/sw.js` 8 项预缓存（hash `0d908529eb`）；体积预算 3/3 通过——JS 157.7 / 48.7 KB（94% / 87%）、CSS 46.7 / 9.0 KB（83% / 75%）、单文件 256.0 / 69.5 KB（94% / 89%），累计 gzip 127.3 KB。
+- `npm run test:e2e`：**23 项**全部通过（3.3m），含动态 10 项成就断言的英文 / 中文用例与全流程回归。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：中文标题页展开成就卡片显示 `0 / 10 已解锁` 与 10 个条目，新增两条为 `✪ 试炼大师 / 通关全部 6 张试炼`、`↻ 电容专家 / 单局充能 6 个电容格`；英文环境为 `0 / 10 unlocked`、`Trial Master / Clear all 6 trials`、`Capacitor Expert / Charge 6 capacitors in a single run`；预置 `achievements: ['trial-master', 'capacitor-6']` 的存档显示 `2 / 10 已解锁` 且两项带 `is-unlocked`；390×844 展开 10 项无横向溢出（`scrollWidth` 差值 0）。已运行 `.scratch/screens.mjs` 刷新 `docs/screenshots/`。
+
+### 下一步
+
+- 路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；v0.7.0 已累积 A8 超频线圈、A9 提示下一步、B6 成就扩充三项，下一步走 `release/v0.7.0` 发版到 `main`、打标签并回合并。
+
+## 2026-12-26 · A9 提示下一步 — 基于当前盘面的安全首步提示
+
+### 做了什么
+
+- **核心（`src/core/hint.ts`）**：新增 `hintForState(state): { action: Action | null; solvable: boolean }`。仅 `state.phase === 'playing'` 时生效：以 `Math.max(0, floor.player.integrity - 1)` 作为静态失血预算调用 `solveFloor(floor, budget)`（求解器从当前所在格 / 形态 / 剩余翻转 / 已收集校验位 / 已按压力板出发），返回求解路径的第一步；无法在预算内求解或非 `playing` 阶段返回 `{ action: null, solvable: false }`。求解器把敌人当作固定障碍且不建模哨兵射击 / 故障体移动，因此提示不会推荐穿敌或致死静态路线。
+- **界面（`index.html` / `styles.css` / `ui/app.ts` / `content/strings.ts`）**：游戏侧栏「本局记录」卡片新增全宽次按钮 `#btn-hint`「提示下一步 / Hint」（`data-i18n` + `data-i18n-title`，`title` 说明「根据当前局面给出一个可行的下一步」）。`App.handleHintRequest()` 检查游戏中 / 非回放 / `playing`，调用 `hintForState`，经 `#board-hint` 信息条以 `info` 样式显示 `hint.suggest.up / down / left / right / wait` 或 `hint.suggest.none`；`handleAction` 在成功行动后 `hideHint()` 清除旧提示；`updateGameUi` 在回放或非 `playing`（清层 / 模块面板）时禁用按钮。新增中英文 `hint.suggest.*`、`game.hint.button / title` 文案。
+- **体积预算**：`play.html` 升至 255.4 KB（占原 260 KB 预算 98%），显式上调 `scripts/size-budget.json`：JS 160/52 → 168/56 KB、单文件 260/74 → 272/78 KB（CSS 维持 56/12 KB），README 与 ARCHITECTURE 同步，当前占用 94% / 86% / 94% 与 89% / 75% / 89%。
+- **测试**：新增 `tests/hint.test.ts` 4 项——当前状态首步与推进后重算（每日 + 2 种子 × 扇区 3/5/8）、闸门需要先原地翻转时提示 `wait`、剩余翻转 / 完整度约束（可原地翻转无伤绕开干扰区 / 无翻转只能接受 1 点伤害 / 仅剩 1 完整度时无提示）、敌人封路与非 `playing` 无提示。E2E 新增「suggests a safe next move from the hint button」（点击后显示「提示：向上移动」，`is-info` 信息条；按 `ArrowUp` 后提示隐藏，再次点击仍可提示）。
+
+### 为什么这样做
+
+- v0.7.0 迭代收集阶段（D6 仍被 `typescript-eslint` 阻塞）：现有「NEXT」面板只教规则，卡住时没有可操作的求助方式。提示按钮复用已验证与真实规则对齐的 `solveFloor`（D9 对照测试），把「当前能否在剩余完整度内求解」变成一步即用的方向建议，对新玩家和复盘都有帮助，且无需新增后端或随机性。
+- 提示只在点击时计算（约 3ms），不写入状态 / 存档 / 回放；行动后立即隐藏避免误导，回放 / 清层 / 非 `playing` 阶段禁用按钮避免语义不清。预算上调遵循项目「内容增长时显式调整并在 PR 说明」的惯例，保持 4–6% 原始与 8–11% gzip 余量。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **226 项**单元测试全绿；覆盖率语句 94.42%、分支 90.26%、函数 96.87%、行 97.20%。
+- `npm run build && npm run size`：`play.html` 255.4 KB（gzip 69.2 KB）；`dist/sw.js` 8 项预缓存（hash `45152841e2`）；体积预算 3/3 通过（新预算 168/56、56/12、272/78 KB）——JS 157.1 / 48.4 KB（94% / 86%）、CSS 46.7 / 9.0 KB（83% / 75%）、单文件 255.4 / 69.2 KB（94% / 89%），累计 gzip 126.7 KB。
+- `npm run test:e2e`：**23 项**全部通过（3.3m），含新提示按钮用例以及每日 6 层、试炼、回放、帮助、对比度、快捷键、PWA 离线、单文件离线、语言与移动端用例。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、顺序关闭各上下文后控制台零报错）：1280×800 中文每日开局，侧栏按钮文字「提示下一步」、`title` 为「根据当前局面给出一个可行的下一步」；点击后 `#board-hint` 显示「提示：向上移动」并带 `info` 样式；按 `ArrowUp` 后信息条隐藏（步数 1），再次点击重新显示「提示：向上移动」；英文环境按钮为 `Hint`、提示为 `Hint: move up`；390×844 触屏点按按钮正常显示「提示：向上移动」；各视口无横向溢出（`scrollWidth` 差值 0）。已运行 `.scratch/screens.mjs` 刷新 `docs/screenshots/`（含游戏侧栏新按钮）。
+
+### 下一步
+
+- 路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；继续为 v0.7.0 收集新迭代（当前 A8 超频线圈、A9 提示下一步两项）。
+
+## 2026-12-26 · A8 新模块「超频线圈」 — 充能电容格换取本扇区额外翻转
+
+### 做了什么
+
+- **核心（`types.ts` / `balance.ts` / `modules.ts` / `rules.ts`）**：`ModuleId` 新增 `'overclock'`，`MODULE_IDS` 末尾加入 `'overclock'`；`BALANCE.modules.overclockFlipBonus = 1`；`MODULES.overclock` 定义名称「超频线圈 / Overclock Coil」、字形 `◉` 与中英文描述；新增纯函数 `overclockFlipsFor(modules) = countModule(modules, 'overclock') * overclockFlipBonus`。规则层 `applyAction` 在电容格充能分支（首次且同号）里执行 `player.flips += overclockFlipsFor(next.modules)`：每充能一个电容格 +1 翻转，叠加 N 枚 +N，已充能（`spent`）电容重踩不再触发。数值集中在 `balance.ts`，生成器 / 求解器仍按基础值工作。
+- **界面**：帮助页「强化模块」列表新增第 6 项（`◉` 超频线圈 + 说明），`strings.ts` 新增 `help.modules.overclock.title / desc`（中英文）；模块三选一与 HUD「本局记录」/ 结算 / 分享列表均从 `MODULES` / `formatModuleList` 自动渲染，无需额外 UI 分支；`normalizeRunState` 的模块白名单基于 `MODULE_IDS`，旧存档 / 续玩 / 回放与新模块兼容。
+- **测试**：`tests/modules.test.ts` 名册列表加入超频线圈、`overclockFlipsFor` 零 / 叠加断言、`formatModuleList` 中英文断言；`tests/rules.test.ts` 新增「grants extra flips when charging capacitors with overclock coil」（基线两次充能不增翻转；1 枚两次充能 3 → 5；2 枚 3 → 7；回踩已充能电容保持 5）；`tests/replay.test.ts` 的 `ALL_MODULES` 补入 `'overclock'`。E2E 帮助页用例新增 `.glyph-module` 共 6 个与超频线圈标题 / 说明断言。
+
+### 为什么这样做
+
+- v0.6.0 发布后进入 v0.7.0 迭代收集阶段（D6 仍被 `typescript-eslint` 阻塞），第一个新内容是给模块池补一个与现有图块强关联的模块：电容格此前只提供 +20 分，存在感较弱；「超频线圈」把充能电容从单纯得分变成可换取的翻转资源，让绕路踩电容的决策更有价值，也补充了「脉冲电容（开局固定 +1 翻转）」之外的局内翻转来源。
+- 选追加到 `MODULE_IDS` 末尾而不改动已有 5 个模块的效果；三选一由 `rollModuleChoices(seed, floorNumber)` 洗牌 6 个模块取 3 个，仍完全由种子与层号确定（每日同图 / 回放确定性不变），旧快照中的 `modules` 无需迁移。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；21 个测试文件 / **222 项**单元测试全绿；覆盖率语句 94.40%、分支 90.29%、函数 96.86%、行 97.19%。
+- `npm run build && npm run size`：`play.html` 253.5 KB（gzip 68.7 KB）；`dist/sw.js` 8 项预缓存（hash `42a6ab29a5`）；体积预算 3/3 通过——JS 155.8 / 48.1 KB（97% / 92%）、CSS 46.6 / 9.0 KB（83% / 75%）、单文件 253.5 / 68.7 KB（98% / 93%），累计 gzip 125.8 KB。
+- `npm run test:e2e`：**22 项**全部通过（1.2m），含帮助页 6 个模块条目与超频线圈文案断言，以及新模块加入后每日 6 层的动态三选一与各界面流程。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：用携带 `modules: ['overclock']` 的续玩快照（7×5 测试图含 `d` / `c` 两枚电容）恢复自由模式；HUD「本局记录 · 模块」显示「超频线圈」，初始翻转 3 / 得分 0；连续两次 `→` 依次充能 `d`、`c`，翻转 3 → 4 → 5、得分 0 → 20 → 40，快照记录 `flips: 5, charged: 2, score: 40`；回踩已充能的 `d` 翻转保持 5、得分保持 40；另用清层快照进入模块三选一，3 个选项含 `overclock`，卡片描述「每充能一个电容格，本扇区翻转次数 +1」，点选后进入扇区 02 且 HUD 模块显示「超频线圈」；帮助页中英文均有 6 个模块条目（`Overclock Coil` / `Each capacitor charged grants +1 flip this sector.`），1280×800、英文与 390×844 均无横向溢出（`scrollWidth` 差值 0）。已运行 `.scratch/screens.mjs` 刷新 `docs/screenshots/`。
+
+### 下一步
+
+- 路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；继续为 v0.7.0 收集新迭代（当前 1/若干），可考虑新图块 / 新敌人 / 每日体验或工程方向的小目标。
+
 ## 2026-12-25 · 发布 v0.6.0 — 第六张试炼、可访问性与键盘操作打磨、校验与测试补强
 
 ### 做了什么

@@ -23,6 +23,7 @@ export const BALANCE = {
     greedyMoteBonus: 10,
     hunterKillBonus: 20,
     bufferDamageReduction: 1,
+    overclockFlipBonus: 1,
   },
   rating: {
     baseStepsPerFloor: 20,
@@ -34,6 +35,7 @@ export const BALANCE = {
     hunterKills: 20,
     streakDays: 7,
     deepFreeFloor: 7,
+    capacitorCharges: 6,
   },
   generator: {
     maxAttempts: 48,

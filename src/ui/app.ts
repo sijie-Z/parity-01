@@ -1,9 +1,18 @@
 import { AmbientMusic } from '../audio/ambient-music';
 import { Sfx } from '../audio/sfx';
-import { htmlLang, localized, nextLanguage, resolveLanguage, t, type Language } from '../content/strings';
+import {
+  htmlLang,
+  localized,
+  nextLanguage,
+  resolveLanguage,
+  t,
+  type Language,
+  type StringKey,
+} from '../content/strings';
 import { ACHIEVEMENTS, achievementById, type AchievementId } from '../core/achievements';
 import { BALANCE } from '../core/balance';
 import { activeStreak, dailyCalendar, formatDayLabel, formatMonthDay, localDayKey } from '../core/daily';
+import { hintForState } from '../core/hint';
 import { formatModuleList, MODULES, rollModuleChoices } from '../core/modules';
 import { applyRunResult, type Progress, type SaveData, type Settings } from '../core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../core/rating';
@@ -25,6 +34,14 @@ import { buildShareText, clearedFloors, copyText } from './share';
 type Screen = 'title' | 'game' | 'result' | 'help';
 type HelpOrigin = 'title' | 'game' | 'result';
 type ToggleSetting = Exclude<keyof Settings, 'language'>;
+
+const HINT_KEYS: Record<Action, StringKey> = {
+  up: 'hint.suggest.up',
+  down: 'hint.suggest.down',
+  left: 'hint.suggest.left',
+  right: 'hint.suggest.right',
+  wait: 'hint.suggest.wait',
+};
 
 interface ReplaySession {
   frames: ReplayFrame[];
@@ -120,6 +137,7 @@ export class App {
   private readonly moduleOptions = byId('module-options');
   private readonly btnNextFloor = byId<HTMLButtonElement>('btn-next-floor');
   private readonly btnNextLabel = byId('btn-next-label');
+  private readonly hintBtn = byId<HTMLButtonElement>('btn-hint');
 
   private readonly floorBanner = byId('floor-banner');
   private readonly boardHint = byId('board-hint');
@@ -166,6 +184,7 @@ export class App {
     this.soundBtn.addEventListener('click', () => this.toggleSound());
     this.settingsBtn.addEventListener('click', () => this.openSettings());
     this.helpBtn.addEventListener('click', () => this.handleHelpButton());
+    this.hintBtn.addEventListener('click', () => this.handleHintRequest());
     this.settingsDialog.addEventListener('close', () => {
       const target = this.settingsReturnFocus;
       this.settingsReturnFocus = null;
@@ -797,6 +816,7 @@ export class App {
     this.renderer.update(state);
     this.renderer.handleEvents(events, state);
     this.updateGameUi();
+    this.hideHint();
     this.processUiEvents(events, state);
   }
 
@@ -1104,6 +1124,7 @@ export class App {
         t(lang, player.flips > 0 ? 'game.touch.flipAria' : 'game.touch.flipAriaEmpty'),
       );
     }
+    this.hintBtn.disabled = this.replay !== null || state.phase !== 'playing';
 
     const boardLabel = trial
       ? t(lang, 'game.boardTrial', {
@@ -1522,6 +1543,16 @@ export class App {
       return;
     }
     if (this.screen === 'game' && this.state?.phase === 'playing') this.handleAction('wait');
+  }
+
+  private handleHintRequest(): void {
+    const state = this.state;
+    if (!state || this.screen !== 'game' || this.replay || state.phase !== 'playing') return;
+    this.unlockAudio();
+    this.sfx.play('click');
+    const hint = hintForState(state);
+    if (hint.action) this.showHint(t(this.language, HINT_KEYS[hint.action]), 'info');
+    else this.showHint(t(this.language, 'hint.suggest.none'));
   }
 
   private handleHelpShortcut(): void {

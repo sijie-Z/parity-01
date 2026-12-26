@@ -4,6 +4,25 @@
 > 单个条目应能在一次 20–40 分钟的会话内完成；大功能先拆成小步再逐日推进。
 > 状态：`[x]` 已完成 · `[ ]` 待做 · `[~]` 进行中（若标记进行中，请在 DEVLOG 写明剩余步骤）。
 
+## v0.7.0 — 超频线圈、提示下一步与成就扩充（2026-12-26 发布）
+
+- [x] **A8** 新模块「超频线圈」（2026-12-26 完成）
+  - 新增第六种强化模块 `overclock`（超频线圈 / Overclock Coil，字形 `◉`）：每充能一个电容格，本扇区翻转次数 +1；规则层 `applyAction` 在电容充能分支调用 `overclockFlipsFor(modules)`，数值集中在 `BALANCE.modules.overclockFlipBonus = 1`，同类可叠加（2 枚每充能 +2 翻转），已充能的电容格重踩不再触发。
+  - 帮助页模块列表与 `help.modules.overclock.*`（中英文）新增第 6 项；`MODULE_IDS` / `MODULES` 与层间三选一（6 选 3）自动包含新模块，旧存档 / 续玩与回放兼容（白名单基于 `MODULE_IDS`）。
+  - 验收：`tests/modules.test.ts` 更新模块名册 / 叠加 / 展示格式断言，`tests/rules.test.ts` 新增充能增翻转与叠加 / 重踩不重复触发用例，`tests/replay.test.ts` 模块清单补全；单元测试 222 项；E2E 帮助页断言 6 个模块条目与超频线圈文案（22 项）；浏览器实测续玩「超频线圈」快照两次充能翻转 3 → 4 → 5、得分 0 → 20 → 40，模块三选一可选超频线圈并进入扇区 02，中英文 / 390×844 帮助页无溢出、控制台零报错；`play.html` 253.5 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
+- [x] **A9** 提示下一步（2026-12-26 完成）
+  - 新增纯函数 `core/hint.ts` 的 `hintForState(state)`：仅 `playing` 阶段可用，以当前完整度可承受的静态失血（`integrity - 1`）调用 `solveFloor`，返回静态求解路径的第一步（`up / down / left / right / wait`）与 `solvable`；无法在安全预算内求解时返回空提示；求解器将敌人视为障碍，因此提示不会建议穿过敌人或致死路线。
+  - 游戏侧栏「本局记录」卡片新增「提示下一步」按钮 `#btn-hint`（中英文文案与 `title` 提示）：点击后通过 `#board-hint` 信息条显示「提示：向上 / 向下 / 向左 / 向右移动 / 原地翻转」或「没有找到安全的下一步」；行动后自动隐藏旧提示；结算 / 清层面板 / 回放期间按钮禁用；`game.hint.*` / `hint.suggest.*` 文案中英文同步。
+  - 体积预算显式上调：`scripts/size-budget.json` 的 JS 160/52 → 168/56 KB、单文件 260/74 → 272/78 KB（CSS 不变），当前 `play.html` 255.4 KB（94% / 89%）。
+  - 验收：新增 `tests/hint.test.ts` 4 项（当前状态求解首步与推进后重算、闸门需先原地翻转、剩余翻转 / 完整度约束不推荐致死路线、敌人封路与非 playing 阶段无提示），单元测试 226 项；E2E 新增「suggests a safe next move from the hint button」（23 项）；桌面 / 英文 / 390×844 浏览器实测按钮与提示文案正确、行动后隐藏、无横向溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 255.4 KB（体积预算 3/3 通过）。
+
+- [x] **B6** 成就扩充：试炼大师与电容专家（2026-12-26 完成）
+  - 成就总数 8 → 10：新增 `trial-master`「试炼大师 / Trial Master」（通关全部 6 张试炼，检查 `progress.trials` 覆盖 `TRIALS` 每张）与 `capacitor-6`「电容专家 / Capacitor Expert」（单局充能 6 个电容格，`state.capacitorsCharged >= BALANCE.achievements.capacitorCharges = 6`）；字形 `✪` / `↻`，中英文名称与描述，`BALANCE.achievements.capacitorCharges` 集中阈值；`applyRunResult` 先写入试炼记录再判定成就。
+  - `index.html` 静态回退文案改为 `0 / 10 已解锁`；标题页 / 结算页动态计数与白名单（`isAchievementId`）自动适配，旧存档兼容（旧已解锁 id 保留）。
+  - 验收：`tests/achievements.test.ts` 更新 10 项元数据断言并新增 `trial-master` / `capacitor-6` 阈值与 `applyRunResult` 联动用例（单元测试 227 项）；E2E 英文 / 中文断言改为 `0 / ${ACHIEVEMENTS.length}`（23 项）；浏览器实测标题页成就卡片 10 项（`试炼大师 / 通关全部 6 张试炼`、`电容专家 / 单局充能 6 个电容格`），预置解锁存档显示 `2 / 10 已解锁` 与 `is-unlocked`，中英文 / 390×844 无溢出、控制台零报错；`play.html` 256.0 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+- [x] 单元测试 227 项、Playwright E2E 23 项、覆盖率门槛维持 90/85/90/90，`play.html` 约 256 KB（体积预算 3/3 通过）
+
 ## v0.5.0 — 中英双语、印刷海报风视觉、PWA 与内容扩充（2026-12-24 发布）
 
 - [x] **B4** 操作记录与回放：结算页只读逐帧重放（步进 / 自动播放 / 滑块 / 键盘）
@@ -137,6 +156,14 @@
   - `RunState.bufferUsed` 由布尔值改为本层已消耗的缓冲吸收次数 `number`；`absorbDamage` 在 `bufferUsed < 缓冲核心数量` 时吸收本次伤害并 `bufferUsed += 1`，叠加 N 枚缓冲核心每层可吸收 N 次伤害（原实现第二次选择缓冲核心不产生额外收益），超出后恢复正常受伤；进入新层重置为 0。
   - `normalizeRunState` 兼容旧续玩快照（布尔 `true` → 1 / `false` → 0，新快照校验非负整数并保留）；`e2e/helpers.ts` 状态键纳入完整计数；模块卡 / 帮助页 / README / 架构文档描述更新为「叠加每次多吸收 1 次」。
   - 验收：`tests/rules.test.ts` 新增叠加缓冲用例（2 枚吸收前两次伤害、第三次正常受伤），`tests/resume.test.ts` 新增计数往返与旧布尔快照归一化用例；单元测试 219 项；浏览器实测续玩 2 枚缓冲核心两次受击完整度保持 4/4（`bufferUsed` 1 → 2）、第三次 3/4、HUD 显示「缓冲核心 ×2」、模块三选一与帮助页中英文描述更新且桌面 / 390px 无溢出；`play.html` 249.7 KB（体积预算 3/3 通过）；E2E 20 项。
+- [x] **A8 新模块：超频线圈**（2026-12-26 完成）
+  - 新增第六种强化模块 `overclock`（超频线圈 / Overclock Coil，字形 `◉`）：每充能一个电容格，本扇区翻转次数 +1；`BALANCE.modules.overclockFlipBonus = 1`，`overclockFlipsFor(modules)` 计算叠加加成，规则层电容充能分支调用；已充能电容重踩不重复触发。
+  - 帮助页模块列表与 `help.modules.overclock.*` 中英文文案新增第 6 项；`MODULE_IDS` / `MODULES` 与层间三选一（6 选 3）自动包含，旧存档 / 续玩 / 回放兼容。
+  - 验收：单元测试 222 项（模块名册 / 叠加 / 展示断言 + 规则充能增翻转用例）；E2E 帮助页断言 6 个模块条目与超频线圈文案（22 项）；浏览器实测续玩快照两次充能翻转 3 → 4 → 5、得分 0 → 20 → 40，模块三选一可选超频线圈并进入扇区 02，中英文 / 390×844 无溢出、控制台零报错；`play.html` 253.5 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
+- [x] **A9 提示下一步**（2026-12-26 完成）
+  - 新增 `core/hint.ts` 的 `hintForState(state)`：以 `integrity - 1` 为静态失血预算调用 `solveFloor`，返回求解路径首步或空提示；侧栏「本局记录」新增 `#btn-hint`「提示下一步」按钮，经 `#board-hint` 信息条显示方向 / 原地翻转 / 无安全路线，行动后隐藏，清层 / 回放期间禁用。
+  - 验收：`tests/hint.test.ts` 4 项，单元测试 226 项；E2E 新增提示按钮用例（23 项）；体积预算上调至 JS 168/56 KB、单文件 272/78 KB；浏览器实测中英文 / 390×844 正常、无溢出、控制台零报错；`play.html` 255.4 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
 
 ### B. 每日与元进程
 
@@ -161,6 +188,10 @@
 - [x] **B5 成就系统**（2026-12-22 完成）
   - 新增 `core/achievements.ts`：8 项本地成就（初次稳定、一尘不染、零翻转、故障克星、七日不断、深潜者、S 级回路、钢铁回路）与纯函数 `earnedAchievements(progress, state)`；阈值集中在 `BALANCE.achievements`（累计击破 20、连续 7 天、自由第 7 扇区）。零翻转清层按 `floorLog[].steps` 切分 `actions` 统计；`applyRunResult` 累计 `totalKills` / `bestFreeFloor` 并去重追加新成就。
   - 存档 `Progress` 新增 `bestFreeFloor` / `totalKills` / `achievements`，`normalizeSave` 白名单过滤去重并兼容旧存档；标题页新增可折叠成就卡片（`#achievements`，显示 N/8 已解锁与 8 项徽章），结算页在评级下方展示本局新解锁徽章（`#result-achievements`）。`tests/achievements.test.ts` 8 项，单元测试共 176 项。
+
+- [x] **B6 成就扩充：试炼大师与电容专家**（2026-12-26 完成）
+  - 新增 `trial-master`（通关全部 6 张试炼）与 `capacitor-6`（单局充能 6 个电容格）两项成就，成就总数 10；阈值 `BALANCE.achievements.capacitorCharges = 6`；标题 / 结算动态计数与旧存档兼容。
+  - 验收：`tests/achievements.test.ts` 更新至 10 项并新增两项条件与 `applyRunResult` 联动用例（单元测试 227 项）；E2E 断言改为动态 `ACHIEVEMENTS.length`（23 项）；浏览器实测中英文 / 390×844 成就卡片 10 项、预置解锁显示 `2 / 10 已解锁`；`play.html` 256.0 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
 
 ### C. 体验与可访问性
 
@@ -240,7 +271,7 @@
 ## 推荐顺序（接下来 5 天）
 
 1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.77.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
-2. **在 `v0.6.0` 之后继续收集新迭代**（玩法 / 体验 / 工程均可），累积到合适体量再发 `v0.7.0`
+2. **继续为下一版收集新迭代** —— 玩法 / 体验 / 工程方向均可，累积到合适体量再发 `v0.8.0`
 
 ## 明确不做
 

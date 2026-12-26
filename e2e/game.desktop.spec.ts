@@ -374,6 +374,29 @@ test.describe('PARITY//01 desktop flows', () => {
     );
   });
 
+  test('suggests a safe next move from the hint button', async ({ page }) => {
+    await page.goto('/');
+    await page.click('#btn-daily');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    const hintButton = page.locator('#btn-hint');
+    await expect(hintButton).toBeVisible();
+    await expect(hintButton).toBeEnabled();
+    await expect(hintButton).toHaveText('提示下一步');
+
+    await hintButton.click();
+    await expect(page.locator('#board-hint')).toHaveText('提示：向上移动');
+    await expect(page.locator('#board-hint')).toHaveClass(/show/);
+    await expect(page.locator('#board-hint')).toHaveClass(/is-info/);
+
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('#hud-steps')).toHaveText('1');
+    await expect(page.locator('#board-hint')).not.toHaveClass(/show/);
+
+    await hintButton.click();
+    await expect(page.locator('#board-hint')).toHaveText('提示：向上移动');
+    await expect(page.locator('#screen-game')).toBeVisible();
+  });
+
   test('honours prefers-contrast preferences and keeps helper text readable', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('#trials-list .trial-card')).toHaveCount(6);
@@ -705,6 +728,11 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#screen-help')).toBeVisible();
     await expect(page.locator('#help-start-btn')).toBeVisible();
     await expect(page.locator('#help-btn')).toHaveText('关闭玩法');
+    await expect(page.locator('.glyph-module')).toHaveCount(6);
+    await expect(page.locator('[data-i18n="help.modules.overclock.title"]')).toHaveText('超频线圈');
+    await expect(page.locator('[data-i18n="help.modules.overclock.desc"]')).toHaveText(
+      '每充能一个电容格，本扇区翻转次数 +1。',
+    );
     await page.click('#help-back-btn');
     await expect(page.locator('#screen-title')).toBeVisible();
 
@@ -816,7 +844,7 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('#sound-btn')).toHaveText('Sound On');
     await expect(page.locator('#help-btn')).toHaveText('How to play');
     await expect(page.locator('.achievements-title')).toHaveText('Achievements');
-    await expect(page.locator('#achievements-meta')).toHaveText('0 / 8 unlocked');
+    await expect(page.locator('#achievements-meta')).toHaveText(`0 / ${ACHIEVEMENTS.length} unlocked`);
     await expect(page.locator('.trial-card[data-trial="gates"] b')).toHaveText('Twin Gates');
     await expect(page.locator('#seed-input')).toHaveAttribute('placeholder', 'Custom seed (optional)');
     await expect(page.locator('#daily-calendar-meta')).toHaveText('No runs yet');
@@ -845,7 +873,7 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('#settings-btn')).toHaveText('设置');
     await expect(page.locator('#help-btn')).toHaveText('玩法');
     await expect(page.locator('.trial-card[data-trial="gates"] b')).toHaveText('双闸初试');
-    await expect(page.locator('#achievements-meta')).toHaveText('0 / 8 已解锁');
+    await expect(page.locator('#achievements-meta')).toHaveText(`0 / ${ACHIEVEMENTS.length} 已解锁`);
     expect((await readSave(page))?.settings.language).toBe('zh');
 
     await page.reload();

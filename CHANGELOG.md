@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-26
+
+### Added
+
+- **成就扩充：试炼大师与电容专家（路线图 B6）**：成就总数 8 → 10——新增 `trial-master`「试炼大师 / Trial Master」（通关全部 6 张试炼，检查 `progress.trials` 覆盖 `TRIALS` 每张；`applyRunResult` 先写入本局记录再判定）与 `capacitor-6`「电容专家 / Capacitor Expert」（单局充能 6 个电容格，`BALANCE.achievements.capacitorCharges = 6`），字形 `✪` / `↻`，标题页 / 结算页计数与白名单自动适配，旧存档兼容。`tests/achievements.test.ts` 更新 10 项元数据并新增两项阈值与 `applyRunResult` 联动用例（单元测试共 **227 项**）；E2E 中英文断言改为动态 `${ACHIEVEMENTS.length}`（23 项）；`play.html` 256.0 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+- **提示下一步（路线图 A9）**：新增纯函数 `core/hint.ts` 的 `hintForState(state)`——仅 `playing` 阶段可用，以当前完整度可承受的静态失血（`integrity - 1`）调用 `solveFloor`，返回求解路径的第一步与 `solvable`；敌人视为障碍，不推荐致死路线。游戏侧栏「本局记录」新增「提示下一步」按钮 `#btn-hint`（`game.hint.button` / `game.hint.title`），点击经 `#board-hint` 信息条显示「提示：向上 / 向下 / 向左 / 向右移动 / 原地翻转」或「没有找到安全的下一步」（`hint.suggest.*` 中英文），行动后自动隐藏，清层 / 回放期间禁用。新增 `tests/hint.test.ts` 4 项（单元测试共 **226 项**）与桌面 E2E「suggests a safe next move from the hint button」（E2E 共 **23 项**）。体积预算显式上调：JS 160/52 → 168/56 KB、单文件 260/74 → 272/78 KB（`play.html` 255.4 KB，预算 3/3 通过）；刷新 `docs/screenshots/`。
+- **新模块「超频线圈」（路线图 A8）**：新增第六种强化模块 `overclock`（超频线圈 / Overclock Coil，`◉`）：每充能一个电容格，本扇区翻转次数 +1；数值集中在 `BALANCE.modules.overclockFlipBonus`，同类可叠加（2 枚每充能 +2 翻转），已充能电容重踩不重复触发；规则层电容充能分支经 `overclockFlipsFor(modules)` 结算。帮助页模块列表与 `help.modules.overclock.*` 文案（中英文）新增第 6 项；`MODULE_IDS` / `MODULES` 与层间三选一（6 选 3）自动包含，旧存档 / 续玩 / 回放兼容。单元测试 **222 项**（新增规则充能增翻转用例与模块名册 / 叠加 / 展示断言）；E2E 帮助页断言 6 个模块条目与超频线圈文案（22 项）；`play.html` 253.5 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
 ## [0.6.0] - 2026-12-25
 
 ### Added

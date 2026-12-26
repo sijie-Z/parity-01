@@ -10,6 +10,7 @@ import {
   MODULE_IDS,
   MODULES,
   moteValueFor,
+  overclockFlipsFor,
   rollModuleChoices,
   startFlipsFor,
 } from '../src/core/modules';
@@ -55,6 +56,7 @@ describe('module metadata and effects', () => {
       '数据贪婪',
       '猎手协议',
       '缓冲核心',
+      '超频线圈',
     ]);
     for (const id of MODULE_IDS) {
       expect(MODULES[id].id).toBe(id);
@@ -72,19 +74,31 @@ describe('module metadata and effects', () => {
     expect(killValueFor([])).toBe(BALANCE.score.kill);
     expect(sentinelKillValueFor([])).toBe(BALANCE.score.sentinelKill);
     expect(splitterKillValueFor([])).toBe(BALANCE.score.splitterKill);
+    expect(overclockFlipsFor([])).toBe(0);
   });
 
   it('stacks module effects', () => {
     expect(countModule(['pulse', 'pulse', 'hunter'], 'pulse')).toBe(2);
     expect(countModule(['pulse', 'pulse', 'hunter'], 'buffer')).toBe(0);
 
-    const modules: ModuleId[] = ['stabilizer', 'stabilizer', 'pulse', 'greedy', 'greedy', 'hunter', 'hunter'];
+    const modules: ModuleId[] = [
+      'stabilizer',
+      'stabilizer',
+      'pulse',
+      'greedy',
+      'greedy',
+      'hunter',
+      'hunter',
+      'overclock',
+      'overclock',
+    ];
     expect(maxIntegrityFor(modules)).toBe(BALANCE.maxIntegrity + 2);
     expect(startFlipsFor(modules)).toBe(BALANCE.startFlips + 1);
     expect(moteValueFor(modules)).toBe(BALANCE.score.mote + 20);
     expect(killValueFor(modules)).toBe(BALANCE.score.kill + 40);
     expect(sentinelKillValueFor(modules)).toBe(BALANCE.score.sentinelKill + 40);
     expect(splitterKillValueFor(modules)).toBe(BALANCE.score.splitterKill + 40);
+    expect(overclockFlipsFor(modules)).toBe(2);
   });
 
   it('formats owned modules for the UI and share text', () => {
@@ -96,5 +110,7 @@ describe('module metadata and effects', () => {
     expect(formatModuleList(['stabilizer'])).toBe('稳压器');
     expect(formatModuleList(['pulse', 'pulse', 'hunter'], 'en')).toBe('Pulse Capacitor ×2 · Hunter Protocol');
     expect(formatModuleList(['greedy', 'buffer', 'greedy'], 'en')).toBe('Data Greed ×2 · Buffer Core');
+    expect(formatModuleList(['overclock', 'overclock'])).toBe('超频线圈 ×2');
+    expect(formatModuleList(['overclock'], 'en')).toBe('Overclock Coil');
   });
 });

@@ -195,7 +195,7 @@
               <details id="achievements" class="achievements-card">
                 <summary>
                   <span class="achievements-title" data-i18n="title.achievements.title">成就</span>
-                  <span id="achievements-meta" class="achievements-meta">0 / 8 已解锁</span>
+                  <span id="achievements-meta" class="achievements-meta">0 / 10 已解锁</span>
                 </summary>
                 <ul
                   id="achievements-list"
@@ -225,7 +225,7 @@
             </section>
 
             <footer class="title-foot">
-              <span>v0.6.0 · MIT License</span>
+              <span>v0.7.0 · MIT License</span>
               <span class="sep">/</span>
               <span data-i18n="title.foot.hint">方向键或 WASD 移动 · 空格原地翻转 · 支持触屏滑动</span>
             </footer>
@@ -475,6 +475,16 @@
                     <dd id="hud-modules">未装配</dd>
                   </div>
                 </dl>
+                <button
+                  id="btn-hint"
+                  class="btn btn-secondary hint-btn"
+                  type="button"
+                  data-i18n="game.hint.button"
+                  data-i18n-title="game.hint.title"
+                  title="根据当前局面给出一个可行的下一步"
+                >
+                  提示下一步
+                </button>
               </section>
 
               <section class="panel-card legend-card">
@@ -908,6 +918,15 @@
                       <b data-i18n="help.modules.buffer.title">缓冲核心</b
                       ><span data-i18n="help.modules.buffer.desc"
                         >每扇区首次受到的伤害 −1（最低 0）；叠加选择时每层多吸收 1 次。</span
+                      >
+                    </div>
+                  </li>
+                  <li>
+                    <span class="glyph glyph-module" aria-hidden="true">◉</span>
+                    <div>
+                      <b data-i18n="help.modules.overclock.title">超频线圈</b
+                      ><span data-i18n="help.modules.overclock.desc"
+                        >每充能一个电容格，本扇区翻转次数 +1。</span
                       >
                     </div>
                   </li>
