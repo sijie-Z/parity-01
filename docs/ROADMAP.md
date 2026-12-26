@@ -4,7 +4,7 @@
 > 单个条目应能在一次 20–40 分钟的会话内完成；大功能先拆成小步再逐日推进。
 > 状态：`[x]` 已完成 · `[ ]` 待做 · `[~]` 进行中（若标记进行中，请在 DEVLOG 写明剩余步骤）。
 
-## v0.7.0 — 迭代中（未发布）
+## v0.7.0 — 超频线圈、提示下一步与成就扩充（2026-12-26 发布）
 
 - [x] **A8** 新模块「超频线圈」（2026-12-26 完成）
   - 新增第六种强化模块 `overclock`（超频线圈 / Overclock Coil，字形 `◉`）：每充能一个电容格，本扇区翻转次数 +1；规则层 `applyAction` 在电容充能分支调用 `overclockFlipsFor(modules)`，数值集中在 `BALANCE.modules.overclockFlipBonus = 1`，同类可叠加（2 枚每充能 +2 翻转），已充能的电容格重踩不再触发。
@@ -21,6 +21,7 @@
   - 成就总数 8 → 10：新增 `trial-master`「试炼大师 / Trial Master」（通关全部 6 张试炼，检查 `progress.trials` 覆盖 `TRIALS` 每张）与 `capacitor-6`「电容专家 / Capacitor Expert」（单局充能 6 个电容格，`state.capacitorsCharged >= BALANCE.achievements.capacitorCharges = 6`）；字形 `✪` / `↻`，中英文名称与描述，`BALANCE.achievements.capacitorCharges` 集中阈值；`applyRunResult` 先写入试炼记录再判定成就。
   - `index.html` 静态回退文案改为 `0 / 10 已解锁`；标题页 / 结算页动态计数与白名单（`isAchievementId`）自动适配，旧存档兼容（旧已解锁 id 保留）。
   - 验收：`tests/achievements.test.ts` 更新 10 项元数据断言并新增 `trial-master` / `capacitor-6` 阈值与 `applyRunResult` 联动用例（单元测试 227 项）；E2E 英文 / 中文断言改为 `0 / ${ACHIEVEMENTS.length}`（23 项）；浏览器实测标题页成就卡片 10 项（`试炼大师 / 通关全部 6 张试炼`、`电容专家 / 单局充能 6 个电容格`），预置解锁存档显示 `2 / 10 已解锁` 与 `is-unlocked`，中英文 / 390×844 无溢出、控制台零报错；`play.html` 256.0 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+- [x] 单元测试 227 项、Playwright E2E 23 项、覆盖率门槛维持 90/85/90/90，`play.html` 约 256 KB（体积预算 3/3 通过）
 
 ## v0.5.0 — 中英双语、印刷海报风视觉、PWA 与内容扩充（2026-12-24 发布）
 
@@ -270,7 +271,7 @@
 ## 推荐顺序（接下来 5 天）
 
 1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.77.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
-2. **在 `v0.6.0` 之后继续收集新迭代** —— v0.7.0 迭代中（当前已完成 A8 超频线圈、A9 提示下一步、B6 成就扩充），准备发布 v0.7.0；之后继续玩法 / 体验 / 工程方向的新迭代
+2. **继续为下一版收集新迭代** —— 玩法 / 体验 / 工程方向均可，累积到合适体量再发 `v0.8.0`
 
 ## 明确不做
 
