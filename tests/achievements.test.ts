@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS, achievementById, earnedAchievements, isAchievementId } from '../src/core/achievements';
 import { BALANCE } from '../src/core/balance';
 import { applyRunResult, defaultSave, type Progress } from '../src/core/progress';
+import { TRIALS } from '../src/core/trials';
 import type { FloorRecord, RunState } from '../src/core/types';
 import { makeFloor, makeRun } from './helpers';
 
@@ -42,11 +43,11 @@ function dailyWin(overrides: Partial<RunState> = {}): RunState {
 
 describe('achievements', () => {
   it('defines unique, well-formed achievement metadata', () => {
-    expect(ACHIEVEMENTS).toHaveLength(8);
-    expect(new Set(ACHIEVEMENTS.map((item) => item.id)).size).toBe(8);
-    expect(new Set(ACHIEVEMENTS.map((item) => item.name)).size).toBe(8);
-    expect(new Set(ACHIEVEMENTS.map((item) => item.nameEn)).size).toBe(8);
-    expect(new Set(ACHIEVEMENTS.map((item) => item.glyph)).size).toBe(8);
+    expect(ACHIEVEMENTS).toHaveLength(10);
+    expect(new Set(ACHIEVEMENTS.map((item) => item.id)).size).toBe(10);
+    expect(new Set(ACHIEVEMENTS.map((item) => item.name)).size).toBe(10);
+    expect(new Set(ACHIEVEMENTS.map((item) => item.nameEn)).size).toBe(10);
+    expect(new Set(ACHIEVEMENTS.map((item) => item.glyph)).size).toBe(10);
     for (const item of ACHIEVEMENTS) {
       expect(item.name.length).toBeGreaterThan(0);
       expect(item.description.length).toBeGreaterThan(0);
@@ -178,6 +179,46 @@ describe('achievements', () => {
 
     const win = applyRunResult(again, dailyWin());
     expect(win.progress.achievements).toContain('first-stable');
+  });
+
+  it('unlocks trial-master when every trial is cleared and capacitor-6 for charging enough capacitors', () => {
+    const trialRecord = { bestSteps: 10, bestFlips: 0 };
+    const partial: Progress = progress({
+      trials: Object.fromEntries(TRIALS.slice(1).map((trial) => [trial.id, trialRecord])),
+    });
+    expect(earnedAchievements(partial, run())).not.toContain('trial-master');
+
+    const complete: Progress = progress({
+      trials: Object.fromEntries(TRIALS.map((trial) => [trial.id, trialRecord])),
+    });
+    expect(earnedAchievements(complete, run())).toContain('trial-master');
+
+    const lastTrial = TRIALS[TRIALS.length - 1]!;
+    const finalTrial = run({
+      mode: 'trial',
+      trialId: lastTrial.id,
+      targetFloors: 1,
+      floorNumber: 1,
+      phase: 'won',
+      steps: 12,
+    });
+    const saveWithFive = {
+      ...defaultSave(),
+      progress: {
+        ...defaultSave().progress,
+        trials: Object.fromEntries(TRIALS.slice(0, -1).map((trial) => [trial.id, trialRecord])),
+      },
+    };
+    const merged = applyRunResult(saveWithFive, finalTrial).progress;
+    expect(merged.trials[lastTrial.id]).toEqual({ bestSteps: 12, bestFlips: 0 });
+    expect(merged.achievements).toContain('trial-master');
+
+    expect(
+      earnedAchievements(progress(), run({ capacitorsCharged: BALANCE.achievements.capacitorCharges - 1 })),
+    ).not.toContain('capacitor-6');
+    expect(
+      earnedAchievements(progress(), run({ capacitorsCharged: BALANCE.achievements.capacitorCharges })),
+    ).toContain('capacitor-6');
   });
 
   it('unlocks streak-7 through consecutive daily wins', () => {

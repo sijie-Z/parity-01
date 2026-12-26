@@ -1,6 +1,7 @@
 import { BALANCE } from './balance';
 import type { Progress } from './progress';
 import { dailyRating } from './rating';
+import { TRIALS } from './trials';
 import type { RunState } from './types';
 
 export type AchievementId =
@@ -11,7 +12,9 @@ export type AchievementId =
   | 'streak-7'
   | 'deep-free'
   | 'grade-s'
-  | 'iron-run';
+  | 'iron-run'
+  | 'trial-master'
+  | 'capacitor-6';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -87,6 +90,22 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     description: `每日回路 ${BALANCE.dailyFloors} 个扇区全部无伤通关`,
     descriptionEn: `Clear all ${BALANCE.dailyFloors} Daily Run sectors without taking damage`,
   },
+  {
+    id: 'trial-master',
+    glyph: '✪',
+    name: '试炼大师',
+    nameEn: 'Trial Master',
+    description: `通关全部 ${TRIALS.length} 张试炼`,
+    descriptionEn: `Clear all ${TRIALS.length} trials`,
+  },
+  {
+    id: 'capacitor-6',
+    glyph: '↻',
+    name: '电容专家',
+    nameEn: 'Capacitor Expert',
+    description: `单局充能 ${BALANCE.achievements.capacitorCharges} 个电容格`,
+    descriptionEn: `Charge ${BALANCE.achievements.capacitorCharges} capacitors in a single run`,
+  },
 ];
 
 const ACHIEVEMENT_BY_ID = new Map<string, AchievementDef>(ACHIEVEMENTS.map((item) => [item.id, item]));
@@ -135,5 +154,7 @@ export function earnedAchievements(progress: Progress, state: RunState): Achieve
   if (progress.bestFreeFloor >= BALANCE.achievements.deepFreeFloor) earned.push('deep-free');
   if (rating?.grade === 'S') earned.push('grade-s');
   if (hasFlawlessDaily(state)) earned.push('iron-run');
+  if (TRIALS.every((trial) => Boolean(progress.trials[trial.id]))) earned.push('trial-master');
+  if (state.capacitorsCharged >= BALANCE.achievements.capacitorCharges) earned.push('capacitor-6');
   return earned;
 }

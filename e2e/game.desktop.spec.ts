@@ -844,7 +844,7 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('#sound-btn')).toHaveText('Sound On');
     await expect(page.locator('#help-btn')).toHaveText('How to play');
     await expect(page.locator('.achievements-title')).toHaveText('Achievements');
-    await expect(page.locator('#achievements-meta')).toHaveText('0 / 8 unlocked');
+    await expect(page.locator('#achievements-meta')).toHaveText(`0 / ${ACHIEVEMENTS.length} unlocked`);
     await expect(page.locator('.trial-card[data-trial="gates"] b')).toHaveText('Twin Gates');
     await expect(page.locator('#seed-input')).toHaveAttribute('placeholder', 'Custom seed (optional)');
     await expect(page.locator('#daily-calendar-meta')).toHaveText('No runs yet');
@@ -873,7 +873,7 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('#settings-btn')).toHaveText('设置');
     await expect(page.locator('#help-btn')).toHaveText('玩法');
     await expect(page.locator('.trial-card[data-trial="gates"] b')).toHaveText('双闸初试');
-    await expect(page.locator('#achievements-meta')).toHaveText('0 / 8 已解锁');
+    await expect(page.locator('#achievements-meta')).toHaveText(`0 / ${ACHIEVEMENTS.length} 已解锁`);
     expect((await readSave(page))?.settings.language).toBe('zh');
 
     await page.reload();

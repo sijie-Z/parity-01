@@ -35,6 +35,7 @@ export const BALANCE = {
     hunterKills: 20,
     streakDays: 7,
     deepFreeFloor: 7,
+    capacitorCharges: 6,
   },
   generator: {
     maxAttempts: 48,
