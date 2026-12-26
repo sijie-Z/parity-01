@@ -165,7 +165,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 ### 成就
 
-本地共 8 项成就，解锁进度随存档保存（`progress.achievements`），标题页「成就」折叠卡片展示全部成就与已解锁状态（已解锁高亮为黄绿），结算页在评级下方展示本局新解锁的徽章：
+本地共 10 项成就，解锁进度随存档保存（`progress.achievements`），标题页「成就」折叠卡片展示全部成就与已解锁状态（已解锁高亮为黄绿），结算页在评级下方展示本局新解锁的徽章：
 
 | 成就     | 条件                          |
 | -------- | ----------------------------- |
@@ -177,6 +177,8 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 | 深潜者   | 在自由回路抵达第 7 扇区       |
 | S 级回路 | 在每日回路获得 S 评级         |
 | 钢铁回路 | 每日回路 6 个扇区全部无伤通关 |
+| 试炼大师 | 通关全部 6 张试炼             |
+| 电容专家 | 单局充能 6 个电容格           |
 
 旧存档缺少相关字段时由 `normalizeSave` 自动补为 0 / 空列表并过滤未知成就 id。
 
@@ -208,7 +210,7 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（226 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（227 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
@@ -254,7 +256,7 @@ src/
     resume.ts      续玩快照校验与可续条件
     replay.ts      操作日志的只读逐帧重放与步骤文案
     trials.ts      6 张手作试炼关卡与试炼主题
-    achievements.ts 8 项本地成就定义与条件评估
+    achievements.ts 10 项本地成就定义与条件评估
     simulate.ts    平衡模拟与报告渲染（确定性种子 × 楼层）
     floor-view.ts  ASCII 楼层预览与可解性输出（npm run floor）
     sector-theme.ts 扇区主题色板与背景纹理（每 3 层切换）

@@ -2,6 +2,30 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-26 · B6 成就扩充：试炼大师与电容专家 — 10 项本地成就
+
+### 做了什么
+
+- **核心（`achievements.ts` / `balance.ts`）**：`AchievementId` 与 `ACHIEVEMENTS` 末尾新增两项——`trial-master`「试炼大师 / Trial Master」（`✪`，通关全部 6 张试炼）与 `capacitor-6`「电容专家 / Capacitor Expert」（`↻`，单局充能 6 个电容格）；`BALANCE.achievements.capacitorCharges = 6` 集中阈值。`earnedAchievements(progress, state)` 新增：`TRIALS.every((trial) => Boolean(progress.trials[trial.id]))` 判定 `trial-master`（`applyRunResult` 先写入本局试炼记录再评估，所以通过最后一张试炼时即解锁）；`state.capacitorsCharged >= capacitorCharges` 判定 `capacitor-6`。名称 / 描述的中英文直接由 `AchievementDef` 提供，无需新文案键。
+- **界面**：标题页「成就」卡片由 `renderAchievements` 按 `ACHIEVEMENTS.length` 动态渲染（现 10 项、2 列 5 行，已解锁高亮逻辑不变）；`index.html` 静态回退文字 `0 / 8 已解锁` → `0 / 10 已解锁`；旧存档中已有的成就 id 原样保留，白名单 `isAchievementId` 自动包含新 id。
+- **测试**：`tests/achievements.test.ts` 元数据断言改为 10 项，新增用例覆盖：仅 5 张试炼记录不解锁 `trial-master`、6 张齐全解锁、`applyRunResult` 在已有 5 张记录时通关最后一张试炼后写入记录并解锁 `trial-master`；`capacitorsCharged` 5 不解锁 / 6 解锁 `capacitor-6`。E2E 英文与中文标题页的 `0 / 8` 断言改为动态 `0 / ${ACHIEVEMENTS.length}`。
+
+### 为什么这样做
+
+- v0.7.0 的第三个迭代：为刚加入的第六张试炼（E6）与电容 / 超频主题（A8）补齐对应的长期目标；`trial-master` 复用现有 `progress.trials` 不需要存档结构变化，`capacitor-6` 直接读取 `RunState.capacitorsCharged`（已有字段），两项都能在每日 / 自由 / 试炼结算时自然触发，且与旧存档完全兼容。
+- 阈值 6 介于「一局每日可稳定充能 4–8 个」之间，需要刻意绕路踩电容但不会太苛刻；成就数量从 8 变 10 后标题页两列布局刚好排满 5 行，无需改版式。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **227 项**单元测试全绿；覆盖率语句 94.43%、分支 90.29%、函数 96.88%、行 97.20%。
+- `npm run build && npm run size`：`play.html` 256.0 KB（gzip 69.5 KB）；`dist/sw.js` 8 项预缓存（hash `0d908529eb`）；体积预算 3/3 通过——JS 157.7 / 48.7 KB（94% / 87%）、CSS 46.7 / 9.0 KB（83% / 75%）、单文件 256.0 / 69.5 KB（94% / 89%），累计 gzip 127.3 KB。
+- `npm run test:e2e`：**23 项**全部通过（3.3m），含动态 10 项成就断言的英文 / 中文用例与全流程回归。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：中文标题页展开成就卡片显示 `0 / 10 已解锁` 与 10 个条目，新增两条为 `✪ 试炼大师 / 通关全部 6 张试炼`、`↻ 电容专家 / 单局充能 6 个电容格`；英文环境为 `0 / 10 unlocked`、`Trial Master / Clear all 6 trials`、`Capacitor Expert / Charge 6 capacitors in a single run`；预置 `achievements: ['trial-master', 'capacitor-6']` 的存档显示 `2 / 10 已解锁` 且两项带 `is-unlocked`；390×844 展开 10 项无横向溢出（`scrollWidth` 差值 0）。已运行 `.scratch/screens.mjs` 刷新 `docs/screenshots/`。
+
+### 下一步
+
+- 路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；v0.7.0 已累积 A8 超频线圈、A9 提示下一步、B6 成就扩充三项，下一步走 `release/v0.7.0` 发版到 `main`、打标签并回合并。
+
 ## 2026-12-26 · A9 提示下一步 — 基于当前盘面的安全首步提示
 
 ### 做了什么

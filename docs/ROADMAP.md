@@ -17,6 +17,11 @@
   - 体积预算显式上调：`scripts/size-budget.json` 的 JS 160/52 → 168/56 KB、单文件 260/74 → 272/78 KB（CSS 不变），当前 `play.html` 255.4 KB（94% / 89%）。
   - 验收：新增 `tests/hint.test.ts` 4 项（当前状态求解首步与推进后重算、闸门需先原地翻转、剩余翻转 / 完整度约束不推荐致死路线、敌人封路与非 playing 阶段无提示），单元测试 226 项；E2E 新增「suggests a safe next move from the hint button」（23 项）；桌面 / 英文 / 390×844 浏览器实测按钮与提示文案正确、行动后隐藏、无横向溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 255.4 KB（体积预算 3/3 通过）。
 
+- [x] **B6** 成就扩充：试炼大师与电容专家（2026-12-26 完成）
+  - 成就总数 8 → 10：新增 `trial-master`「试炼大师 / Trial Master」（通关全部 6 张试炼，检查 `progress.trials` 覆盖 `TRIALS` 每张）与 `capacitor-6`「电容专家 / Capacitor Expert」（单局充能 6 个电容格，`state.capacitorsCharged >= BALANCE.achievements.capacitorCharges = 6`）；字形 `✪` / `↻`，中英文名称与描述，`BALANCE.achievements.capacitorCharges` 集中阈值；`applyRunResult` 先写入试炼记录再判定成就。
+  - `index.html` 静态回退文案改为 `0 / 10 已解锁`；标题页 / 结算页动态计数与白名单（`isAchievementId`）自动适配，旧存档兼容（旧已解锁 id 保留）。
+  - 验收：`tests/achievements.test.ts` 更新 10 项元数据断言并新增 `trial-master` / `capacitor-6` 阈值与 `applyRunResult` 联动用例（单元测试 227 项）；E2E 英文 / 中文断言改为 `0 / ${ACHIEVEMENTS.length}`（23 项）；浏览器实测标题页成就卡片 10 项（`试炼大师 / 通关全部 6 张试炼`、`电容专家 / 单局充能 6 个电容格`），预置解锁存档显示 `2 / 10 已解锁` 与 `is-unlocked`，中英文 / 390×844 无溢出、控制台零报错；`play.html` 256.0 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
 ## v0.5.0 — 中英双语、印刷海报风视觉、PWA 与内容扩充（2026-12-24 发布）
 
 - [x] **B4** 操作记录与回放：结算页只读逐帧重放（步进 / 自动播放 / 滑块 / 键盘）
@@ -183,6 +188,10 @@
   - 新增 `core/achievements.ts`：8 项本地成就（初次稳定、一尘不染、零翻转、故障克星、七日不断、深潜者、S 级回路、钢铁回路）与纯函数 `earnedAchievements(progress, state)`；阈值集中在 `BALANCE.achievements`（累计击破 20、连续 7 天、自由第 7 扇区）。零翻转清层按 `floorLog[].steps` 切分 `actions` 统计；`applyRunResult` 累计 `totalKills` / `bestFreeFloor` 并去重追加新成就。
   - 存档 `Progress` 新增 `bestFreeFloor` / `totalKills` / `achievements`，`normalizeSave` 白名单过滤去重并兼容旧存档；标题页新增可折叠成就卡片（`#achievements`，显示 N/8 已解锁与 8 项徽章），结算页在评级下方展示本局新解锁徽章（`#result-achievements`）。`tests/achievements.test.ts` 8 项，单元测试共 176 项。
 
+- [x] **B6 成就扩充：试炼大师与电容专家**（2026-12-26 完成）
+  - 新增 `trial-master`（通关全部 6 张试炼）与 `capacitor-6`（单局充能 6 个电容格）两项成就，成就总数 10；阈值 `BALANCE.achievements.capacitorCharges = 6`；标题 / 结算动态计数与旧存档兼容。
+  - 验收：`tests/achievements.test.ts` 更新至 10 项并新增两项条件与 `applyRunResult` 联动用例（单元测试 227 项）；E2E 断言改为动态 `ACHIEVEMENTS.length`（23 项）；浏览器实测中英文 / 390×844 成就卡片 10 项、预置解锁显示 `2 / 10 已解锁`；`play.html` 256.0 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
 ### C. 体验与可访问性
 
 - [x] **C1 设置面板**（2026-12-21 完成）
@@ -261,7 +270,7 @@
 ## 推荐顺序（接下来 5 天）
 
 1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.77.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
-2. **在 `v0.6.0` 之后继续收集新迭代** —— v0.7.0 迭代中（当前已完成 A8 超频线圈、A9 提示下一步），玩法 / 体验 / 工程方向均可，累积到合适体量再发 `v0.7.0`
+2. **在 `v0.6.0` 之后继续收集新迭代** —— v0.7.0 迭代中（当前已完成 A8 超频线圈、A9 提示下一步、B6 成就扩充），准备发布 v0.7.0；之后继续玩法 / 体验 / 工程方向的新迭代
 
 ## 明确不做
 
