@@ -374,6 +374,29 @@ test.describe('PARITY//01 desktop flows', () => {
     );
   });
 
+  test('suggests a safe next move from the hint button', async ({ page }) => {
+    await page.goto('/');
+    await page.click('#btn-daily');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    const hintButton = page.locator('#btn-hint');
+    await expect(hintButton).toBeVisible();
+    await expect(hintButton).toBeEnabled();
+    await expect(hintButton).toHaveText('提示下一步');
+
+    await hintButton.click();
+    await expect(page.locator('#board-hint')).toHaveText('提示：向上移动');
+    await expect(page.locator('#board-hint')).toHaveClass(/show/);
+    await expect(page.locator('#board-hint')).toHaveClass(/is-info/);
+
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('#hud-steps')).toHaveText('1');
+    await expect(page.locator('#board-hint')).not.toHaveClass(/show/);
+
+    await hintButton.click();
+    await expect(page.locator('#board-hint')).toHaveText('提示：向上移动');
+    await expect(page.locator('#screen-game')).toBeVisible();
+  });
+
   test('honours prefers-contrast preferences and keeps helper text readable', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('#trials-list .trial-card')).toHaveCount(6);

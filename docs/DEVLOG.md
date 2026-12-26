@@ -2,6 +2,31 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-26 · A9 提示下一步 — 基于当前盘面的安全首步提示
+
+### 做了什么
+
+- **核心（`src/core/hint.ts`）**：新增 `hintForState(state): { action: Action | null; solvable: boolean }`。仅 `state.phase === 'playing'` 时生效：以 `Math.max(0, floor.player.integrity - 1)` 作为静态失血预算调用 `solveFloor(floor, budget)`（求解器从当前所在格 / 形态 / 剩余翻转 / 已收集校验位 / 已按压力板出发），返回求解路径的第一步；无法在预算内求解或非 `playing` 阶段返回 `{ action: null, solvable: false }`。求解器把敌人当作固定障碍且不建模哨兵射击 / 故障体移动，因此提示不会推荐穿敌或致死静态路线。
+- **界面（`index.html` / `styles.css` / `ui/app.ts` / `content/strings.ts`）**：游戏侧栏「本局记录」卡片新增全宽次按钮 `#btn-hint`「提示下一步 / Hint」（`data-i18n` + `data-i18n-title`，`title` 说明「根据当前局面给出一个可行的下一步」）。`App.handleHintRequest()` 检查游戏中 / 非回放 / `playing`，调用 `hintForState`，经 `#board-hint` 信息条以 `info` 样式显示 `hint.suggest.up / down / left / right / wait` 或 `hint.suggest.none`；`handleAction` 在成功行动后 `hideHint()` 清除旧提示；`updateGameUi` 在回放或非 `playing`（清层 / 模块面板）时禁用按钮。新增中英文 `hint.suggest.*`、`game.hint.button / title` 文案。
+- **体积预算**：`play.html` 升至 255.4 KB（占原 260 KB 预算 98%），显式上调 `scripts/size-budget.json`：JS 160/52 → 168/56 KB、单文件 260/74 → 272/78 KB（CSS 维持 56/12 KB），README 与 ARCHITECTURE 同步，当前占用 94% / 86% / 94% 与 89% / 75% / 89%。
+- **测试**：新增 `tests/hint.test.ts` 4 项——当前状态首步与推进后重算（每日 + 2 种子 × 扇区 3/5/8）、闸门需要先原地翻转时提示 `wait`、剩余翻转 / 完整度约束（可原地翻转无伤绕开干扰区 / 无翻转只能接受 1 点伤害 / 仅剩 1 完整度时无提示）、敌人封路与非 `playing` 无提示。E2E 新增「suggests a safe next move from the hint button」（点击后显示「提示：向上移动」，`is-info` 信息条；按 `ArrowUp` 后提示隐藏，再次点击仍可提示）。
+
+### 为什么这样做
+
+- v0.7.0 迭代收集阶段（D6 仍被 `typescript-eslint` 阻塞）：现有「NEXT」面板只教规则，卡住时没有可操作的求助方式。提示按钮复用已验证与真实规则对齐的 `solveFloor`（D9 对照测试），把「当前能否在剩余完整度内求解」变成一步即用的方向建议，对新玩家和复盘都有帮助，且无需新增后端或随机性。
+- 提示只在点击时计算（约 3ms），不写入状态 / 存档 / 回放；行动后立即隐藏避免误导，回放 / 清层 / 非 `playing` 阶段禁用按钮避免语义不清。预算上调遵循项目「内容增长时显式调整并在 PR 说明」的惯例，保持 4–6% 原始与 8–11% gzip 余量。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **226 项**单元测试全绿；覆盖率语句 94.42%、分支 90.26%、函数 96.87%、行 97.20%。
+- `npm run build && npm run size`：`play.html` 255.4 KB（gzip 69.2 KB）；`dist/sw.js` 8 项预缓存（hash `45152841e2`）；体积预算 3/3 通过（新预算 168/56、56/12、272/78 KB）——JS 157.1 / 48.4 KB（94% / 86%）、CSS 46.7 / 9.0 KB（83% / 75%）、单文件 255.4 / 69.2 KB（94% / 89%），累计 gzip 126.7 KB。
+- `npm run test:e2e`：**23 项**全部通过（3.3m），含新提示按钮用例以及每日 6 层、试炼、回放、帮助、对比度、快捷键、PWA 离线、单文件离线、语言与移动端用例。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、顺序关闭各上下文后控制台零报错）：1280×800 中文每日开局，侧栏按钮文字「提示下一步」、`title` 为「根据当前局面给出一个可行的下一步」；点击后 `#board-hint` 显示「提示：向上移动」并带 `info` 样式；按 `ArrowUp` 后信息条隐藏（步数 1），再次点击重新显示「提示：向上移动」；英文环境按钮为 `Hint`、提示为 `Hint: move up`；390×844 触屏点按按钮正常显示「提示：向上移动」；各视口无横向溢出（`scrollWidth` 差值 0）。已运行 `.scratch/screens.mjs` 刷新 `docs/screenshots/`（含游戏侧栏新按钮）。
+
+### 下一步
+
+- 路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；继续为 v0.7.0 收集新迭代（当前 A8 超频线圈、A9 提示下一步两项）。
+
 ## 2026-12-26 · A8 新模块「超频线圈」 — 充能电容格换取本扇区额外翻转
 
 ### 做了什么

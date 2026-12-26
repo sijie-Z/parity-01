@@ -2009,6 +2009,19 @@ body.is-scrolled .topbar {
   font-weight: 700;
 }
 
+.hint-btn {
+  width: 100%;
+  min-height: 36px;
+  margin-top: 12px;
+  padding: 0 12px;
+  font-size: var(--text-sm);
+}
+
+.hint-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .detail-grid .detail-wide {
   grid-column: 1 / -1;
 }
