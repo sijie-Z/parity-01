@@ -2,6 +2,31 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-26 · 发布 v0.7.0 — 超频线圈、提示下一步与成就扩充
+
+### 做了什么
+
+- **按路线图推荐顺序发版**：v0.7.0 迭代收集阶段已完成 A8 新模块「超频线圈」、A9 提示下一步、B6 成就扩充（8 → 10 项）三项。从 `develop` 切 `release/v0.7.0`，`npm version 0.7.0 --no-git-tag-version` 升级 `package.json` / `package-lock.json`。
+- **CHANGELOG 分区修正**：上一轮 v0.6.0 发版时 `[Unreleased]` 已清空，本轮 A8 / A9 / B6 三条 Added 曾写入 `[0.6.0]` 的 `### Added` 顶部；本次把三条移入新的 `## [0.7.0] - 2026-12-26` 的 `### Added`，`[0.6.0]` 恢复为 9 项已发布内容，`[Unreleased]` 保持清空待下一轮。
+- **文档与版本同步**：`docs/ROADMAP.md` 的 v0.7.0 改为已发布章节并补汇总行（「推荐顺序」更新为 D6 仍阻塞 + 继续为 v0.8.0 收集新迭代）；`docs/ARCHITECTURE.md` 适用版本 → v0.7.0（2026-12-26）；`CLAUDE.md` 版本行 → v0.7.0 并保留 v0.6.0 / v0.5.0 摘要；`index.html` 标题页页脚 → `v0.7.0 · MIT License`；重新 `npm run build` 更新 `play.html`（256.0 KB，`dist/sw.js` 预缓存 hash `dde970a244`）。
+- **发布流程**：`release/v0.7.0` → PR 到 `main`（merge commit）→ 在 `main` 打 `v0.7.0` 标签并推送（触发 Release 工作流与 GitHub Pages 部署）→ PR 把 `main` 回合并到 `develop`。
+
+### 为什么这样做
+
+- v0.7.0 经过三项迭代（A8、A9、B6）已形成完整的小版本主题：新模块、解谜求助与成就目标；按用户「不断迭代打 tag 发新的 release」的要求，完成一轮验证后及时打标签发布，让 `main`、GitHub Release 附件、在线 Pages 与 `v0.7.0` 标签保持一致，同时清空 `Unreleased` 开启下一轮收集。
+- 发布前发现 CHANGELOG 中 v0.7.0 条目落入旧版本小节，先修正分区再提交 release，避免 `[0.6.0]` 混入未发布的 v0.7.0 内容。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **227 项**单元测试全绿；覆盖率语句 94.43%、分支 90.29%、函数 96.88%、行 97.20%。
+- `npm run build && npm run size`：`play.html` 256.0 KB（gzip 69.5 KB，页脚 `v0.7.0 · MIT License`）；`dist/sw.js` 8 项预缓存（hash `dde970a244`）；体积预算 3/3 通过——JS 157.7 / 48.7 KB（94% / 87%）、CSS 46.7 / 9.0 KB（83% / 75%）、单文件 256.0 / 69.5 KB（94% / 89%），累计 gzip 127.3 KB。
+- `npm run test:e2e`：**23 项**全部通过（3.0m），对生产预览 4173 运行；Playwright 冒烟确认标题页页脚为 `v0.7.0 · MIT License` 且无横向溢出。
+- 发版后核对 GitHub Release 附件（`parity-01-v0.7.0.zip`）、Release / Pages 工作流状态、线上地址 `https://sijie-z.github.io/parity-01/` 的版本号与 manifest / sw 可访问性，并同步回合并到 `develop`。
+
+### 下一步
+
+- 路线图仅剩 D6（TypeScript 7，等待 `typescript-eslint` 支持）；`Unreleased` 已清空，继续为 v0.8.0 收集新迭代（玩法 / 体验 / 工程方向均可）。
+
 ## 2026-12-26 · B6 成就扩充：试炼大师与电容专家 — 10 项本地成就
 
 ### 做了什么
