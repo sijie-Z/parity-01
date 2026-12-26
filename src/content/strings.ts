@@ -445,6 +445,17 @@ const STRINGS = {
     en: 'Exit is locked — collect every shard in this sector first',
   },
   'hint.exitOpen': { zh: '出口已解锁，前往出口', en: 'Exit unlocked — head for the exit' },
+  'hint.suggest.up': { zh: '提示：向上移动', en: 'Hint: move up' },
+  'hint.suggest.down': { zh: '提示：向下移动', en: 'Hint: move down' },
+  'hint.suggest.left': { zh: '提示：向左移动', en: 'Hint: move left' },
+  'hint.suggest.right': { zh: '提示：向右移动', en: 'Hint: move right' },
+  'hint.suggest.wait': { zh: '提示：原地翻转', en: 'Hint: flip in place' },
+  'hint.suggest.none': { zh: '没有找到安全的下一步', en: 'No safe next move found' },
+  'game.hint.button': { zh: '提示下一步', en: 'Hint' },
+  'game.hint.title': {
+    zh: '根据当前局面给出一个可行的下一步',
+    en: 'Suggests a valid next move for the current board',
+  },
 
   'settings.title': { zh: '设置', en: 'Settings' },
   'settings.text': {

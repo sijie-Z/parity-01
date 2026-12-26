@@ -187,6 +187,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 | 键盘   | `↑` `↓` `←` `→` 或 `W` `A` `S` `D` 移动；`Space` / `.` / `E` 原地翻转；`Esc` 退出本局；`?` / `H` 打开或关闭帮助；`Enter` / `Space` 在清层面板继续；选择强化模块时用 `←` `→` + `Enter` 或数字键 `1` `2` `3` |
 | 触屏   | 在棋盘上滑动移动；点按棋盘或按「翻转」键原地翻转；也可使用屏幕方向键；清层后点按「选择强化模块」与模块卡片                                                                                                 |
 | 回放   | 结算页点「重放本局」或按 `R`；`←` `→` 上一步 / 下一步，`Home` / `End` 跳到首帧 / 末帧，`Space` 播放 / 暂停，`Enter` 或点按棋盘下一步，`Esc` 退出回放                                                       |
+| 提示   | 游戏侧栏「本局记录」卡片点击「提示下一步」：按当前盘面给出一个不会致死的下一步方向（显示在棋盘下方信息条）                                                                                                 |
 | 结算页 | 「重放本局」逐步回看整局；「复制战绩」会把本局摘要（含评级与每层评价、已装配模块）复制到剪贴板                                                                                                             |
 
 设置、最高分、每日连胜与最佳成绩保存在浏览器 `localStorage`（键名 `parity01.save.v1`），进行中的一局保存在 `parity01.run.v1`，不经过任何服务器。
@@ -207,13 +208,13 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（222 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（226 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
 npm run build          # 类型检查 + 生产构建
 npm run size           # 构建体积预算检查（需先 build；可选 --budget <文件>）
-npm run test:e2e       # 22 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
+npm run test:e2e       # 23 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持 --seeds / --floors / --base-seed / --out）
 npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor / --raw）
 ```
@@ -230,7 +231,7 @@ npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第
 
 ### 构建体积预算
 
-`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 160 KB / gzip 52 KB、CSS 56 KB / 12 KB、单文件 `play.html` 260 KB / 74 KB（当前分别约占 95% / 82% / 96% 与 90% / 75% / 91%）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
+`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 168 KB / gzip 56 KB、CSS 56 KB / 12 KB、单文件 `play.html` 272 KB / 78 KB（当前分别约占 94% / 86% / 94% 与 89% / 75% / 89%；A9 提示下一步后上调）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
 
 ## 项目结构
 
