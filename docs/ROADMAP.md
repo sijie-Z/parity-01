@@ -22,6 +22,11 @@
   - `.board-hint` 移除 `white-space: nowrap` / `overflow: hidden` / `text-overflow: ellipsis`，改为 `width: max-content` + `max-width: 92%` + 居中自动换行（`line-height: 1.45`、`overflow-wrap: break-word`），390px 下英文长提示（`hint.exitLocked` / `hint.shutter` 等）完整显示且不超出棋盘框。
   - 验收：E2E 新增桌面「keeps typed seeds across help and clears stale toasts on navigation」与移动端「wraps long English board hints instead of truncating at 390px」（共 27 项），每日通关用例补充结算复制后返回标题 toast 隐藏断言；浏览器实测 1280×800 桌面英文长提示单行 336px 位于棋盘框内、390×844 换行为两行（高 55.7px，`scrollWidth === clientWidth`）且不超出棋盘框，中英文控制台零报错、无横向溢出；`play.html` 258.7 KB（体积预算 3/3 通过）。瞬态提示条不在既有 `docs/screenshots/` 截图中，未刷新截图。
 
+- [x] **D10** 续玩快照校验补强：每日种子绑定与联动闸门一致性（2026-12-27 完成）
+  - `normalizeRunState` 对每日模式校验 `seed === seedForDay(dayKey)`：篡改种子或日期错配的每日快照会被拒绝，避免续玩时 `advanceFloor` 按快照种子生成后续楼层、而 `replayRun` 按 `dayKey` 经 `createRun`（取 `seedForDay`）重建产生分歧。
+  - 棋盘校验收集已按下压力板的 `linkId` 与仍关闭（`open !== true`，含缺省）的联动闸门 `linkId`；同一编号同时存在两者时拒绝快照——合法游玩中踩下压力板会立即开启同编号全部闸门，而求解器把按下位视为开启、真实规则只在重新踩板时开启，损坏快照会让提示承诺不可通行路线。未按下的压力板搭配初始开启闸门（地图 `k / n`）仍合法；按下压力板且同编号闸门全部打开的快照正常接受。
+  - 验收：`tests/resume.test.ts` 新增「rejects pressed plates whose linked shutters are still closed」并扩展每日元数据断言（错误种子 / 换日但不换种子拒绝，匹配 `seedForDay` 的每日快照接受），单元测试 232 项、E2E 27 项；浏览器实测合法每日 / 压力板快照显示「继续上局」并可进入，篡改每日种子或「按下压力板 + 同编号关闭闸门」快照不显示继续卡片、控制台零报错；`play.html` 258.8 KB（体积预算 3/3 通过）；无界面变化，未刷新截图。
+
 ## v0.7.0 — 超频线圈、提示下一步与成就扩充（2026-12-26 发布）
 
 - [x] **A8** 新模块「超频线圈」（2026-12-26 完成）
@@ -269,9 +274,7 @@
   - 等待 `typescript-eslint` 发布支持 TypeScript 7 的版本后，将 `typescript` 升到 7.x、移除 `.github/dependabot.yml` 中的 TypeScript semver-major ignore，并复跑 `npm run check`、`npm run build`、`npm run test:e2e`。
 - [x] **D7 教学层同步到 CLI 与平衡报告**（2026-12-24 完成）
   - `core/tutorial.ts` 新增 `resolveFloor(seed, floorNumber)` 统一楼层解析（第 1–2 层固定教学图、第 3 层起 `generateFloor`），`rules.ts` / `core/floor-view.ts` / `core/simulate.ts` 共用。`renderFloorView` 默认渲染实际游玩楼层并在「来源」标注教学层编号与名称，新增 `raw` 选项与 CLI `--raw`；`runBalanceSimulation` 第 1–2 层改按教学图统计并在报告中注明。默认 30 种子 × 6 层基线：可解率 100%、兜底 0、失血样本 7.8%、平均步数 15.0 → 29.9、平均翻转 0.0 → 1.3。`tests/tutorial.test.ts` / `tests/floor-view.test.ts` 新增用例、`tests/simulate.test.ts` 更新断言，单元测试 216 项。
-- [ ] **D10 续玩快照校验补强（候选，调研发现）**
-  - `normalizeRunState` 未校验每日快照的 `seed === seedForDay(dayKey)`：篡改或损坏的每日快照恢复后 `advanceFloor` 按快照种子生成后续楼层，而 `replayRun` 按 `dayKey` 重建会用 `seedForDay`，两者会分歧。
-  - 已按下压力板与同编号仍关闭的联动闸门同时出现时快照会被接受：求解器把联动位视为开启（可通行），真实规则只在重新踩板时才开启闸门，提示可能承诺不可通行的路线（正常游玩不会出现）。
+- [x] **D10 续玩快照校验补强**（2026-12-27 完成）
 
 ### E. 内容与氛围
 
@@ -300,8 +303,8 @@
 ## 推荐顺序（接下来 5 天）
 
 1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.77.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
-2. **D10** 续玩快照校验补强（候选）—— 每日种子绑定 `dayKey`、已按下压力板与联动闸门状态一致性
-3. **继续为下一版收集新迭代** —— v0.8.0 迭代中（当前已完成 B7 种子分享链接、A10 提示安全性修复、C9 交互细节修复）；完成 D10 后视规模发布 v0.8.0，玩法 / 体验 / 工程方向均可
+2. **发布 v0.8.0** —— 已积累 B7 种子分享链接、A10 提示安全性修复、C9 交互细节修复、D10 续玩快照校验补强，走 `release/v0.8.0` → `main` 流程并回合并
+3. **继续为下一版收集新迭代** —— 玩法 / 体验 / 工程方向均可；D6 解除阻塞后再安排升级 TypeScript
 
 ## 明确不做
 
