@@ -2,6 +2,30 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-27 · 发布 v0.8.0 — 种子分享链接、提示安全与交互打磨
+
+### 做了什么
+
+- **按路线图推荐顺序发版**：v0.8.0 迭代收集阶段已完成 B7 种子分享链接、A10 提示安全性修复、C9 交互细节修复、D10 续玩快照校验补强四项。从 `develop` 切 `release/v0.8.0`，`npm version 0.8.0 --no-git-tag-version` 升级 `package.json` / `package-lock.json`。
+- **CHANGELOG 分区**：把 `[Unreleased]` 中的 B7（Added）与 D10 / C9 / A10（Fixed）移入新的 `## [0.8.0] - 2026-12-27`，`[Unreleased]` 保持清空待下一轮。
+- **文档与版本同步**：`docs/ROADMAP.md` 的 v0.8.0 改为已发布章节并补汇总行（推荐顺序更新为 D6 仍阻塞 + 继续为下一版收集新迭代）；`docs/ARCHITECTURE.md` 适用版本 → v0.8.0（2026-12-27）；`CLAUDE.md` 版本行 → v0.8.0 并保留 v0.7.0 及更早摘要；`index.html` 标题页页脚 → `v0.8.0 · MIT License`；重新 `npm run build` 更新 `play.html`（258.8 KB，`dist/sw.js` 预缓存 hash `bdaacffbdd`）。
+- **发布流程**：`release/v0.8.0` → PR 到 `main`（merge commit）→ 在 `main` 打 `v0.8.0` 标签并推送（触发 Release 工作流与 GitHub Pages 部署）→ PR 把 `main` 回合并到 `develop`。
+
+### 为什么这样做
+
+- v0.8.0 四项迭代覆盖分享、提示安全、交互细节与快照健壮性，均为小而完整的体验 / 工程打磨；按用户「不断迭代打 tag 发新的 release」的要求，完成验证后及时发版，让 `main`、GitHub Release 附件、在线 Pages 与 `v0.8.0` 标签保持一致，同时清空 `Unreleased` 开启下一轮收集。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **232 项**单元测试全绿；覆盖率语句 94.57%、分支 90.56%、函数 96.95%、行 97.27%。
+- `npm run build && npm run size`：`play.html` 258.8 KB（gzip 70.5 KB，页脚 `v0.8.0 · MIT License`）；`dist/sw.js` 8 项预缓存（hash `bdaacffbdd`）；体积预算 3/3 通过——JS 159.7 / 49.5 KB（95% / 88%）、CSS 46.9 / 9.1 KB（84% / 76%）、单文件 258.8 / 70.5 KB（95% / 90%），累计 gzip 129.1 KB。
+- `npm run test:e2e`：**27 项**全部通过，对生产预览 4173 运行；Playwright 冒烟确认标题页页脚为 `v0.8.0 · MIT License` 且无横向溢出。
+- 发版后核对 GitHub Release 附件（`parity-01-v0.8.0.zip`）、Release / Pages 工作流状态、线上地址 `https://sijie-z.github.io/parity-01/` 的版本号与 manifest / sw 可访问性，并同步回合并到 `develop`。
+
+### 下一步
+
+- 路线图仅剩 D6（TypeScript 7，等待 `typescript-eslint` 支持）；`Unreleased` 已清空，继续为 v0.9.0 收集新迭代（玩法 / 体验 / 工程方向均可）。
+
 ## 2026-12-27 · D10 续玩快照校验补强 — 每日种子绑定与联动闸门一致性
 
 ### 做了什么
