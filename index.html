@@ -14,8 +14,19 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <script id="file-redirect">
-      // Vite 开发入口不能通过 file:// 直接运行：本地双击时跳到单文件离线版 play.html。
-      if (location.protocol === 'file:') location.replace('./play.html');
+      // Vite 开发入口不能直接静态打开：file://，或没有 Vite 客户端却加载 /src/main.ts 的静态预览，
+      // 都跳到同目录的单文件离线版 play.html，避免出现没有样式的裸 HTML。
+      (function () {
+        if (location.protocol === 'file:') {
+          location.replace('./play.html');
+          return;
+        }
+        window.addEventListener('DOMContentLoaded', function () {
+          var sourceEntry = document.querySelector('script[src="/src/main.ts"]');
+          var viteClient = document.querySelector('script[src="/@vite/client"]');
+          if (sourceEntry && !viteClient) location.replace('./play.html');
+        });
+      })();
     </script>
   </head>
   <body data-screen="title">
@@ -66,6 +77,21 @@
                 你是主机深处一枚迷路的比特。每次行动都会在 <b class="z">0</b> 与 <b class="o">1</b> 之间翻转——
                 看准下一次形态，穿过闸门、避开干扰、击破故障体，带着校验位抵达出口。
               </p>
+              <div class="hero-actions">
+                <button id="btn-hero-daily" class="btn btn-primary hero-cta" type="button">
+                  <span id="btn-hero-daily-label">开始今日回路</span>
+                </button>
+                <p class="hero-today">
+                  <span
+                    ><span data-i18n="title.daily.streak">连续完成</span>
+                    <b
+                      ><span id="hero-streak">0</span> <span data-i18n="title.daily.daysUnit">天</span></b
+                    ></span
+                  >
+                  <span class="hero-sep" aria-hidden="true">·</span>
+                  <span><span data-i18n="title.daily.best">今日最佳</span> <b id="hero-best">--</b></span>
+                </p>
+              </div>
               <ul class="rule-chips" aria-label="核心规则" data-i18n-aria="title.rulesAria">
                 <li><span data-i18n="title.rule1">行动即翻转</span></li>
                 <li><span data-i18n="title.rule2">落点按新形态结算</span></li>

@@ -20,10 +20,11 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 ## 直接游玩（免安装）
 
-- **本地离线**：直接双击仓库根目录的 **`play.html`**；或下载 [最新 Release](https://github.com/sijie-Z/parity-01/releases/latest) 的 zip 解压后双击 `index.html`（或 `play.html`）。它是自包含的单文件构建（JS、CSS、图标全部内联，约 259 KB），不联网也能完整游玩，进度保存在浏览器 `localStorage`。
+- **本地离线**：直接双击仓库根目录的 **`play.html`**；或下载 [最新 Release](https://github.com/sijie-Z/parity-01/releases/latest) 的 zip 解压后双击 `index.html`（或 `play.html`）。它是自包含的单文件构建（JS、CSS、图标全部内联，约 265 KB），不联网也能完整游玩，进度保存在浏览器 `localStorage`。
 - **在线**：打开 <https://sijie-z.github.io/parity-01/>。
+- **进入一局**：标题页首屏提供「开始今日回路」主按钮与今日状态（连续天数 / 今日最佳），右侧实时演示试炼 01；下方还可选择自由回路（自定义种子 / 复制种子链接）、6 张手作试炼与成就。
 - **安装到桌面 / 断网可用（PWA）**：线上构建提供 `manifest.webmanifest` 与 Service Worker（`sw.js`）。浏览器菜单或地址栏可「安装应用 / 添加到主屏幕」，以独立窗口运行；首次在线打开后会预缓存页面、清单与图标，之后断网刷新仍可打开并继续游玩。单文件 `play.html` 本身即可完全离线，不依赖 Service Worker。
-- **注意**：根目录的 `index.html` 是 Vite 开发入口（源码入口），直接双击时会自动跳转到 `play.html`；不要在未构建的情况下只复制 `index.html` 到别处。离线分发请用 `play.html`、`dist/` 或 Release 附件。
+- **注意**：根目录的 `index.html` 是 Vite 开发入口（源码入口），直接双击或在非 Vite 静态预览中打开时会自动跳转到 `play.html`；不要在未构建的情况下只复制 `index.html` 到别处。离线分发请用 `play.html`、`dist/` 或 Release 附件。
 
 ## 游戏截图
 
@@ -78,7 +79,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 每 3 个扇区切换一组强调色与背景纹理，为自由模式的深层推进增加节奏：1–3 层 **深空 SPACE**（点阵）、4–6 层 **紫晶 VIOLET**（斜纹）、7–9 层 **翡翠 EMERALD**（菱形网格）、10 层起 **熔金 COPPER**（同心环），之后循环。棋盘边框角标、墙面与地板染色由 Canvas 程序化绘制；界面侧只把主题强调色用于 HUD 主题标签前的小色块，**0 / 1 / 危险 / 出口 / 传送门 / 联动闸门的语义色始终保持不变**。
 
-界面视觉为“印刷海报 / 操作手册”方向：冷调浅纸底 `#EAECE4` 铺 32px 细网格、墨黑文字与 2px 墨线边框、蓝 `#1F3FE0` 与橙 `#FF5A2B` 双强调色、纸色实心主按钮，只有棋盘预览、清层 / 模块弹层、结算卡与对话框使用硬边偏移阴影（无模糊 / 无渐变 / 无发光）；字体分三种角色——Bahnschrift 用于品牌字标与数字、宋体（Songti / SimSun）用于中文标题与标语、系统无衬线用于正文与控件，等宽只用于数值 / 种子 / 按键；全站只用 9 个字号 token（12 / 13 / 15 / 19 / 24 / 32 与 `--text-title` / `--text-num` / `--text-hero`）。标题页右侧是**实时演示棋盘**：用真实规则与 Canvas 渲染器循环自动通关试炼 01「双闸初试」（含一次原地翻转与出口解锁），点击「试玩这一关」直接进入该试炼；开启减少动态效果或系统偏好时停为静态首帧。
+界面视觉为“印刷海报 / 操作手册”方向：冷调浅纸底 `#EAECE4` 铺 32px 细网格、墨黑文字与 2px 墨线边框、蓝 `#1F3FE0` 与橙 `#FF5A2B` 双强调色、纸色实心主按钮，只有棋盘预览、清层 / 模块弹层、结算卡与对话框使用硬边偏移阴影（无模糊 / 无渐变 / 无发光）；字体分三种角色——Bahnschrift 用于品牌字标与数字、宋体（Songti / SimSun）用于中文标题与标语、系统无衬线用于正文与控件，等宽只用于数值 / 种子 / 按键；全站只用 9 个字号 token（12 / 13 / 15 / 19 / 24 / 32 与 `--text-title` / `--text-num` / `--text-hero`）。标题页左侧是**字标、标语、「开始今日回路」主按钮与今日状态**（连续完成天数 / 今日最佳），右侧是**实时演示棋盘**：用真实规则与 Canvas 渲染器循环自动通关试炼 01「双闸初试」（含一次原地翻转与出口解锁），点击「试玩这一关」直接进入该试炼；开启减少动态效果或系统偏好时停为静态首帧。
 
 纸面界面的语义色使用同色相深墨值（0 青 `#07857B`、1 琥珀 `#BF650A`、危险 `#D22A52`、出口 `#4A8210`、传送门 `#6642D8`、联动 `#2857C7`），棋盘画布内保持亮色原值，暗色 NEXT 面板使用亮色 0 / 1；高对比模式（设置开关或系统 `prefers-contrast: more`）整体反转为纯黑底白字，并为游戏棋盘与标题页演示棋盘保留对比度滤镜；辅助文字 `--ink-soft` / `--ink-faint` 在纸面与次级纸面上均达到 WCAG AA（≥ 4.5:1）。旧版全屏氛围 canvas 与巨型描边 `0/1` 背景装饰已停用。
 
@@ -222,7 +223,7 @@ npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持
 npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor / --raw）
 ```
 
-生产构建体积：常规资源 JS 约 162.9 KB（gzip 50.3 KB）+ CSS 约 47.2 KB（gzip 9.2 KB）；同一次构建内联出的单文件 `play.html` 约 263.2 KB（gzip 71.6 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
+生产构建体积：常规资源 JS 约 163.1 KB（gzip 50.3 KB）+ CSS 约 47.8 KB（gzip 9.3 KB）；同一次构建内联出的单文件 `play.html` 约 264.8 KB（gzip 71.8 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
 
 ### 平衡模拟报告
 
@@ -234,7 +235,7 @@ npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第
 
 ### 构建体积预算
 
-`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 168 KB / gzip 56 KB、CSS 56 KB / 12 KB、单文件 `play.html` 272 KB / 78 KB（当前分别约占 97% / 84% / 97% 与 90% / 76% / 92%；A9 提示下一步后上调）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
+`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 168 KB / gzip 56 KB、CSS 56 KB / 12 KB、单文件 `play.html` 272 KB / 78 KB（当前分别约占 97% / 85% / 97% 与 90% / 77% / 92%；A9 提示下一步后上调）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
 
 ## 项目结构
 

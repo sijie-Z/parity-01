@@ -11,6 +11,11 @@
   - 渲染：`render/theme.ts` 新增 `mirror` 色（`#f78be0`，高对比 `#ffb3e6`），`drawMirror` 绘制切角镜面 + 虚线镜轴 + 对向交换箭头；`preview.willInvert` 以镜面色描边下一步；`inverted` 事件触发扩散环、粒子与「反相 / Mirror」浮字，`audio/sfx.ts` 新增 `invert` 双音镜像音效。图例、帮助页（中英文）与 `game.next.ruleHtml` 新增相位镜说明，`styles.css` 新增 `--mirror` 与 `.glyph-mirror`（高对比同步）。
   - 验收：`tests/rules.test.ts` 新增 3 项（落点取消翻转与预览 `willInvert` / 镜面原地翻转抵消但仍耗次数 / 敌人阶段按镜后形态结算）、`tests/solver.test.ts` 新增相位镜替代翻转通过闸门并用真实规则回放清层的用例、`tests/resume.test.ts` 新增相位镜快照往返与物品不可压镜面的用例、`tests/trials.test.ts` 全字符解析补 `i`、生成器 / 平衡模拟 / 楼层预览测试更新相位镜数量与统计，单元测试 237 项；E2E 27 项全部通过；浏览器实测 1280×800 与 390×844 中英文图例 / 帮助无溢出、走上相位镜后「当前」保持 0 且步数 +1、下一步通过闸门 1 后变为 1、`反相` 浮字与紫色描边正常、控制台零报错；`npm run report` 新基线：可解率 100%、兜底 0、失血样本 8.9%、平均步数 15.0→29.2、平均翻转 0.0→1.4、平均失血 0.00→0.23；`play.html` 263.2 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
 
+- [x] **E7** 标题页首屏主行动与源码入口静态预览回退（2026-12-28 完成）
+  - 标题页 hero 新增 `#btn-hero-daily`「开始今日回路」主 CTA（与 `#btn-daily` 共用 `startRun('daily')` 启动逻辑，文案由 `renderTitle` 同步为「再次挑战今日回路」），旁边实时镜像今日状态（`#hero-streak` 连续天数、`#hero-best` 今日最佳）；桌面 1280×800 首屏即可直接开局，≤600px 按钮全宽并单独显示状态行；规则 chip 收紧内边距后在 1280 宽度单行显示。
+  - 源码入口 `index.html` 的 `file-redirect` 增强：除 `file:` 外，在 DOMContentLoaded 检测到源码 `/src/main.ts` 脚本但缺少 Vite 的 `/@vite/client`（即被静态服务器 / 非 Vite 预览直接打开）时跳到同目录的单文件离线版 `play.html`，不再显示裸 HTML；Vite 开发服务器与生产 `dist/index.html` 不受影响。
+  - 验收：E2E 标题页用例新增 `#btn-hero-daily` / `#hero-streak` / `#hero-best` 断言并点击 hero CTA 进入每日回路（E2E 27 项）；单元测试 237 项；浏览器实测 dev（5173）保持不跳转、静态 HTTP 预览（4199）自动跳 `play.html` 且样式 / 画布 / hero CTA 正常，1280×800 与 390×844 无横向溢出、控制台零报错；`play.html` 264.8 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
 ## v0.8.0 — 种子分享链接、提示安全与交互打磨（2026-12-27 发布）
 
 - [x] **B7** 种子分享链接（2026-12-27 完成）

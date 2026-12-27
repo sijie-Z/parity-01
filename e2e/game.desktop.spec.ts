@@ -31,9 +31,17 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.locator('#btn-daily-label')).toHaveText('开始今日回路');
     await expect(page.locator('#btn-daily')).toBeVisible();
+    await expect(page.locator('#btn-hero-daily')).toBeVisible();
+    await expect(page.locator('#btn-hero-daily-label')).toHaveText('开始今日回路');
+    await expect(page.locator('#hero-streak')).toHaveText('0');
+    await expect(page.locator('#hero-best')).toHaveText('--');
     await expect(page.locator('#seed-input')).toHaveValue('');
     await expect(page.locator('#screen-game')).toBeHidden();
     await expect(page.locator('#touch-controls')).toBeHidden();
+
+    await page.click('#btn-hero-daily');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('每日回路');
   });
 
   test('starts the live demo trial from the title preview', async ({ page }) => {
