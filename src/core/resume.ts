@@ -1,3 +1,4 @@
+import { seedForDay } from './daily';
 import { MODULE_IDS } from './modules';
 import { isTrialId } from './trials';
 import type { Action, ModuleId, RunState } from './types';
@@ -79,6 +80,7 @@ export function normalizeRunState(raw: unknown): RunState | null {
   if (mode === 'daily') {
     if (trialId !== null) return null;
     if (typeof raw.dayKey !== 'string' || !DAY_KEY_PATTERN.test(raw.dayKey)) return null;
+    if (raw.seed !== seedForDay(raw.dayKey)) return null;
     if (!isInt(raw.targetFloors) || raw.targetFloors < 1 || raw.targetFloors > 10000) return null;
   } else if (mode === 'trial') {
     if (!isTrialId(trialId)) return null;
@@ -146,6 +148,8 @@ export function normalizeRunState(raw: unknown): RunState | null {
   if (floor.index !== raw.floorNumber) return null;
   if (!Array.isArray(floor.tiles) || floor.tiles.length !== width * height) return null;
   let capacitorCount = 0;
+  const pressedLinks = new Set<number>();
+  const closedShutterLinks = new Set<number>();
   for (const tile of floor.tiles) {
     if (!isRecord(tile) || typeof tile.type !== 'string' || !TILE_TYPES.has(tile.type)) return null;
     if (tile.type === 'capacitor') capacitorCount += 1;
@@ -162,13 +166,18 @@ export function normalizeRunState(raw: unknown): RunState | null {
       if (!isInt(tile.linkId) || tile.linkId < 1 || tile.linkId > 99) return null;
       if (tile.pressed !== undefined && typeof tile.pressed !== 'boolean') return null;
       if (tile.open !== undefined) return null;
+      if (tile.pressed === true) pressedLinks.add(tile.linkId);
     } else if (tile.type === 'shutter') {
       if (!isInt(tile.linkId) || tile.linkId < 1 || tile.linkId > 99) return null;
       if (tile.open !== undefined && typeof tile.open !== 'boolean') return null;
       if (tile.pressed !== undefined) return null;
+      if (tile.open !== true) closedShutterLinks.add(tile.linkId);
     } else if (tile.linkId !== undefined || tile.pressed !== undefined || tile.open !== undefined) {
       return null;
     }
+  }
+  for (const linkId of closedShutterLinks) {
+    if (pressedLinks.has(linkId)) return null;
   }
   const tileAt = (x: number, y: number): Record<string, unknown> =>
     (floor.tiles as Record<string, unknown>[])[y * width + x]!;

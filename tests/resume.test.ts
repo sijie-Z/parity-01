@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { seedForDay } from '../src/core/daily';
 import { applyAction, createRun, getValidDirections } from '../src/core/rules';
 import { isResumable, normalizeRunState } from '../src/core/resume';
 import type { RunState } from '../src/core/types';
@@ -105,6 +106,44 @@ describe('resume save validation', () => {
     expect(normalizeRunState(mutateTile(floorIndex, { pressed: false }))).toBeNull();
   });
 
+  it('rejects pressed plates whose linked shutters are still closed', () => {
+    const base = roundTrip(
+      makeRun(makeFloor(['##########', '#........#', '#SLKkMNnE#', '#........#', '##########'])),
+    ) as RunState;
+    const tiles = base.floor.tiles;
+    const plate1 = tiles.findIndex((tile) => tile.type === 'plate' && tile.linkId === 1);
+    const closed1 = tiles.findIndex(
+      (tile) => tile.type === 'shutter' && tile.linkId === 1 && tile.open === false,
+    );
+    const plate2 = tiles.findIndex((tile) => tile.type === 'plate' && tile.linkId === 2);
+    const open1 = tiles.findIndex(
+      (tile) => tile.type === 'shutter' && tile.linkId === 1 && tile.open === true,
+    );
+    expect([plate1, closed1, plate2, open1].every((index) => index >= 0)).toBe(true);
+    const withTiles = (patches: Record<number, Record<string, unknown>>): RunState => ({
+      ...base,
+      floor: {
+        ...base.floor,
+        tiles: base.floor.tiles.map((tile, index) =>
+          patches[index] ? { ...tile, ...patches[index] } : tile,
+        ),
+      },
+    });
+
+    // Pressed plate with any same-link shutter still closed (explicit false or missing) is invalid.
+    expect(normalizeRunState(withTiles({ [plate1]: { pressed: true } }))).toBeNull();
+    expect(normalizeRunState(withTiles({ [plate2]: { pressed: true } }))).toBeNull();
+    expect(
+      normalizeRunState(withTiles({ [plate1]: { pressed: true }, [closed1]: { open: undefined } })),
+    ).toBeNull();
+
+    // Pressing the plate opens every linked shutter; unpressed plates with open shutters stay valid.
+    expect(
+      normalizeRunState(withTiles({ [plate1]: { pressed: true }, [closed1]: { open: true } })),
+    ).not.toBeNull();
+    expect(normalizeRunState(withTiles({ [open1]: { open: true } }))).not.toBeNull();
+  });
+
   it('accepts a floorClear snapshot with modules and floor history', () => {
     const cleared = clearedRun();
     cleared.modules = ['pulse', 'hunter'];
@@ -153,6 +192,12 @@ describe('resume save validation', () => {
 
     expect(normalizeRunState({ ...daily, dayKey: null })).toBeNull();
     expect(normalizeRunState({ ...daily, dayKey: '19-12-2026' })).toBeNull();
+    expect(normalizeRunState({ ...daily, seed: (daily.seed + 1) >>> 0 })).toBeNull();
+    expect(normalizeRunState({ ...daily, dayKey: '2026-12-20' })).toBeNull();
+    const otherDayKey = '2026-12-20';
+    expect(
+      normalizeRunState({ ...daily, dayKey: otherDayKey, seed: seedForDay(otherDayKey) }),
+    ).not.toBeNull();
     expect(normalizeRunState({ ...daily, targetFloors: null })).toBeNull();
     expect(normalizeRunState({ ...free, dayKey: '2026-12-19' })).toBeNull();
     expect(normalizeRunState({ ...free, targetFloors: 6 })).toBeNull();
