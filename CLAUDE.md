@@ -10,7 +10,7 @@
 - **远端**：`origin` → `git@github.com:sijie-Z/parity-01.git`（SSH）；默认分支 `develop`（集成分支），`main` 只放稳定发布版本。
 - **在线地址**：https://sijie-z.github.io/parity-01/ （GitHub Pages，GitHub Actions 部署；推送到 `main` 后由 `deploy.yml` 自动发布）。
 - **仓库**：https://github.com/sijie-Z/parity-01 （public）。
-- **版本**：v0.7.0（2026-12-26：A8 新模块「超频线圈」、A9 提示下一步、B6 成就扩充至 10 项；v0.6.0 为 E6 第六张试炼「回声哨廊」、D7 教学层同步 CLI / 平衡报告、A7 叠加缓冲核心修复、C5 语言切换一致性修复、C6 设置弹窗焦点恢复、C7 对比度可访问性、C8 帮助 / 回放快捷键、D8 续玩快照校验补强、D9 求解器路径回放对照测试；v0.5.0 为 B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就、A5 压力板、E2 试炼模式、E3 环境音、A6 教学层、C3 中英双语、E4/E5 视觉重做、C4 PWA；v0.4.0 为每日记录日历 B2 / 分裂体 A3 / 设置面板 C1；v0.3.1 单文件离线修复；v0.3.0 模块 / 哨兵 / 评级 / 续玩 / 平衡报告；v0.2.0 工程基线；v0.1.0 首发）。
+- **版本**：v0.8.0（2026-12-27：B7 种子分享链接、A10 提示安全性修复、C9 交互细节修复、D10 续玩快照校验补强；v0.7.0 为 A8 新模块「超频线圈」、A9 提示下一步、B6 成就扩充至 10 项；v0.6.0 为 E6 第六张试炼「回声哨廊」、D7 教学层同步 CLI / 平衡报告、A7 叠加缓冲核心修复、C5 语言切换一致性修复、C6 设置弹窗焦点恢复、C7 对比度可访问性、C8 帮助 / 回放快捷键、D8 续玩快照校验补强、D9 求解器路径回放对照测试；v0.5.0 为 B4 操作回放、D3 楼层预览、C2 形状编码、A4 相位传送门、E1 扇区主题、D5 体积预算、B5 成就、A5 压力板、E2 试炼模式、E3 环境音、A6 教学层、C3 中英双语、E4/E5 视觉重做、C4 PWA；v0.4.0 为每日记录日历 B2 / 分裂体 A3 / 设置面板 C1；v0.3.1 单文件离线修复；v0.3.0 模块 / 哨兵 / 评级 / 续玩 / 平衡报告；v0.2.0 工程基线；v0.1.0 首发）。
 - **分支保护**：`main` 与 `develop` 都禁止直接推送，PR 必须通过 `lint` / `unit` / `build` / `e2e` 四个必需检查（严格同步基线）才能合并。
 
 ## 每日迭代流程（默认工作方式，Git Flow）
@@ -40,10 +40,10 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（227 项）
+npm test               # 仅单元测试（232 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（23 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（27 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
 npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor/--raw 或 --help）
 npm run size           # 构建体积预算检查（先 build；支持 --budget <文件> 或 --help）
@@ -124,3 +124,7 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-26：A8 新模块「超频线圈」—— 新增第六种强化模块 `overclock`（超频线圈 / Overclock Coil，`◉`）：每充能一个电容格本扇区翻转次数 +1，`BALANCE.modules.overclockFlipBonus = 1`、`overclockFlipsFor(modules)` 支持叠加；帮助页模块列表与文案（中英文）新增第 6 项；`MODULE_IDS` / `MODULES` 与三选一（6 选 3）自动包含，旧存档兼容；单元测试 222 项（模块名册 / 叠加 / 展示与规则充能增翻转用例）、E2E 帮助页断言 6 个模块（22 项）；`play.html` 253.5 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
 - 2026-12-26：A9 提示下一步 —— 新增 `core/hint.ts` 的 `hintForState(state)`（以 `integrity - 1` 为静态失血预算调用 `solveFloor`，返回首步或空提示）；侧栏「本局记录」新增 `#btn-hint`「提示下一步」按钮，经 `#board-hint` 信息条显示方向 / 原地翻转 / 无安全路线，行动后隐藏，清层 / 回放期间禁用；`hint.suggest.*` / `game.hint.*` 中英文文案；体积预算显式上调至 JS 168/56 KB、单文件 272/78 KB（当前 94% / 89%）；单元测试 226 项（新增 `tests/hint.test.ts` 4 项）、E2E 新增提示按钮用例（23 项）；`play.html` 255.4 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
 - 2026-12-26：B6 成就扩充：试炼大师与电容专家 —— 新增 `trial-master`（通关全部 6 张试炼）与 `capacitor-6`（单局充能 6 个电容格，`BALANCE.achievements.capacitorCharges = 6`），成就 8 → 10；`index.html` 回退 `0 / 10 已解锁`；单元测试 227 项（元数据 10 项 + 两项条件与 `applyRunResult` 联动）、E2E 中英文断言改为动态 `ACHIEVEMENTS.length`（23 项）；`play.html` 256.0 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
+- 2026-12-27：B7 种子分享链接 —— `ui/share.ts` 新增 `sharedSeedFromSearch` / `buildSeedLink`；标题页新增 `#btn-seed-link`「复制种子链接」（规范当前种子 / 空输入生成随机种子 / 非法提示），启动时读取 URL `?seed=` 自动填入并提示；`seed-note` 中英文与 `seed-share-row` 布局更新；单元测试 228 项、E2E 新增 URL 种子 / 复制链接用例（24 项）；`play.html` 258.0 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
+- 2026-12-27：A10 提示安全性修复 —— `hintForState(state)` 用真实规则 `applyAction` 预演静态首选首步（含敌人阶段），跳过会立即致死 / 被阻挡的走法、直接清层则采纳；静态首选存活即沿用（100 个生成局面与 6 张试炼行为不变）；首选致死或静态无解时按 `up / right / down / left / wait` 尝试备选（后继在剩余完整度内可静态求解且路线开头两步经真实规则预演可存活，`FALLBACK_LOOKAHEAD = 2`），可提示击破挡路敌人，无解残局返回空提示「没有找到安全的下一步」；单元测试 231 项（`tests/hint.test.ts` 新增 3 项）、E2E 新增哨兵残局提示用例（25 项）；`play.html` 258.5 KB（预算 3/3 通过）；无视觉变化未刷新截图；路线图登记后续候选 C9 / D10。
+- 2026-12-27：C9 交互细节修复 —— `App.clearTimers()` 经新增 `hideToast()` 同时清除 toast 定时器、归零计时并移除 `.show`（修复开局 / 返回标题后 toast 永久残留）；标题页帮助返回改走 `showTitle({ preserveSeed: true })` 保留已输入种子；`.board-hint` 改为 `width: max-content; max-width: 92%` 居中自动换行，390px 英文长提示不再被省略号截断；桌面 E2E 新增种子 / toast 用例、每日通关补充 toast 断言、移动端 E2E 新增英文长提示换行用例（共 27 项）；单元测试 231 项；`play.html` 258.7 KB（预算 3/3 通过）；未刷新截图（瞬态提示条不在既有截图内）。
+- 2026-12-27：D10 续玩快照校验补强 —— `normalizeRunState` 校验每日快照 `seed === seedForDay(dayKey)`；棋盘上同一 `linkId` 同时存在已按下压力板与仍关闭（`open !== true`）联动闸门时拒绝快照（未按板搭配初始开启闸门、按下且全开均合法）；`tests/resume.test.ts` 新增压力板 / 闸门一致性用例并扩展每日元数据断言（单元测试 232 项）、E2E 27 项；浏览器实测合法每日 / 压力板快照可续玩、篡改种子或按下压力板 + 关闭闸门快照被拒、控制台零报错；`play.html` 258.8 KB（预算 3/3 通过）；无界面变化未刷新截图。

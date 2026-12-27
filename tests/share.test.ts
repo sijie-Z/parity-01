@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildShareText, clearedFloors } from '../src/ui/share';
+import { buildSeedLink, buildShareText, clearedFloors, sharedSeedFromSearch } from '../src/ui/share';
 import { makeFloor, makeRun } from './helpers';
 
 const floor = makeFloor(['#SaE#'], { index: 3 });
@@ -102,6 +102,23 @@ describe('share helpers', () => {
     const withModules = makeRun(floor, { modules: ['greedy', 'buffer'] });
     expect(buildShareText(withModules)).toContain('模块：数据贪婪 · 缓冲核心');
     expect(buildShareText(makeRun(floor))).not.toContain('模块：');
+  });
+
+  it('parses shared seed query parameters and builds seed links', () => {
+    expect(sharedSeedFromSearch('')).toBeNull();
+    expect(sharedSeedFromSearch('?foo=bar')).toBeNull();
+    expect(sharedSeedFromSearch('?seed=')).toBeNull();
+    expect(sharedSeedFromSearch('?seed=not-valid!')).toBeNull();
+    expect(sharedSeedFromSearch('?seed=3f')).toBe('000003F');
+    expect(sharedSeedFromSearch('?seed=000003f')).toBe('000003F');
+    expect(sharedSeedFromSearch('?seed=0&x=1')).toBe('0000000');
+
+    expect(buildSeedLink('https://example.com/parity-01/', '000003F')).toBe(
+      'https://example.com/parity-01/?seed=000003F',
+    );
+    expect(buildSeedLink('https://example.com/parity-01/?seed=OLD&foo=1#frag', '000003F')).toBe(
+      'https://example.com/parity-01/?seed=000003F&foo=1',
+    );
   });
 
   it('builds a free-run summary with a live seed code and lost-run state', () => {

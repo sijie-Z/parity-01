@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { buildFloorFromMap } from '../src/core/floor-map';
+import { createRun } from '../src/core/rules';
 import { FIXED_TIME } from './helpers';
 
 test.describe('PARITY//01 mobile flows', () => {
@@ -80,6 +82,56 @@ test.describe('PARITY//01 mobile flows', () => {
       return next && board ? next.top < board.top : false;
     });
     expect(order).toBe(true);
+  });
+
+  test('wraps long English board hints instead of truncating at 390px', async ({ page }) => {
+    const floor = buildFloorFromMap(
+      ['#######', '#ES..a#', '#.###.#', '#.#...#', '#.#.#.#', '#...#.#', '#######'],
+      { label: 'mobile hint', index: 1 },
+    );
+    const state = {
+      ...createRun({ mode: 'free', seed: 123 }),
+      floor,
+      floorNumber: 1,
+      shardsAvailable: floor.shardsTotal,
+      motesAvailable: floor.motesTotal,
+    };
+    await page.addInitScript((snapshot) => {
+      window.localStorage.setItem('parity01.run.v1', JSON.stringify(snapshot));
+    }, state);
+    await page.goto('/');
+    await page.click('#lang-btn');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await page.locator('#btn-resume').tap();
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await page.locator('.dpad-left').tap();
+
+    const hint = page.locator('#board-hint');
+    await expect(hint).toHaveText('Exit is locked — collect every shard in this sector first');
+    await expect(hint).toHaveClass(/show/);
+    const metrics = await hint.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const wrap = el.closest('.board-wrap')?.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return {
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        height: rect.height,
+        lineHeight: Number.parseFloat(style.lineHeight),
+        whiteSpace: style.whiteSpace,
+        left: rect.left,
+        right: rect.right,
+        wrapLeft: wrap?.left ?? 0,
+        wrapRight: wrap?.right ?? 0,
+      };
+    });
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+    expect(metrics.height).toBeGreaterThan(metrics.lineHeight * 1.5);
+    expect(metrics.left).toBeGreaterThanOrEqual(metrics.wrapLeft - 1);
+    expect(metrics.right).toBeLessThanOrEqual(metrics.wrapRight + 1);
+    expect(metrics.whiteSpace).not.toBe('nowrap');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 
   test('shows the mobile result layout after exiting through the dialog', async ({ page }) => {

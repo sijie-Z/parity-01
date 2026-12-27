@@ -2,6 +2,134 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-27 · 发布 v0.8.0 — 种子分享链接、提示安全与交互打磨
+
+### 做了什么
+
+- **按路线图推荐顺序发版**：v0.8.0 迭代收集阶段已完成 B7 种子分享链接、A10 提示安全性修复、C9 交互细节修复、D10 续玩快照校验补强四项。从 `develop` 切 `release/v0.8.0`，`npm version 0.8.0 --no-git-tag-version` 升级 `package.json` / `package-lock.json`。
+- **CHANGELOG 分区**：把 `[Unreleased]` 中的 B7（Added）与 D10 / C9 / A10（Fixed）移入新的 `## [0.8.0] - 2026-12-27`，`[Unreleased]` 保持清空待下一轮。
+- **文档与版本同步**：`docs/ROADMAP.md` 的 v0.8.0 改为已发布章节并补汇总行（推荐顺序更新为 D6 仍阻塞 + 继续为下一版收集新迭代）；`docs/ARCHITECTURE.md` 适用版本 → v0.8.0（2026-12-27）；`CLAUDE.md` 版本行 → v0.8.0 并保留 v0.7.0 及更早摘要；`index.html` 标题页页脚 → `v0.8.0 · MIT License`；重新 `npm run build` 更新 `play.html`（258.8 KB，`dist/sw.js` 预缓存 hash `bdaacffbdd`）。
+- **发布流程**：`release/v0.8.0` → PR 到 `main`（merge commit）→ 在 `main` 打 `v0.8.0` 标签并推送（触发 Release 工作流与 GitHub Pages 部署）→ PR 把 `main` 回合并到 `develop`。
+
+### 为什么这样做
+
+- v0.8.0 四项迭代覆盖分享、提示安全、交互细节与快照健壮性，均为小而完整的体验 / 工程打磨；按用户「不断迭代打 tag 发新的 release」的要求，完成验证后及时发版，让 `main`、GitHub Release 附件、在线 Pages 与 `v0.8.0` 标签保持一致，同时清空 `Unreleased` 开启下一轮收集。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **232 项**单元测试全绿；覆盖率语句 94.57%、分支 90.56%、函数 96.95%、行 97.27%。
+- `npm run build && npm run size`：`play.html` 258.8 KB（gzip 70.5 KB，页脚 `v0.8.0 · MIT License`）；`dist/sw.js` 8 项预缓存（hash `bdaacffbdd`）；体积预算 3/3 通过——JS 159.7 / 49.5 KB（95% / 88%）、CSS 46.9 / 9.1 KB（84% / 76%）、单文件 258.8 / 70.5 KB（95% / 90%），累计 gzip 129.1 KB。
+- `npm run test:e2e`：**27 项**全部通过，对生产预览 4173 运行；Playwright 冒烟确认标题页页脚为 `v0.8.0 · MIT License` 且无横向溢出。
+- 发版后核对 GitHub Release 附件（`parity-01-v0.8.0.zip`）、Release / Pages 工作流状态、线上地址 `https://sijie-z.github.io/parity-01/` 的版本号与 manifest / sw 可访问性，并同步回合并到 `develop`。
+
+### 下一步
+
+- 路线图仅剩 D6（TypeScript 7，等待 `typescript-eslint` 支持）；`Unreleased` 已清空，继续为 v0.9.0 收集新迭代（玩法 / 体验 / 工程方向均可）。
+
+## 2026-12-27 · D10 续玩快照校验补强 — 每日种子绑定与联动闸门一致性
+
+### 做了什么
+
+- **每日种子绑定（`src/core/resume.ts`）**：`normalizeRunState` 在每日模式元数据校验中新增 `raw.seed === seedForDay(raw.dayKey)`；篡改种子或更换日期但未同步种子的每日快照会被拒绝，避免续玩时 `advanceFloor` 按快照种子生成后续楼层、而 `replayRun` 经 `createRun` 按 `dayKey` 的 `seedForDay` 重建产生分歧。
+- **压力板 / 联动闸门一致性（`src/core/resume.ts`）**：校验图块时收集已按下压力板（`pressed === true`）的 `linkId` 与仍关闭联动闸门（`open !== true`，含缺省 open）的 `linkId`；任一 `linkId` 同时出现在两个集合中即拒绝快照。正常规则踩下压力板会立即打开同编号全部闸门，而求解器把「有按下压力板」当成联动位开启、真实规则只在重新踩板时才打开闸门——损坏快照会让提示 / 求解器承诺实际无法通行的路线。未按下的压力板搭配初始开启的闸门（地图 `k / n`）仍合法；按下压力板且同编号闸门全部打开的快照正常接受。
+- **测试（`tests/resume.test.ts`）**：新增「rejects pressed plates whose linked shutters are still closed」——按下 link 1 / link 2 压力板但同编号仍有闭合闸门（含 `open: undefined`）返回 `null`，按下 link 1 且同编号闭合闸门改为 `open: true` 后接受，仅初始开启闸门（未按板）保持接受；扩展「enforces daily/free metadata rules」——种子 +1、换日但不换种子拒绝，换成 `seedForDay(otherDayKey)` 接受。
+
+### 为什么这样做
+
+- D10 是 C9 之后路线图推荐的下一项小迭代，也是 D8 续玩校验的收尾：两处都是正常游玩不会出现、但损坏 / 篡改快照会被接受的组合。每日种子不绑定会让续玩与回放走出不同地图；压力板按下 + 同编号闸门仍关闭会让 `solver.ts` 以 `startLinks` 把闸门当作可通过，从而让「提示下一步」给出真实规则下走不通的路线。
+- 校验只接受规则可达的不变量，不新增状态维度、不改规则与求解器；未按下的压力板搭配初始开启闸门（试炼地图里的 `k / n`）继续合法。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **232 项**单元测试全绿；覆盖率语句 94.57%、分支 90.56%、函数 96.95%、行 97.27%。
+- `npm run build && npm run size`：`play.html` 258.8 KB（gzip 70.5 KB）；`dist/sw.js` 8 项预缓存（hash `fac70be1c4`）；体积预算 3/3 通过——JS 159.7 / 49.5 KB（95% / 88%）、CSS 46.9 / 9.1 KB（84% / 76%）、单文件 258.8 / 70.5 KB（95% / 90%），累计 gzip 129.1 KB。
+- `npm run test:e2e`：**27 项**全部通过（1.3m）。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错、1280×800 无横向溢出）：合法每日快照（`dayKey` 2026-12-27 / `seed` 80685668）显示「继续上局」摘要「每日回路 · 扇区 01 / 06 · 得分 0」并可进入游戏；篡改种子的每日快照不显示继续卡片；合法压力板快照（已踩下 link 1 压力板、同编号闸门全开）显示「自由回路 · 扇区 01 · 得分 0」并可进入；强制把同编号闸门改回关闭的「按下压力板 + 关闭闸门」快照不显示继续卡片。无界面变化，未刷新截图。
+
+### 下一步
+
+- v0.8.0 已积累 B7 种子分享链接、A10 提示安全性修复、C9 交互细节修复、D10 续玩快照校验补强四项，下一步发布 v0.8.0。
+
+## 2026-12-27 · C9 交互细节修复 — toast 清除、标题种子保留与提示条换行
+
+### 做了什么
+
+- **toast 残留（`src/ui/app.ts`）**：新增 `hideToast()`——清除 `toastTimer`、归零计时并移除 `.show` 类；`clearTimers()` 改调 `hideToast()`。此前 `clearTimers()` 只 `clearTimeout` 不移除 `.show`，所以在标题页切换音效出现 toast 后 2.2 秒内开始对局，或结算页复制战绩后立刻返回标题 / 重玩，会让 toast 永久停留（直到下一次提示）。
+- **标题页帮助返回清空种子（`src/ui/app.ts`）**：`showTitle(options: { preserveSeed?: boolean } = {})` 仅在 `!options.preserveSeed` 时清空 `#seed-input`；`closeHelp()` 从标题页返回时调用 `showTitle({ preserveSeed: true })`，因此按钮返回、`Esc`、`?` / `H` 与品牌点击都会保留已输入种子；从游戏 / 结算 / 退出确认回到标题仍重置输入。
+- **窄屏英文提示截断（`src/styles.css`）**：`.board-hint` 移除 `overflow: hidden`、`white-space: nowrap`、`text-overflow: ellipsis`，改为 `width: max-content; max-width: 92%` 配合 `line-height: 1.45; text-align: center; overflow-wrap: break-word`，短提示保持单行，英文长提示在 390px 下居中折行且不超出棋盘框。
+- **测试**：桌面 E2E 新增「keeps typed seeds across help and clears stale toasts on navigation」（种子经按钮 / `H` 开关帮助后保留；切换音效的 toast 在开始每日回路后隐藏），每日通关用例在复制战绩并返回标题后补充 toast 隐藏断言；移动端 E2E 新增「wraps long English board hints instead of truncating at 390px」（预置出口锁定残局快照，英文 `Exit is locked — collect every shard in this sector first` 折成两行、`scrollWidth === clientWidth`、位于棋盘框内、页面无横向溢出）。
+
+### 为什么这样做
+
+- C9 是路线图对 A9 / B7 / C5 调研发现的三个交互细节的收尾，都是真实可复现的玩家可见问题：残留 toast 遮挡新界面、标题页辛苦输入的种子在看完帮助后凭空消失、英文玩家在 390px 手机上只能看到半句「Exit is locked — collect eve…」。
+- 三处都保持最小改动：`hideToast()` 让 `clearTimers()` 的语义名副其实；`showTitle` 的 `preserveSeed` 是可选参数，不影响其他入口的现有重置行为；提示条去掉截断并加双向约束（`max-content` + `max-width`）避免宽屏被压缩成多行、窄屏又溢出。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **231 项**单元测试全绿；覆盖率语句 94.54%、分支 90.51%、函数 96.95%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 258.7 KB（gzip 70.4 KB）；`dist/sw.js` 8 项预缓存（hash `02085cbc02`）；体积预算 3/3 通过——JS 159.6 / 49.4 KB（95% / 88%）、CSS 46.9 / 9.1 KB（84% / 76%）、单文件 258.7 / 70.4 KB（95% / 90%），累计 gzip 128.9 KB。
+- `npm run test:e2e`：**27 项**全部通过（59.4s），含两项新用例与每日通关用例的 toast 断言。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：1280×800 标题页输入 `abc123` → 打开 / 关闭帮助后输入框仍为 `abc123`；点击音效显示「音效已关闭」toast → 立即开始每日回路后 `.show` 移除，2.4 秒后仍隐藏；桌面英文长提示单行宽 336px（高 36.8px，位于棋盘框 195–757 内）；390×844 英文长提示折成两行（宽 319px、高 55.7px，行高 18.85px，位于棋盘框 16–374 内），`scrollWidth === clientWidth`，页面横向溢出差值 0；截图见 `.scratch/c9-help-desktop.png`、`.scratch/c9-hint-desktop-en.png`、`.scratch/c9-hint-mobile-en.png`。瞬态提示条不在既有 `docs/screenshots/` 截图中，未刷新截图。
+
+### 下一步
+
+- 路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；下一轮建议做 **D10 续玩快照校验补强**（每日种子绑定 `dayKey`、已按下压力板与联动闸门状态一致性），完成 v0.8.0 的下一项迭代后视规模发布 v0.8.0。
+
+## 2026-12-27 · A10 提示安全性修复 — 用真实规则预演首步，不再推荐致死走法
+
+### 做了什么
+
+- **核心（`src/core/hint.ts`）**：`hintForState(state)` 在静态求解器给出首选首步后，用真实规则 `applyAction(state, action)` 预演这一步（含敌人阶段、伤害与出口结算）：
+  - 预演被阻挡或直接 `gameOver` 的步骤被跳过；直接 `floorClear` 则采纳。
+  - 静态首选只要预演后仍存活就保持原行为（即便移动中的故障体让后继局面对静态模型无解，例如故障体站到了未收集的校验位上）。
+  - 静态首选致死或静态求解被敌人挡住时，按 `up / right / down / left / wait` 尝试其余动作：候选需预演后存活、后继局面在剩余完整度（`integrity - 1`）内仍可静态求解，并且该路线开头两步经真实规则预演可存活（`FALLBACK_LOOKAHEAD = 2`）才被采纳。
+  - 副产品：当敌人站在唯一通道上、静态求解器把敌人当作永久障碍而无解时，只要形态匹配能击破它，提示现在会建议击破（`#ShE#` → `right`）；对无解残局（只剩 1 点完整度、0 次翻转且静态路线会被哨兵射杀）返回空提示，界面显示「没有找到安全的下一步」而不是致死一步。
+- **测试（`tests/hint.test.ts`）**：新增 3 项——「never suggests a step that ends the run in the enemy phase」（静态路线第 7 步 `left` 会被哨兵射杀；第 6 步后的残局提示为空；逐步跟随提示 6 步保持存活并停在该残局）、「suggests breaking a blocking enemy when that reopens the route」、「keeps suggesting the final step into an unlocked exit」。
+- **E2E（`e2e/game.desktop.spec.ts`）**：新增「keeps the hint away from a lethal sentinel shot」——用 `buildFloorFromMap` 构造同一残局并预演 6 步后作为续玩快照写入 `localStorage`，从标题页「继续游戏」进入，点击 `#btn-hint` 断言显示「没有找到安全的下一步」（非 `is-info`；旧实现为致死的「提示：向左移动」），按 `ArrowUp` 后步数 7、完整度仍 1/4、仍在游戏页且未进入结算。
+- **文档**：同步 `CHANGELOG.md`、`README.md`（操作表提示行、测试与体积数字）、`docs/ARCHITECTURE.md`、`docs/ROADMAP.md` 与 `CLAUDE.md`；调研发现的界面小问题登记为路线图候选 C9 / D10。
+- **无界面 / 视觉变化**，未刷新 `docs/screenshots/`。
+
+### 为什么这样做
+
+- 两路并行调研（core / UI）复盘 A9 提示下一步时发现：`hintForState` 直接返回静态求解器 `solveFloor` 的首步，而静态求解器只把敌人当作固定障碍、不模拟哨兵射击与故障体移动。在 1 点完整度、0 次翻转的残局里，它会推荐走进哨兵射击线的一步并直接输掉本局，违背了 A9 文案「没有找到安全的下一步」与文档里「不会推荐致死路线」的承诺。
+- 先试过「用真实规则完整回放静态路线、通关才算安全」：实测 100 个生成局面（10 种子 × 1–10 层）有 59 个会被追踪的故障体挡住或打断，绝大多数楼层都变成无提示，过度保守，放弃；最终保留「静态首选只要首步不死就沿用」的对等性（100 个生成局面与 6 张试炼全部与旧行为一致），只在首选致死 / 静态无解时再搜索备选，并用两步前瞻过滤无意义的往返（否则无解残局会在上下两格之间反复提示）。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **231 项**单元测试全绿；覆盖率语句 94.54%、分支 90.51%、函数 96.95%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 258.5 KB（gzip 70.4 KB）；`dist/sw.js` 8 项预缓存（hash `3423fbdcb6`）；体积预算 3/3 通过——JS 159.5 / 49.4 KB（95% / 88%）、CSS 46.9 / 9.1 KB（84% / 76%）、单文件 258.5 / 70.4 KB（95% / 90%），累计 gzip 128.8 KB。
+- `npm run test:e2e`：**25 项**全部通过（47.9s），含新哨兵残局提示用例以及每日 6 层、试炼、回放、帮助、对比度、快捷键、PWA 离线、单文件离线、语言与移动端用例。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：预置残局续玩快照（完整度 1/4、步数 6、位置 (5,3)）→ 标题页显示「继续上局」（自由回路 · 扇区 01 · 得分 0）→ 进入后点 `#btn-hint` 显示「没有找到安全的下一步」（非 info 样式），按 `ArrowUp` 后步数 7、完整度仍 1/4、仍在游戏页；继续请求提示依次显示「提示：向下移动」→「没有找到安全的下一步」，全程未死亡（步数 8、完整度 1/4）。正常每日点击提示为「提示：向上移动」；英文为 `Hint: move up`；390×844 触屏为「提示下一步」→「提示：向上移动」；各视口无横向溢出（`scrollWidth` 差值 0）。
+
+### 下一步
+
+- 路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；下一轮建议做 **C9 交互细节修复**（toast 残留 / 标题帮助返回清空种子 / 窄屏英文提示截断）与 **D10 续玩校验补强**（每日种子绑定 `dayKey`、已按下压力板与联动闸门一致性），再继续收集 v0.8.0 新迭代。
+
+## 2026-12-27 · B7 种子分享链接 — `?seed=` 自动填入与「复制种子链接」
+
+### 做了什么
+
+- **纯函数（`src/ui/share.ts`）**：新增 `sharedSeedFromSearch(search)`——读取查询串中的 `seed` 参数，经 `parseSeedCode` 校验后返回规范化 7 位种子码（缺失 / 空 / 非法返回 `null`，大小写不敏感）；新增 `buildSeedLink(href, seedCode)`——用 `URL` / `URLSearchParams` 写入 `seed` 参数、覆盖旧值并保留其他查询参数、清除 hash。
+- **标题页（`index.html` / `styles.css` / `ui/app.ts`）**：自由回路卡片种子表单下方改为 `seed-share-row`：`seed-note` 文案更新为「输入好友分享的 1–7 位种子，或打开带 ?seed= 的链接，即可复现同一局地图。」（中英文同步）并新增 ghost 按钮 `#btn-seed-link`「复制种子链接 / Copy seed link」（`title.free.shareSeed` + `data-i18n-title="title.free.shareSeedTitle"`）。`App.handleSeedLink()`：输入为空时用 `randomSeed()` 生成 7 位种子码填入；非空时经 `parseSeedCode` 校验（非法提示 `toast.badSeed` 并聚焦输入框）并规范为 7 位码；随后 `buildSeedLink(window.location.href, code)` 交给 `copyText`，提示 `toast.seedLinkCopied` / `toast.copyFailed`。`App` 构造时调用 `applySharedSeed()` 读取当前 URL，命中有效 `?seed=` 时填入 `#seed-input` 并提示 `toast.seedLoaded`。
+- **文案**：新增 `title.free.shareSeed / shareSeedTitle`、`toast.seedLoaded / seedLinkCopied`（中英文）；`title.free.seedNote` 与 `index.html` 静态回退文本同步。
+- **测试**：`tests/share.test.ts` 新增「parses shared seed query parameters and builds seed links」——空串 / 无参数 / 空值 / 非法字符返回 `null`，`3f` / `000003f` 规范为 `000003F`，`0` 补为 `0000000`；`buildSeedLink` 保留其他参数、覆盖旧 seed 并去掉 hash。E2E 新增「loads a shared seed from the URL and copies seed links」——打开 `/?seed=000003f` 验证输入框为 `000003F` 与 toast 提示，点击开始自由回路后续玩快照 seed 为 123；回到干净标题页后空输入点击复制得到 7 位随机码与含 `?seed=` 的剪贴板内容，输入 `abc` 规范为对应 7 位码并复制，输入 `?!` 提示非法种子。
+
+### 为什么这样做
+
+- v0.8.0 首个迭代：自由回路已有种子输入框和「输入好友分享的种子」的提示，但没有生成或解析分享链接的能力。`?seed=CODE` 链接让「分享好友的图」真正一键可用（无需对方手动抄写 7 位码），同时不依赖后端、不改变核心规则与 RNG。
+- 链接解析放在 `ui/share.ts` 与现有分享/复制逻辑同处并保持纯函数可测；启动时只读取一次 URL（不覆盖 `showTitle()` 的清空逻辑），空输入生成随机种子让「复制种子链接」在任意时刻点都有意义。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **228 项**单元测试全绿；覆盖率语句 94.46%、分支 90.32%、函数 96.91%、行 97.22%。
+- `npm run build && npm run size`：`play.html` 258.0 KB（gzip 70.1 KB）；`dist/sw.js` 8 项预缓存（hash `cf7d9decaf`）；体积预算 3/3 通过——JS 158.9 / 49.1 KB（95% / 88%）、CSS 46.9 / 9.1 KB（84% / 76%）、单文件 258.0 / 70.1 KB（95% / 90%），累计 gzip 128.3 KB。
+- `npm run test:e2e`：**24 项**全部通过（1.3m），含新种子链接用例以及每日 6 层、试炼、回放、对比度、快捷键、提示、成就、PWA 离线、单文件离线、语言与移动端用例。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：1280×800 打开 `/?seed=3f` 后输入框为 `000003F`、toast 为「已载入分享的种子，点击『开始自由回路』复现同一局」、`seed-note` 与按钮文案/ title 正确；点击「复制种子链接」toast 变为「种子链接已复制」、剪贴板为 `http://127.0.0.1:4173/?seed=000003F`；清空输入后点击生成随机码 `0G2RMNX` 并复制对应链接；英文环境 `/?seed=abc` 填入 `0000ABC`、toast `Shared seed loaded — start a Free Run to replay it`、按钮 `Copy seed link`；390×844 输入框填入 `000003F`、种子说明两行换行且复制按钮独占一行；各视口无横向溢出（`scrollWidth` 差值 0）。已运行 `.scratch/screens.mjs` 刷新 `docs/screenshots/`。
+
+### 下一步
+
+- 路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；v0.8.0 已累积 B7 种子分享链接（1 项），继续收集下一项迭代。
+
 ## 2026-12-26 · 发布 v0.7.0 — 超频线圈、提示下一步与成就扩充
 
 ### 做了什么

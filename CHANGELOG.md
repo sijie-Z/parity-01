@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-27
+
+### Added
+
+- **种子分享链接（路线图 B7）**：`ui/share.ts` 新增 `sharedSeedFromSearch(search)`（读取 `?seed=` 并规范为 7 位种子码，缺失 / 非法返回 `null`）与 `buildSeedLink(href, seedCode)`（写入 `seed` 参数、保留其他查询参数并清除 hash）。标题页自由回路卡片新增「复制种子链接 / Copy seed link」按钮 `#btn-seed-link`：输入框有合法种子时规范为 7 位码并复制链接，为空时生成随机种子填入并复制，非法输入提示 `toast.badSeed`；启动时若 URL 带合法 `?seed=` 自动填入 `#seed-input` 并提示 `toast.seedLoaded`；`title.free.seedNote` 中英文与静态文本说明支持 `?seed=` 链接。`tests/share.test.ts` 新增解析 / 生成链接用例（单元测试共 **228 项**）；E2E 新增「loads a shared seed from the URL and copies seed links」（24 项）；`play.html` 258.0 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
+### Fixed
+
+- **续玩快照校验补强：每日种子绑定与压力板 / 联动闸门一致性（路线图 D10）**：`normalizeRunState` 对每日模式校验 `seed === seedForDay(dayKey)`（篡改种子或日期错配的每日快照被拒绝，避免续玩与回放的后续楼层生成分歧）；棋盘校验中若某 `linkId` 同时存在已按下压力板（`pressed === true`）与仍关闭的联动闸门（`open !== true`，含缺省）则拒绝快照（正常游玩踩板会立即开启同编号全部闸门，未按下的压力板搭配初始开启闸门仍合法）。`tests/resume.test.ts` 新增压力板 / 闸门一致性用例并扩展每日元数据断言（单元测试共 **232 项**）；E2E 27 项不变；`play.html` 258.8 KB（体积预算 3/3 通过）。
+- **交互细节修复：toast 残留、标题页帮助返回种子保留与窄屏英文提示换行（路线图 C9）**：`App.clearTimers()` 通过新增的 `hideToast()` 在清除定时器的同时移除 `.show` 类并归零计时，切换音效后立即开局或结算页复制战绩后返回标题 / 重玩不再留下永久 toast；标题页打开帮助再关闭改走 `showTitle({ preserveSeed: true })`，保留已输入的 `#seed-input`；`.board-hint` 移除 `nowrap` / 省略号截断，改为限制在棋盘框 92% 宽内居中自动换行，390px 下英文长提示完整可读。E2E 新增桌面「keeps typed seeds across help and clears stale toasts on navigation」与移动端「wraps long English board hints instead of truncating at 390px」（E2E 共 **27 项**）；`play.html` 258.7 KB（体积预算 3/3 通过）。
+- **提示下一步不再推荐会立即致死的走法（路线图 A10）**：`core/hint.ts` 的 `hintForState(state)` 会用真实规则 `applyAction` 预演静态求解器给出的首步（含敌人阶段、伤害与出口结算）：被阻挡或直接结束本局的步骤被跳过，直接清层则采纳；静态首选只要存活就保持原行为（即使移动中的敌人让后继局面对静态模型无解）。当静态首选致死或静态求解被敌人挡住时，按 `up / right / down / left / wait` 尝试其余动作，候选需预演后存活、后继局面在剩余完整度内仍可静态求解，且该路线开头两步经真实规则预演可存活（`FALLBACK_LOOKAHEAD = 2`）才被采纳——因此敌人挡在唯一通道且形态匹配时提示会建议击破，而 1 点完整度、0 次翻转的哨兵残局会返回「没有找到安全的下一步」而不是致死一步。`tests/hint.test.ts` 新增 3 项用例（单元测试共 **231 项**）；E2E 新增「keeps the hint away from a lethal sentinel shot」（25 项）；`play.html` 258.5 KB（体积预算 3/3 通过）。
+
 ## [0.7.0] - 2026-12-26
 
 ### Added
