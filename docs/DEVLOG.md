@@ -2,6 +2,31 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-28 · E7 标题页首屏主行动 CTA 与静态预览裸 HTML 回退
+
+### 做了什么
+
+- **首屏主行动（`index.html` / `styles.css` / `ui/app.ts`）**：标题页 hero 的说明文案下方新增 `.hero-actions`：主按钮 `#btn-hero-daily`「开始今日回路」与旁边的今日状态行 `#hero-streak`（连续天数）/ `#hero-best`（今日最佳）；`#btn-hero-daily` 与原有 `#btn-daily` 共用同一个 `startRun('daily')` 处理函数，`renderTitle()` 同步两者文案（今日已通关时都变为「再次挑战今日回路」）和状态；`#btn-hero-daily` 设 `min-height: 56px`、蓝色底边强调、桌面 1280×800 首屏可见，≤600px 全宽并单独显示状态行；规则 chip 内边距从 14px 收紧到 10px，1280 宽度下三条规则单行显示。
+- **源码入口静态预览回退（`index.html`）**：`file-redirect` 内联脚本增强——`file:` 继续直接 `location.replace('./play.html')`；http(s) 下在 `DOMContentLoaded` 检查 `script[src="/src/main.ts"]` 存在且 `script[src="/@vite/client"]` 不存在时同样跳到 `play.html`。这样源码入口被普通静态服务器 / 非 Vite 预览打开时不再显示没有 CSS/JS 的裸 HTML；Vite 开发服务器（注入 `/@vite/client`）与生产 `dist/index.html`（脚本已改为哈希资源，无 `/src/main.ts`）均不受影响。
+- **测试（`e2e/game.desktop.spec.ts`）**：标题页用例新增 `#btn-hero-daily` 可见 / 文案、`#hero-streak` 为 0、`#hero-best` 为 `--` 的断言，并点击 `#btn-hero-daily` 进入每日回路验证 `#game-mode` 为「每日回路」。
+- **文档**：同步 `CHANGELOG.md`、`docs/ROADMAP.md`（v0.9.0 新增 E7）、`docs/ARCHITECTURE.md`、`README.md`、`CLAUDE.md`；刷新 `docs/screenshots/`。
+
+### 为什么这样做
+
+- 用户反馈截图显示的是源码入口 `index.html` 在非 Vite 预览环境下的裸 HTML（默认按钮样式、`12月 19` 静态占位、无样式 / 无画布）；实际生产构建与 Vite 开发服务器一直是完整的印刷海报风界面。修复回退逻辑并确保 Browser 预览指向开发服务器，避免再次被误认为游戏界面坏掉。
+- 同时把标题页的主要行动提前到首屏：此前「开始今日回路」按钮位于每日卡片底部，在 1280×800 下需要滚动才能看到；新的 hero 主按钮 + 今日状态让玩家打开页面即可开局，并保持印刷海报风（墨色实心按钮 + 蓝色底边强调，不引入阴影 / 渐变 / 发光）。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **237 项**单元测试全绿；覆盖率语句 94.6%、分支 90.51%、函数 97%、行 97.31%。
+- `npm run build && npm run size`：`play.html` 264.8 KB（gzip 71.8 KB）；`dist/sw.js` 8 项预缓存（hash `3595006c02`）；体积预算 3/3 通过——JS 163.1 / 50.3 KB（97% / 90%）、CSS 47.8 / 9.3 KB（85% / 77%）、单文件 264.8 / 71.8 KB（97% / 92%），累计 gzip 131.4 KB。
+- `npm run test:e2e`：**27 项**全部通过（41.8s）。
+- 浏览器实测（Playwright 脚本，控制台零报错、无横向溢出）：普通静态 HTTP 服务器（4199）打开 `/index.html` 自动跳到 `/play.html`，背景为纸色 `rgb(234, 236, 228)`、演示画布 412×412、`#btn-hero-daily` 可见；Vite 开发服务器（5173）保持 `/` 不跳转，样式与 hero CTA 正常；1280×800 与 390×844 截图确认主按钮在首屏、手机端全宽显示；运行 `.scratch/screens.mjs` 刷新 `docs/screenshots/`。
+
+### 下一步
+
+- v0.9.0 已有 A11 相位镜与 E7 标题页主行动 / 预览修复；继续收集新迭代（例如相位镜主题试炼或新模块），再视规模发布 v0.9.0。
+
 ## 2026-12-28 · A11 新图块「相位镜」— 落点再翻转一次的形态节拍器
 
 ### 做了什么

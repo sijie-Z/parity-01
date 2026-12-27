@@ -6,6 +6,11 @@
 
 ### Added
 
+- **标题页首屏主行动 CTA（路线图 E7）**：标题页 hero 新增 `#btn-hero-daily`「开始今日回路」主按钮（与 `#btn-daily` 共用 `startRun('daily')` 逻辑，文案随今日是否已通关同步），旁边实时显示 `#hero-streak` 连续天数与 `#hero-best` 今日最佳；桌面 1280×800 首屏即可直接开局，≤600px 按钮全宽并单独显示状态行；规则 chip 收紧内边距后在 1280 宽度单行显示。E2E 标题页用例新增 hero CTA / 状态断言并点击进入每日回路（E2E 27 项）；`play.html` 264.8 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
+### Fixed
+
+- **源码入口 `index.html` 静态预览回退（路线图 E7）**：`file-redirect` 在 `file:` 或「存在 `/src/main.ts` 但缺少 Vite 的 `/@vite/client`」时自动跳转到同目录的单文件离线版 `play.html`，修复以静态预览 / 非 Vite 服务器打开源码入口时显示裸 HTML 的问题；Vite 开发服务器与生产 `dist/index.html` 不受影响。浏览器实测静态 HTTP 预览（4199）自动跳转且样式 / 画布正常，dev（5173）保持不跳转。
 - **新图块「相位镜」（路线图 A11）**：`TileType` 新增 `inverter`（地图 DSL 字符 `i`）。落入相位镜（或在其上原地翻转）时，先按行动后的形态完成落点结算，随后形态再翻转一次并产生 `inverted` 事件——踏上镜面的一步形态与行动前相同、镜面上的原地翻转被抵消，敌人阶段按翻转后的最终形态结算；`previewMove` 新增 `willInvert`。求解器同步更新落点 / 原地翻转后的形态位（不增加状态维度）；生成器第 3–6 层各放 1 面、第 7 层起 2 面（距起点 / 出口 ≥ 2、彼此间隔 ≥ 3，优先开放格）。渲染新增镜面图块、预览描边、「反相 / Mirror」浮字与 `invert` 音效；图例、帮助页与 NEXT 规则说明同步中英文；`--mirror` / `.glyph-mirror` 含高对比配色。`tests/rules.test.ts` 新增 3 项、`tests/solver.test.ts` 与 `tests/resume.test.ts` 各新增 1 项，并更新生成器 / 试炼 / 楼层预览 / 平衡模拟测试（单元测试共 **237 项**）；E2E 27 项全部通过；`npm run report` 基线更新为失血样本 8.9%、平均步数 15.0→29.2、平均翻转 0.0→1.4；`play.html` 263.2 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
 
 ## [0.8.0] - 2026-12-27

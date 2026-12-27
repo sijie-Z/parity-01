@@ -198,11 +198,13 @@ export class App {
       });
     }
 
-    byId<HTMLButtonElement>('btn-daily').addEventListener('click', () => {
+    const startDaily = (): void => {
       this.unlockAudio();
       this.sfx.play('click');
       this.startRun('daily');
-    });
+    };
+    byId<HTMLButtonElement>('btn-daily').addEventListener('click', startDaily);
+    byId<HTMLButtonElement>('btn-hero-daily').addEventListener('click', startDaily);
 
     byId<HTMLButtonElement>('btn-resume').addEventListener('click', () => {
       this.unlockAudio();
@@ -536,16 +538,20 @@ export class App {
 
     byId('daily-date-month').textContent = badge.month;
     byId('daily-date-day').textContent = badge.day;
-    byId('daily-streak').textContent = String(
-      activeStreak(progress.lastDailyDay, today, progress.dailyStreak),
-    );
+    const streak = activeStreak(progress.lastDailyDay, today, progress.dailyStreak);
+    byId('daily-streak').textContent = String(streak);
+    byId('hero-streak').textContent = String(streak);
 
     const todayBest = progress.dailyBest[today];
-    byId('daily-best').textContent = todayBest !== undefined ? formatScore(todayBest) : '--';
+    const bestText = todayBest !== undefined ? formatScore(todayBest) : '--';
+    byId('daily-best').textContent = bestText;
+    byId('hero-best').textContent = bestText;
 
     const doneToday = progress.lastDailyDay === today;
     byId('daily-state').hidden = !doneToday;
-    byId('btn-daily-label').textContent = t(lang, doneToday ? 'title.daily.again' : 'title.daily.start');
+    const dailyLabel = t(lang, doneToday ? 'title.daily.again' : 'title.daily.start');
+    byId('btn-daily-label').textContent = dailyLabel;
+    byId('btn-hero-daily-label').textContent = dailyLabel;
 
     byId('free-best').textContent = formatScore(progress.bestFree);
     byId('total-runs').textContent = String(progress.totalRuns);
