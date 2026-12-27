@@ -8,6 +8,10 @@
 
 - **种子分享链接（路线图 B7）**：`ui/share.ts` 新增 `sharedSeedFromSearch(search)`（读取 `?seed=` 并规范为 7 位种子码，缺失 / 非法返回 `null`）与 `buildSeedLink(href, seedCode)`（写入 `seed` 参数、保留其他查询参数并清除 hash）。标题页自由回路卡片新增「复制种子链接 / Copy seed link」按钮 `#btn-seed-link`：输入框有合法种子时规范为 7 位码并复制链接，为空时生成随机种子填入并复制，非法输入提示 `toast.badSeed`；启动时若 URL 带合法 `?seed=` 自动填入 `#seed-input` 并提示 `toast.seedLoaded`；`title.free.seedNote` 中英文与静态文本说明支持 `?seed=` 链接。`tests/share.test.ts` 新增解析 / 生成链接用例（单元测试共 **228 项**）；E2E 新增「loads a shared seed from the URL and copies seed links」（24 项）；`play.html` 258.0 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
 
+### Fixed
+
+- **提示下一步不再推荐会立即致死的走法（路线图 A10）**：`core/hint.ts` 的 `hintForState(state)` 会用真实规则 `applyAction` 预演静态求解器给出的首步（含敌人阶段、伤害与出口结算）：被阻挡或直接结束本局的步骤被跳过，直接清层则采纳；静态首选只要存活就保持原行为（即使移动中的敌人让后继局面对静态模型无解）。当静态首选致死或静态求解被敌人挡住时，按 `up / right / down / left / wait` 尝试其余动作，候选需预演后存活、后继局面在剩余完整度内仍可静态求解，且该路线开头两步经真实规则预演可存活（`FALLBACK_LOOKAHEAD = 2`）才被采纳——因此敌人挡在唯一通道且形态匹配时提示会建议击破，而 1 点完整度、0 次翻转的哨兵残局会返回「没有找到安全的下一步」而不是致死一步。`tests/hint.test.ts` 新增 3 项用例（单元测试共 **231 项**）；E2E 新增「keeps the hint away from a lethal sentinel shot」（25 项）；`play.html` 258.5 KB（体积预算 3/3 通过）。
+
 ## [0.7.0] - 2026-12-26
 
 ### Added

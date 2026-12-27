@@ -20,7 +20,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 ## 直接游玩（免安装）
 
-- **本地离线**：直接双击仓库根目录的 **`play.html`**；或下载 [最新 Release](https://github.com/sijie-Z/parity-01/releases/latest) 的 zip 解压后双击 `index.html`（或 `play.html`）。它是自包含的单文件构建（JS、CSS、图标全部内联，约 248 KB），不联网也能完整游玩，进度保存在浏览器 `localStorage`。
+- **本地离线**：直接双击仓库根目录的 **`play.html`**；或下载 [最新 Release](https://github.com/sijie-Z/parity-01/releases/latest) 的 zip 解压后双击 `index.html`（或 `play.html`）。它是自包含的单文件构建（JS、CSS、图标全部内联，约 258 KB），不联网也能完整游玩，进度保存在浏览器 `localStorage`。
 - **在线**：打开 <https://sijie-z.github.io/parity-01/>。
 - **安装到桌面 / 断网可用（PWA）**：线上构建提供 `manifest.webmanifest` 与 Service Worker（`sw.js`）。浏览器菜单或地址栏可「安装应用 / 添加到主屏幕」，以独立窗口运行；首次在线打开后会预缓存页面、清单与图标，之后断网刷新仍可打开并继续游玩。单文件 `play.html` 本身即可完全离线，不依赖 Service Worker。
 - **注意**：根目录的 `index.html` 是 Vite 开发入口（源码入口），直接双击时会自动跳转到 `play.html`；不要在未构建的情况下只复制 `index.html` 到别处。离线分发请用 `play.html`、`dist/` 或 Release 附件。
@@ -189,7 +189,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 | 键盘   | `↑` `↓` `←` `→` 或 `W` `A` `S` `D` 移动；`Space` / `.` / `E` 原地翻转；`Esc` 退出本局；`?` / `H` 打开或关闭帮助；`Enter` / `Space` 在清层面板继续；选择强化模块时用 `←` `→` + `Enter` 或数字键 `1` `2` `3` |
 | 触屏   | 在棋盘上滑动移动；点按棋盘或按「翻转」键原地翻转；也可使用屏幕方向键；清层后点按「选择强化模块」与模块卡片                                                                                                 |
 | 回放   | 结算页点「重放本局」或按 `R`；`←` `→` 上一步 / 下一步，`Home` / `End` 跳到首帧 / 末帧，`Space` 播放 / 暂停，`Enter` 或点按棋盘下一步，`Esc` 退出回放                                                       |
-| 提示   | 游戏侧栏「本局记录」卡片点击「提示下一步」：按当前盘面给出一个不会致死的下一步方向（显示在棋盘下方信息条）                                                                                                 |
+| 提示   | 游戏侧栏「本局记录」卡片点击「提示下一步」：按当前盘面给出一个可行的下一步（会用真实规则预演，含敌人阶段，不会推荐会立即致命的一步；敌人挡路且可击破时也会建议击破；显示在棋盘下方信息条）                 |
 | 结算页 | 「重放本局」逐步回看整局；「复制战绩」会把本局摘要（含评级与每层评价、已装配模块）复制到剪贴板                                                                                                             |
 
 设置、最高分、每日连胜与最佳成绩保存在浏览器 `localStorage`（键名 `parity01.save.v1`），进行中的一局保存在 `parity01.run.v1`，不经过任何服务器。
@@ -210,18 +210,18 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（228 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（231 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
 npm run build          # 类型检查 + 生产构建
 npm run size           # 构建体积预算检查（需先 build；可选 --budget <文件>）
-npm run test:e2e       # 24 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
+npm run test:e2e       # 25 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持 --seeds / --floors / --base-seed / --out）
 npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor / --raw）
 ```
 
-生产构建体积：常规资源 JS 约 152.0 KB（gzip 46.9 KB）+ CSS 约 45.9 KB（gzip 9.0 KB）；同一次构建内联出的单文件 `play.html` 约 248.4 KB（gzip 67.4 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
+生产构建体积：常规资源 JS 约 159.5 KB（gzip 49.4 KB）+ CSS 约 46.9 KB（gzip 9.1 KB）；同一次构建内联出的单文件 `play.html` 约 258.5 KB（gzip 70.4 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
 
 ### 平衡模拟报告
 

@@ -2,11 +2,12 @@ import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ACHIEVEMENTS } from '../src/core/achievements';
+import { buildFloorFromMap } from '../src/core/floor-map';
 import { formatModuleList } from '../src/core/modules';
 import { applyRunResult, defaultSave } from '../src/core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../src/core/rating';
 import { parseSeedCode, seedToCode } from '../src/core/rng';
-import { createRun } from '../src/core/rules';
+import { applyAction, createRun } from '../src/core/rules';
 import { TRIALS } from '../src/core/trials';
 import {
   buildDailyPlan,
@@ -395,6 +396,44 @@ test.describe('PARITY//01 desktop flows', () => {
     await hintButton.click();
     await expect(page.locator('#board-hint')).toHaveText('提示：向上移动');
     await expect(page.locator('#screen-game')).toBeVisible();
+  });
+
+  test('keeps the hint away from a lethal sentinel shot', async ({ page }) => {
+    const floor = buildFloorFromMap(
+      ['#######', '#S....#', '#.###.#', '#t..a.#', '#.###.#', '#....E#', '#######'],
+      { label: 'hint safety', index: 1 },
+    );
+    floor.player.integrity = 1;
+    floor.player.flips = 0;
+    let state = {
+      ...createRun({ mode: 'free', seed: 123 }),
+      floor,
+      floorNumber: 1,
+      shardsAvailable: floor.shardsTotal,
+      motesAvailable: floor.motesTotal,
+    };
+    // Six steps down the static route leave the seventh step (left) inside the sentinel's row,
+    // where the old hint sent the player; the real-rules rehearsal now refuses that dead end.
+    for (const action of ['right', 'right', 'right', 'right', 'down', 'down'] as const) {
+      state = applyAction(state, action).state;
+    }
+    expect(state.phase).toBe('playing');
+    await page.addInitScript((snapshot) => {
+      window.localStorage.setItem('parity01.run.v1', JSON.stringify(snapshot));
+    }, state);
+    await page.goto('/');
+    await page.click('#btn-resume');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#hud-integrity')).toHaveAttribute('aria-label', '完整度 1 / 4');
+    await page.click('#btn-hint');
+    await expect(page.locator('#board-hint')).toHaveText('没有找到安全的下一步');
+    await expect(page.locator('#board-hint')).not.toHaveClass(/is-info/);
+    // Stepping up instead of the static solver's lethal left keeps the run alive.
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('#hud-steps')).toHaveText('7');
+    await expect(page.locator('#hud-integrity')).toHaveAttribute('aria-label', '完整度 1 / 4');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#screen-result')).toBeHidden();
   });
 
   test('loads a shared seed from the URL and copies seed links', async ({ page }) => {
