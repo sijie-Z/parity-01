@@ -40,10 +40,10 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（228 项）
+npm test               # 仅单元测试（231 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（24 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（27 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
 npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor/--raw 或 --help）
 npm run size           # 构建体积预算检查（先 build；支持 --budget <文件> 或 --help）
@@ -126,3 +126,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-26：B6 成就扩充：试炼大师与电容专家 —— 新增 `trial-master`（通关全部 6 张试炼）与 `capacitor-6`（单局充能 6 个电容格，`BALANCE.achievements.capacitorCharges = 6`），成就 8 → 10；`index.html` 回退 `0 / 10 已解锁`；单元测试 227 项（元数据 10 项 + 两项条件与 `applyRunResult` 联动）、E2E 中英文断言改为动态 `ACHIEVEMENTS.length`（23 项）；`play.html` 256.0 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
 - 2026-12-27：B7 种子分享链接 —— `ui/share.ts` 新增 `sharedSeedFromSearch` / `buildSeedLink`；标题页新增 `#btn-seed-link`「复制种子链接」（规范当前种子 / 空输入生成随机种子 / 非法提示），启动时读取 URL `?seed=` 自动填入并提示；`seed-note` 中英文与 `seed-share-row` 布局更新；单元测试 228 项、E2E 新增 URL 种子 / 复制链接用例（24 项）；`play.html` 258.0 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
 - 2026-12-27：A10 提示安全性修复 —— `hintForState(state)` 用真实规则 `applyAction` 预演静态首选首步（含敌人阶段），跳过会立即致死 / 被阻挡的走法、直接清层则采纳；静态首选存活即沿用（100 个生成局面与 6 张试炼行为不变）；首选致死或静态无解时按 `up / right / down / left / wait` 尝试备选（后继在剩余完整度内可静态求解且路线开头两步经真实规则预演可存活，`FALLBACK_LOOKAHEAD = 2`），可提示击破挡路敌人，无解残局返回空提示「没有找到安全的下一步」；单元测试 231 项（`tests/hint.test.ts` 新增 3 项）、E2E 新增哨兵残局提示用例（25 项）；`play.html` 258.5 KB（预算 3/3 通过）；无视觉变化未刷新截图；路线图登记后续候选 C9 / D10。
+- 2026-12-27：C9 交互细节修复 —— `App.clearTimers()` 经新增 `hideToast()` 同时清除 toast 定时器、归零计时并移除 `.show`（修复开局 / 返回标题后 toast 永久残留）；标题页帮助返回改走 `showTitle({ preserveSeed: true })` 保留已输入种子；`.board-hint` 改为 `width: max-content; max-width: 92%` 居中自动换行，390px 英文长提示不再被省略号截断；桌面 E2E 新增种子 / toast 用例、每日通关补充 toast 断言、移动端 E2E 新增英文长提示换行用例（共 27 项）；单元测试 231 项；`play.html` 258.7 KB（预算 3/3 通过）；未刷新截图（瞬态提示条不在既有截图内）。

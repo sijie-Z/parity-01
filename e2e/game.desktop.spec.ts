@@ -352,6 +352,7 @@ test.describe('PARITY//01 desktop flows', () => {
 
     await page.click('#btn-back');
     await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#toast')).not.toHaveClass(/show/);
     await expect(page.locator('#daily-streak')).toHaveText('1');
     await expect(page.locator('#daily-best')).toHaveText(expectedScore);
     await expect(page.locator('#daily-state')).toBeVisible();
@@ -797,6 +798,28 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#game-mode')).toHaveText('自由回路');
     await expect(page.locator('#hud-score')).toHaveText('0');
     expect(firstBest).toBeGreaterThan(0);
+  });
+
+  test('keeps typed seeds across help and clears stale toasts on navigation', async ({ page }) => {
+    await page.goto('/');
+    await page.fill('#seed-input', 'abc123');
+    await page.click('#help-btn');
+    await expect(page.locator('#screen-help')).toBeVisible();
+    await page.click('#help-back-btn');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#seed-input')).toHaveValue('abc123');
+
+    await page.keyboard.press('KeyH');
+    await expect(page.locator('#screen-help')).toBeVisible();
+    await page.keyboard.press('KeyH');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#seed-input')).toHaveValue('abc123');
+
+    await page.click('#sound-btn');
+    await expect(page.locator('#toast')).toHaveClass(/show/);
+    await page.click('#btn-daily');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#toast')).not.toHaveClass(/show/);
   });
 
   test('help screen keeps run state when opened from a game', async ({ page }) => {

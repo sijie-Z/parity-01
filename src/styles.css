@@ -1558,9 +1558,9 @@ body.is-scrolled .topbar {
   bottom: 14px;
   left: 50%;
   z-index: 4;
+  width: max-content;
   max-width: 92%;
   padding: 8px 12px;
-  overflow: hidden;
   border: 1.5px solid var(--ink);
   border-left: 6px solid var(--danger);
   border-radius: var(--radius);
@@ -1569,8 +1569,9 @@ body.is-scrolled .topbar {
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.45;
+  text-align: center;
+  overflow-wrap: break-word;
   pointer-events: none;
   opacity: 0;
   transform: translate(-50%, 6px);
