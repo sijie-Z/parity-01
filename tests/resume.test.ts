@@ -241,6 +241,17 @@ describe('resume save validation', () => {
     expect(normalizeRunState({ ...legacy, bufferUsed: false })!.bufferUsed).toBe(0);
   });
 
+  it('accepts phase mirror tiles and rejects items placed on them', () => {
+    const base = roundTrip(
+      makeRun(makeFloor(['#######', '#Si..E#', '#..a..#', '#.....#', '#######'])),
+    ) as RunState;
+    expect(normalizeRunState(base)).toEqual(base);
+
+    const withItemOnMirror = roundTrip(base) as RunState;
+    withItemOnMirror.floor.items[0]!.pos = { x: 2, y: 1 };
+    expect(normalizeRunState(withItemOnMirror)).toBeNull();
+  });
+
   it('rejects malformed floors, tiles, players, enemies, items, and exits', () => {
     const base = roundTrip(midRun('free'));
     const floor = base.floor;

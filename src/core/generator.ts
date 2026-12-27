@@ -13,6 +13,7 @@ export interface FloorParams {
   capacitors: number;
   portals: number;
   plates: number;
+  inverters: number;
   motes: number;
   shards: number;
   enemies: number;
@@ -30,6 +31,7 @@ export function floorParams(floorNumber: number): FloorParams {
     capacitors: Math.min(5, 1 + Math.ceil(floorNumber / 2)),
     portals: floorNumber <= 1 ? 0 : floorNumber <= 5 ? 1 : 2,
     plates: floorNumber <= 2 ? 0 : floorNumber <= 5 ? 1 : 2,
+    inverters: floorNumber <= 2 ? 0 : floorNumber <= 6 ? 1 : 2,
     motes: Math.min(8, 2 + floorNumber),
     shards: floorNumber <= 1 ? 1 : floorNumber <= 3 ? 2 : 3,
     enemies: floorNumber <= 1 ? 0 : Math.min(7, Math.ceil(floorNumber / 2)),
@@ -300,7 +302,29 @@ function tryGenerate(rng: Rng, floorNumber: number): FloorState | null {
     }
   }
 
-  // 9. Shards: spread across anchors (start, exit, other shards).
+  // 9. Phase mirrors (floor 3+): landing on one reverses this step's parity flip.
+  const placedMirrors: Pos[] = [];
+  for (let i = 0; i < params.inverters; i += 1) {
+    const candidates = reachable.filter((c) => {
+      const cell = k(c.x, c.y);
+      return (
+        at(c.x, c.y).type === 'floor' &&
+        !used.has(cell) &&
+        dist[cell]! >= 2 &&
+        manhattan(c, start) >= 2 &&
+        manhattan(c, exit) >= 2 &&
+        placedMirrors.every((p) => manhattan(p, c) >= 3)
+      );
+    });
+    if (candidates.length === 0) return null;
+    const openCandidates = candidates.filter((c) => wallNeighbors(c.x, c.y) <= 1);
+    const chosen = clonePos(rng.pick(openCandidates.length > 0 ? openCandidates : candidates));
+    at(chosen.x, chosen.y).type = 'inverter';
+    used.add(k(chosen.x, chosen.y));
+    placedMirrors.push(chosen);
+  }
+
+  // 10. Shards: spread across anchors (start, exit, other shards).
   const items: Item[] = [];
   let nextItemId = 1;
   const shardPositions: Pos[] = [];
@@ -325,7 +349,7 @@ function tryGenerate(rng: Rng, floorNumber: number): FloorState | null {
     nextItemId += 1;
   }
 
-  // 10. Motes (optional score pickups).
+  // 11. Motes (optional score pickups).
   for (let i = 0; i < params.motes; i += 1) {
     const candidates = reachable.filter((c) => {
       const cellIndex = k(c.x, c.y);
@@ -338,7 +362,7 @@ function tryGenerate(rng: Rng, floorNumber: number): FloorState | null {
     nextItemId += 1;
   }
 
-  // 11. Glitches, far enough from the start and from each other.
+  // 12. Glitches, far enough from the start and from each other.
   const enemies: Enemy[] = [];
   const startParity = randomParity(rng);
   for (let i = 0; i < params.enemies; i += 1) {
@@ -361,7 +385,7 @@ function tryGenerate(rng: Rng, floorNumber: number): FloorState | null {
     used.add(k(chosen.x, chosen.y));
   }
 
-  // 12. Sentinels: stationary line-of-sight turrets from floor 4 onward.
+  // 13. Sentinels: stationary line-of-sight turrets from floor 4 onward.
   const sentinelParity = randomParity(rng);
   for (let i = 0; i < params.sentinels; i += 1) {
     const pickCandidates = (minDist: number): Pos[] =>
@@ -383,7 +407,7 @@ function tryGenerate(rng: Rng, floorNumber: number): FloorState | null {
     used.add(k(chosen.x, chosen.y));
   }
 
-  // 13. Splitters: stationary enemies that split into two opposite-parity glitches when defeated (floor 7+).
+  // 14. Splitters: stationary enemies that split into two opposite-parity glitches when defeated (floor 7+).
   const splitterParity = randomParity(rng);
   for (let i = 0; i < params.splitters; i += 1) {
     const pickCandidates = (minDist: number): Pos[] =>

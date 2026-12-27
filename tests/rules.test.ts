@@ -919,6 +919,58 @@ describe('phase portals', () => {
   });
 });
 
+describe('phase mirrors', () => {
+  it('cancels the parity flip on landing and exposes willInvert in previews', () => {
+    const floor = makeFloor(['#######', '#Si1.E#', '#a....#', '#.....#', '#######']);
+    const state = makeRun(floor);
+    const preview = previewMove(floor, 'right');
+    expect(preview).toMatchObject({ valid: true, parity: 1, willInvert: true });
+
+    const landed = applyAction(state, 'right');
+    expect(landed.state.floor.player.pos).toEqual({ x: 2, y: 1 });
+    expect(landed.state.floor.player.parity).toBe(0);
+    expect(landed.events).toContainEqual({ type: 'inverted', pos: { x: 2, y: 1 }, parity: 0 });
+
+    // With the flip mirrored away, the next landing parity is 1 and the gate-1 corridor opens.
+    const through = applyAction(landed.state, 'right');
+    expect(through.state.floor.player.pos).toEqual({ x: 3, y: 1 });
+    expect(through.state.floor.player.parity).toBe(1);
+
+    const plain = makeFloor(['#######', '#S.1.E#', '#a....#', '#.....#', '#######']);
+    const plainStep = applyAction(makeRun(plain), 'right');
+    expect(plainStep.state.floor.player.parity).toBe(1);
+    const blocked = applyAction(plainStep.state, 'right');
+    expect(blocked.events[0]).toMatchObject({ type: 'blocked', reason: 'gate', dir: 'right' });
+  });
+
+  it('cancels in-place flips on a mirror while still spending a flip', () => {
+    const floor = makeFloor(['#######', '#Si.E.#', '#.....#', '#.....#', '#######']);
+    const landed = applyAction(makeRun(floor), 'right').state;
+    expect(landed.floor.player.parity).toBe(0);
+
+    const waited = applyAction(landed, 'wait');
+    expect(waited.state.floor.player.parity).toBe(0);
+    expect(waited.state.floor.player.flips).toBe(BALANCE.startFlips - 1);
+    expect(waited.state.steps).toBe(2);
+    expect(waited.events).toContainEqual({ type: 'wait', parity: 1 });
+    expect(waited.events).toContainEqual({ type: 'inverted', pos: { x: 2, y: 1 }, parity: 0 });
+  });
+
+  it('resolves the enemy phase with the post-mirror parity', () => {
+    const floor = makeFloor(['#######', '#Si..s#', '#a....#', '#.....#', '#######']);
+    const result = applyAction(makeRun(floor), 'right');
+    expect(result.state.floor.player.parity).toBe(0);
+    expect(result.state.floor.player.integrity).toBe(BALANCE.startIntegrity - 1);
+    expect(result.events).toContainEqual({
+      type: 'hurt',
+      pos: { x: 2, y: 1 },
+      amount: 1,
+      source: 'sentinel',
+      remaining: BALANCE.startIntegrity - 1,
+    });
+  });
+});
+
 describe('pressure plates and linked shutters', () => {
   it('blocks movement and sight through a closed shutter', () => {
     const floor = makeFloor(['######', '#SK.E#', '######']);

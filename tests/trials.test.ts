@@ -125,14 +125,14 @@ describe('trial definitions and floors', () => {
   it('parses every supported map glyph and rejects malformed maps', () => {
     const trial: TrialDef = {
       ...TRIALS[0]!,
-      map: ['###########', '#SghstpqmE#', '#01xycd45.#', '#LMKNkn.a.#', '###########'],
+      map: ['############', '#SghstpqmiE#', '#01xycd45..#', '#LMKNkn.a..#', '############'],
     };
     const floor = buildTrialFloor(trial);
     const tileAt = (x: number, y: number) => floor.tiles[y * floor.width + x]!;
-    expect(floor.width).toBe(11);
+    expect(floor.width).toBe(12);
     expect(floor.height).toBe(5);
     expect(floor.player.pos).toEqual({ x: 1, y: 1 });
-    expect(floor.exit).toEqual({ x: 9, y: 1 });
+    expect(floor.exit).toEqual({ x: 10, y: 1 });
     expect(floor.enemies.map((enemy) => `${enemy.kind}:${enemy.parity}`)).toEqual([
       'glitch:0',
       'glitch:1',
@@ -153,6 +153,7 @@ describe('trial definitions and floors', () => {
     expect(tileAt(6, 2)).toEqual({ type: 'capacitor', parity: 1, spent: false });
     expect(tileAt(7, 2)).toEqual({ type: 'portal', role: 'entry', pairId: 2, parity: 0 });
     expect(tileAt(8, 2)).toEqual({ type: 'portal', role: 'exit', pairId: 2 });
+    expect(tileAt(9, 1)).toEqual({ type: 'inverter' });
     expect(tileAt(1, 3)).toEqual({ type: 'plate', linkId: 1, pressed: false });
     expect(tileAt(2, 3)).toEqual({ type: 'plate', linkId: 2, pressed: false });
     expect(tileAt(3, 3)).toEqual({ type: 'shutter', linkId: 1, open: false });

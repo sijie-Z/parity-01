@@ -2,6 +2,34 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-28 · A11 新图块「相位镜」— 落点再翻转一次的形态节拍器
+
+### 做了什么
+
+- **核心规则（`src/core/types.ts` / `rules.ts` / `floor-map.ts` / `resume.ts`）**：`TileType` 新增 `inverter`，ASCII 地图 DSL 新增字符 `i`。落入相位镜（或在其上原地翻转）时，先按行动后的形态完成落点结算，随后 `player.parity` 再翻转一次并产生 `inverted` 事件（`pos`、最终 `parity`）——因此踏上镜面的一步形态与行动前保持不变、在镜面上的原地翻转会被抵消（仍消耗翻转次数）；敌人阶段与后续行动使用翻转后的最终形态。`previewMove` 新增 `willInvert`；`normalizeRunState` 允许 `inverter` 图块，物品仍只能位于 `floor` 格。
+- **求解器与生成器（`src/core/solver.ts` / `generator.ts` / `simulate.ts`）**：求解器在移动 / 原地翻转的落点计算后再翻转一次形态位（只更新已跟踪的 parity，不增加状态维度）；生成器新增 `params.inverters`（第 1–2 层 0、第 3–6 层 1、第 7 层起 2），在距起点 / 出口 ≥ 2、彼此间隔 ≥ 3 的未占用地面中优先选开放格（`wallNeighbors ≤ 1`）放置；平衡模拟与 `npm run report` 新增「相位镜」列。
+- **渲染与音效（`src/render/theme.ts` / `renderer.ts` / `audio/sfx.ts`）**：新增镜面色 `COLORS.mirror`（`#f78be0`）；`drawMirror` 绘制切角镜框 + 虚线镜轴 + 上下对向交换箭头；`preview.willInvert` 以镜面色描边下一步；`inverted` 事件播放扩散环、粒子与「反相 / Mirror」浮字并触发新增的 `invert` 双音镜像音效。
+- **界面与文档（`index.html` / `styles.css` / `strings.ts`）**：侧栏图例与帮助页「棋盘上的东西」新增相位镜条目（中英文标题 / 说明），NEXT 规则说明补充「落入相位镜后形态还会再翻转一次」；新增 `--mirror` / `--mirror-rgb`（含 `body.high-contrast` 与 `prefers-contrast: more`）与 `.glyph-mirror` 样式；`renderFloorView` 图例 / 统计新增 `i` 相位镜。
+- **测试**：`tests/rules.test.ts` 新增 3 项（落点取消翻转 + 预览 `willInvert` + 下一步过闸门 1、镜面原地翻转抵消但仍耗次数、哨兵按镜后形态结算）；`tests/solver.test.ts` 新增「相位镜替代翻转过闸门并用真实规则回放清层」；`tests/resume.test.ts` 新增镜面快照往返与物品不可压镜面；`tests/trials.test.ts` 全字符地图补 `i`；生成器 / 平衡模拟 / 楼层预览 / 全局计数测试更新（单元测试 232 → 237 项），`tests/strings.test.ts` 补 `fx.mirror` 断言。
+- **文档**：同步 `CHANGELOG.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/ROADMAP.md`（新开 v0.9.0 迭代段）、`CLAUDE.md`；刷新 `docs/screenshots/`（`title` / `gameplay` / `mobile-title` / `mobile-game`）。
+
+### 为什么这样做
+
+- v0.9.0 的首项迭代，给核心的「行动即翻转」加一个不靠新增按钮、而是改变路线节奏的图块：相位镜不消耗翻转次数、也不直接得分，但能让玩家把后续落点的 0 / 1 节拍整体错开一格——绕路踩镜 vs 花翻转/完整度硬闯，提供新的路线取舍，并且与闸门、干扰区、电容格、敌人形态天然组合。
+- 规则保持纯状态机：镜面只做「落点结算后再翻一次 + 一个事件」，不引入额外状态维度，求解器与回放天然支持；生成器优先把镜面放在开放格，避免堵死单线走廊导致可解率下降——实测 30 种子 × 6 层仍 100% 可解、0 兜底。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **237 项**单元测试全绿；覆盖率语句 94.6%、分支 90.51%、函数 97%、行 97.31%。
+- `npm run build && npm run size`：`play.html` 263.2 KB（gzip 71.6 KB）；`dist/sw.js` 8 项预缓存（hash `bd6fa95188`）；体积预算 3/3 通过——JS 162.9 / 50.3 KB（97% / 90%）、CSS 47.2 / 9.2 KB（84% / 76%）、单文件 263.2 / 71.6 KB（97% / 92%），累计 gzip 131.0 KB。
+- `npm run test:e2e`：**27 项**全部通过（37.7s），每日 6 层（第 3–6 层现含相位镜）由真实键盘规划通关。
+- `npm run floor -- --seed 123 --floor 4`：生成图含 `i` 相位镜（第 5 行 `#dmix.0..m#`），图例 / 统计 / 可解性输出正常；`npm run report`：30 种子 × 6 层可解率 100%、兜底 0、失血样本 8.9%、平均步数 15.0→29.2、平均翻转 0.0→1.4、平均失血 0.00→0.23。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错、无横向溢出）：预置 7×7 相位镜演示快照，1280×800 走上 `(2,1)` 相位镜后「当前」仍为 0、下一次落点 1、步数 1、翻转仍 3，再向右通过闸门 1 后当前变为 1；390×844 触屏同样保持 0 且步数 1；中英文图例 / 帮助页相位镜条目与 `⇄` 图标正常、`反相` 浮字与镜面色描边可见；已运行 `.scratch/screens.mjs` 刷新截图。
+
+### 下一步
+
+- v0.9.0 已开始（当前 A11 相位镜）；继续收集新迭代，例如围绕相位镜的专门试炼或新模块 / 体验打磨，再视规模发布 v0.9.0；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞。
+
 ## 2026-12-27 · 发布 v0.8.0 — 种子分享链接、提示安全与交互打磨
 
 ### 做了什么

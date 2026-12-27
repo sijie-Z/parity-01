@@ -124,6 +124,9 @@ export function makeFloor(rows: string[], options: FloorOptions = {}): FloorStat
         case 'n':
           tiles[cell] = { type: 'shutter', linkId: 2, open: true };
           break;
+        case 'i':
+          tiles[cell] = { type: 'inverter' };
+          break;
         case '2':
           tiles[cell] = { type: 'portal', role: 'entry', pairId: 1, parity: 0 };
           break;

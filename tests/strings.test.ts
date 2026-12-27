@@ -73,6 +73,8 @@ describe('i18n strings', () => {
       '完整度 +2/2 · 数据核 +1/1 · 步数 +0/1（≤154 步）',
     );
     expect(t('en', 'fx.split')).toBe('Split');
+    expect(t('zh', 'fx.mirror')).toBe('反相');
+    expect(t('en', 'fx.mirror')).toBe('Mirror');
     expect(t('zh', 'fx.exit')).toBe('出口');
     expect(t('en', 'fx.exit')).toBe('EXIT');
     expect(t('zh', 'fx.lock')).toBe('锁定');

@@ -157,6 +157,26 @@ describe('solver', () => {
     }
   });
 
+  it('uses a phase mirror when the gate sequence would otherwise need a flip', () => {
+    const mirrored = makeFloor(['#######', '#Si1aE#', '#######'], { flips: 0 });
+    const solved = solveFloor(mirrored, 0);
+    expect(solved.solved).toBe(true);
+    expect(solved.path).not.toContain('wait');
+    let state = createRun({ mode: 'free', seed: 123 });
+    state = {
+      ...state,
+      floor: mirrored,
+      floorNumber: 1,
+      shardsAvailable: mirrored.shardsTotal,
+      motesAvailable: mirrored.motesTotal,
+    };
+    for (const action of solved.path) state = applyAction(state, action).state;
+    expect(state.phase).toBe('floorClear');
+
+    const plain = makeFloor(['#######', '#S.1aE#', '#######'], { flips: 0 });
+    expect(solveFloor(plain, 0).solved).toBe(false);
+  });
+
   it('respects shutters that start open or plates that start pressed', () => {
     const openShutter = makeFloor(['#######', '#S.k.E#', '#######']);
     const openResult = solveFloor(openShutter, 0);
