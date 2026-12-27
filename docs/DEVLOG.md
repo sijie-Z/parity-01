@@ -2,6 +2,31 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-27 · C9 交互细节修复 — toast 清除、标题种子保留与提示条换行
+
+### 做了什么
+
+- **toast 残留（`src/ui/app.ts`）**：新增 `hideToast()`——清除 `toastTimer`、归零计时并移除 `.show` 类；`clearTimers()` 改调 `hideToast()`。此前 `clearTimers()` 只 `clearTimeout` 不移除 `.show`，所以在标题页切换音效出现 toast 后 2.2 秒内开始对局，或结算页复制战绩后立刻返回标题 / 重玩，会让 toast 永久停留（直到下一次提示）。
+- **标题页帮助返回清空种子（`src/ui/app.ts`）**：`showTitle(options: { preserveSeed?: boolean } = {})` 仅在 `!options.preserveSeed` 时清空 `#seed-input`；`closeHelp()` 从标题页返回时调用 `showTitle({ preserveSeed: true })`，因此按钮返回、`Esc`、`?` / `H` 与品牌点击都会保留已输入种子；从游戏 / 结算 / 退出确认回到标题仍重置输入。
+- **窄屏英文提示截断（`src/styles.css`）**：`.board-hint` 移除 `overflow: hidden`、`white-space: nowrap`、`text-overflow: ellipsis`，改为 `width: max-content; max-width: 92%` 配合 `line-height: 1.45; text-align: center; overflow-wrap: break-word`，短提示保持单行，英文长提示在 390px 下居中折行且不超出棋盘框。
+- **测试**：桌面 E2E 新增「keeps typed seeds across help and clears stale toasts on navigation」（种子经按钮 / `H` 开关帮助后保留；切换音效的 toast 在开始每日回路后隐藏），每日通关用例在复制战绩并返回标题后补充 toast 隐藏断言；移动端 E2E 新增「wraps long English board hints instead of truncating at 390px」（预置出口锁定残局快照，英文 `Exit is locked — collect every shard in this sector first` 折成两行、`scrollWidth === clientWidth`、位于棋盘框内、页面无横向溢出）。
+
+### 为什么这样做
+
+- C9 是路线图对 A9 / B7 / C5 调研发现的三个交互细节的收尾，都是真实可复现的玩家可见问题：残留 toast 遮挡新界面、标题页辛苦输入的种子在看完帮助后凭空消失、英文玩家在 390px 手机上只能看到半句「Exit is locked — collect eve…」。
+- 三处都保持最小改动：`hideToast()` 让 `clearTimers()` 的语义名副其实；`showTitle` 的 `preserveSeed` 是可选参数，不影响其他入口的现有重置行为；提示条去掉截断并加双向约束（`max-content` + `max-width`）避免宽屏被压缩成多行、窄屏又溢出。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **231 项**单元测试全绿；覆盖率语句 94.54%、分支 90.51%、函数 96.95%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 258.7 KB（gzip 70.4 KB）；`dist/sw.js` 8 项预缓存（hash `02085cbc02`）；体积预算 3/3 通过——JS 159.6 / 49.4 KB（95% / 88%）、CSS 46.9 / 9.1 KB（84% / 76%）、单文件 258.7 / 70.4 KB（95% / 90%），累计 gzip 128.9 KB。
+- `npm run test:e2e`：**27 项**全部通过（59.4s），含两项新用例与每日通关用例的 toast 断言。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：1280×800 标题页输入 `abc123` → 打开 / 关闭帮助后输入框仍为 `abc123`；点击音效显示「音效已关闭」toast → 立即开始每日回路后 `.show` 移除，2.4 秒后仍隐藏；桌面英文长提示单行宽 336px（高 36.8px，位于棋盘框 195–757 内）；390×844 英文长提示折成两行（宽 319px、高 55.7px，行高 18.85px，位于棋盘框 16–374 内），`scrollWidth === clientWidth`，页面横向溢出差值 0；截图见 `.scratch/c9-help-desktop.png`、`.scratch/c9-hint-desktop-en.png`、`.scratch/c9-hint-mobile-en.png`。瞬态提示条不在既有 `docs/screenshots/` 截图中，未刷新截图。
+
+### 下一步
+
+- 路线图推荐顺序：D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；下一轮建议做 **D10 续玩快照校验补强**（每日种子绑定 `dayKey`、已按下压力板与联动闸门状态一致性），完成 v0.8.0 的下一项迭代后视规模发布 v0.8.0。
+
 ## 2026-12-27 · A10 提示安全性修复 — 用真实规则预演首步，不再推荐致死走法
 
 ### 做了什么

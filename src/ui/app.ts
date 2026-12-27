@@ -344,7 +344,7 @@ export class App {
     } else if (origin === 'result' && this.state) {
       this.showResult();
     } else {
-      this.showTitle();
+      this.showTitle({ preserveSeed: true });
     }
   }
 
@@ -1625,7 +1625,7 @@ export class App {
     this.confirmDialog.showModal();
   }
 
-  private showTitle(): void {
+  private showTitle(options: { preserveSeed?: boolean } = {}): void {
     this.clearTimers();
     this.stopReplay();
     this.state = null;
@@ -1639,7 +1639,7 @@ export class App {
     this.hideClearOverlay();
     this.hideHint();
     this.clearHurt();
-    byId<HTMLInputElement>('seed-input').value = '';
+    if (!options.preserveSeed) byId<HTMLInputElement>('seed-input').value = '';
     this.renderTitle();
     this.showScreen('title');
     this.startPreview();
@@ -1693,6 +1693,12 @@ export class App {
     this.toastTimer = window.setTimeout(() => this.toast.classList.remove('show'), 2200);
   }
 
+  private hideToast(): void {
+    window.clearTimeout(this.toastTimer);
+    this.toastTimer = 0;
+    this.toast.classList.remove('show');
+  }
+
   private flashHurt(): void {
     this.hurtVignette.classList.remove('active');
     void this.hurtVignette.offsetWidth;
@@ -1707,12 +1713,11 @@ export class App {
     window.clearTimeout(this.pendingResultTimer);
     window.clearTimeout(this.bannerTimer);
     window.clearTimeout(this.hintTimer);
-    window.clearTimeout(this.toastTimer);
+    this.hideToast();
     window.clearTimeout(this.copyTimer);
     this.pendingResultTimer = 0;
     this.bannerTimer = 0;
     this.hintTimer = 0;
-    this.toastTimer = 0;
     this.copyTimer = 0;
   }
 }
