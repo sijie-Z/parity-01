@@ -12,6 +12,10 @@
   - `title.free.seedNote` 中英文与 `index.html` 静态文本更新说明支持 `?seed=` 链接；`seed-share-row` 行内布局在桌面与 390px 下换行正常。
   - 验收：`tests/share.test.ts` 新增解析 / 生成链接用例（单元测试 228 项）；E2E 新增「loads a shared seed from the URL and copies seed links」（24 项）；浏览器实测 `/?seed=3f` 填入 `000003F` 并提示、点击复制得到 `?seed=000003F`、空输入生成随机 7 位码并复制链接、英文 / 390×844 无溢出、控制台零报错；`play.html` 258.0 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
 
+- [x] **A10** 提示安全性修复：用真实规则预演首步（2026-12-27 完成）
+  - `core/hint.ts` 的 `hintForState(state)` 先调用 `solveFloor` 取得静态首选首步，再用真实规则 `applyAction` 预演这一步（含敌人阶段、伤害与出口结算）：被阻挡或直接 `gameOver` 的步骤被跳过，直接 `floorClear` 则采纳；静态首选只要存活就保持原行为（即便移动中的敌人让后继局面对静态模型无解）。当静态首选致死或静态求解被敌人挡住时，按 `up / right / down / left / wait` 尝试其余动作，候选需预演后存活、后继局面在剩余完整度（`integrity - 1`）内仍可静态求解，且该路线开头两步经真实规则预演可存活（`FALLBACK_LOOKAHEAD = 2`）才被采纳——敌人挡在唯一通道且形态匹配时提示会建议击破，而 1 点完整度、0 次翻转的哨兵残局返回 `action: null`（界面显示「没有找到安全的下一步」）而不是致死一步。
+  - 验收：`tests/hint.test.ts` 新增 3 项（敌人阶段致死的首步被拒绝且逐步跟随提示 6 步保持存活并停在残局、击破挡路敌人重新打开路线、踏入已解锁出口的最后一步），单元测试 231 项；E2E 新增「keeps the hint away from a lethal sentinel shot」（25 项）；浏览器实测预置残局快照续玩后提示为「没有找到安全的下一步」、按 `ArrowUp` 后步数 7 且完整度 1/4、正常每日 / 英文 / 390×844 提示正常、无溢出、控制台零报错；`play.html` 258.5 KB（体积预算 3/3 通过）；无界面 / 视觉变化，未刷新 `docs/screenshots/`。
+
 ## v0.7.0 — 超频线圈、提示下一步与成就扩充（2026-12-26 发布）
 
 - [x] **A8** 新模块「超频线圈」（2026-12-26 完成）
@@ -173,6 +177,10 @@
   - 新增 `core/hint.ts` 的 `hintForState(state)`：以 `integrity - 1` 为静态失血预算调用 `solveFloor`，返回求解路径首步或空提示；侧栏「本局记录」新增 `#btn-hint`「提示下一步」按钮，经 `#board-hint` 信息条显示方向 / 原地翻转 / 无安全路线，行动后隐藏，清层 / 回放期间禁用。
   - 验收：`tests/hint.test.ts` 4 项，单元测试 226 项；E2E 新增提示按钮用例（23 项）；体积预算上调至 JS 168/56 KB、单文件 272/78 KB；浏览器实测中英文 / 390×844 正常、无溢出、控制台零报错；`play.html` 255.4 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
 
+- [x] **A10 提示安全性修复**（2026-12-27 完成）
+  - `hintForState(state)` 用真实规则 `applyAction` 预演静态首选首步（含敌人阶段），拒绝会立即致死 / 被阻挡的走法；首选致死或静态求解被敌人挡住时按 `up / right / down / left / wait` 尝试其它动作（后继在剩余完整度内可静态求解且路线开头两步经真实规则预演可存活，`FALLBACK_LOOKAHEAD = 2`），因此可提示击破挡路敌人；无解残局返回空提示。
+  - 验收：`tests/hint.test.ts` 新增 3 项（单元测试 231 项）；E2E 新增哨兵残局提示用例（25 项）；浏览器实测残局提示「没有找到安全的下一步」且安全走法保持存活，正常每日 / 英文 / 390×844 回归通过；`play.html` 258.5 KB（体积预算 3/3 通过）。
+
 ### B. 每日与元进程
 
 - [x] **B1 每日评级与战绩分享增强**（2026-12-19 完成）
@@ -233,6 +241,10 @@
 - [x] **C8 帮助 / 回放快捷键**（2026-12-25 完成）
   - `ui/input.ts` 新增 `onHelp` / `onReplay` / `onJump`：`?` / `H` 开关帮助（输入框 / 对话框打开时不触发），结算页 `R` 进入回放，回放中 `Home` / `End` 跳到首帧 / 末帧；帮助页操作与回放说明中英文同步。
   - 验收：E2E 新增快捷键用例（共 22 项）；桌面 / 英文 / 390×844 浏览器实测帮助页无溢出、控制台零报错；刷新 `docs/screenshots/`；`play.html` 252.6 KB（体积预算 3/3 通过）；单元测试 220 项。
+- [ ] **C9 交互细节修复（候选，调研发现）**
+  - `App.clearTimers()` 清除了 toast 定时器但未移除 `.show`：切换音效后 2.2 秒内开始对局、或结算页复制战绩后立即返回标题 / 重玩，toast 会永久残留到下一次提示。
+  - 标题页输入种子后打开帮助再关闭会经 `showTitle()` 清空 `#seed-input`，与 C5「切换语言不清空种子」不一致。
+  - `.board-hint` 使用 `white-space: nowrap` + `text-overflow: ellipsis`，390px 宽度下英文长提示（如 `hint.shutter` / `hint.exitLocked`）会被截断，应允许换行。
 - [x] **D9 求解器路径回放对照测试**（2026-12-25 完成）
   - `tests/solver.test.ts` 新增求解器路径经真实规则回放的对照测试（28 个样本：4 种子 × 扇区 3/4/6/8/10、2 张教学图、6 张试炼；清空动态敌人后校验 `floorClear` / 失血 / 步数 / 校验位 / `floorLog` 一致）；单元测试 221 项。
 
@@ -255,6 +267,9 @@
   - 等待 `typescript-eslint` 发布支持 TypeScript 7 的版本后，将 `typescript` 升到 7.x、移除 `.github/dependabot.yml` 中的 TypeScript semver-major ignore，并复跑 `npm run check`、`npm run build`、`npm run test:e2e`。
 - [x] **D7 教学层同步到 CLI 与平衡报告**（2026-12-24 完成）
   - `core/tutorial.ts` 新增 `resolveFloor(seed, floorNumber)` 统一楼层解析（第 1–2 层固定教学图、第 3 层起 `generateFloor`），`rules.ts` / `core/floor-view.ts` / `core/simulate.ts` 共用。`renderFloorView` 默认渲染实际游玩楼层并在「来源」标注教学层编号与名称，新增 `raw` 选项与 CLI `--raw`；`runBalanceSimulation` 第 1–2 层改按教学图统计并在报告中注明。默认 30 种子 × 6 层基线：可解率 100%、兜底 0、失血样本 7.8%、平均步数 15.0 → 29.9、平均翻转 0.0 → 1.3。`tests/tutorial.test.ts` / `tests/floor-view.test.ts` 新增用例、`tests/simulate.test.ts` 更新断言，单元测试 216 项。
+- [ ] **D10 续玩快照校验补强（候选，调研发现）**
+  - `normalizeRunState` 未校验每日快照的 `seed === seedForDay(dayKey)`：篡改或损坏的每日快照恢复后 `advanceFloor` 按快照种子生成后续楼层，而 `replayRun` 按 `dayKey` 重建会用 `seedForDay`，两者会分歧。
+  - 已按下压力板与同编号仍关闭的联动闸门同时出现时快照会被接受：求解器把联动位视为开启（可通行），真实规则只在重新踩板时才开启闸门，提示可能承诺不可通行的路线（正常游玩不会出现）。
 
 ### E. 内容与氛围
 
@@ -283,7 +298,9 @@
 ## 推荐顺序（接下来 5 天）
 
 1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.77.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
-2. **继续为下一版收集新迭代** —— v0.8.0 迭代中（当前已完成 B7 种子分享链接），玩法 / 体验 / 工程方向均可
+2. **C9** 交互细节修复（候选）—— toast 残留、标题页帮助返回清空已输入种子、窄屏英文提示截断
+3. **D10** 续玩快照校验补强（候选）—— 每日种子绑定 `dayKey`、已按下压力板与联动闸门状态一致性
+4. **继续为下一版收集新迭代** —— v0.8.0 迭代中（当前已完成 B7 种子分享链接、A10 提示安全性修复），玩法 / 体验 / 工程方向均可
 
 ## 明确不做
 
