@@ -169,6 +169,7 @@ export function solveFloor(floor: FloorState, budget: number, blockEnemies = tru
         if (blockedByEnemy.has(nextCell)) continue;
 
         const landing = resolveLanding(nextCell, tile, nextParity);
+        const landingParity = landing.tile.type === 'inverter' ? ((1 - nextParity) as 0 | 1) : nextParity;
         let nextMask = mask;
         const bit = shardBitAt.get(landing.cell);
         if (bit !== undefined) nextMask |= 1 << bit;
@@ -178,7 +179,7 @@ export function solveFloor(floor: FloorState, budget: number, blockEnemies = tru
         relax(
           state,
           landing.cell,
-          nextParity,
+          landingParity,
           nextMask,
           flipsLeft,
           nextLinks,
@@ -191,10 +192,11 @@ export function solveFloor(floor: FloorState, budget: number, blockEnemies = tru
       }
 
       // Wait in place: flips parity, spends one flip token, and a matching static tile still hurts.
-      // Waiting on an entry portal can open it, and waiting on a plate presses it.
+      // Waiting on an entry portal can open it, waiting on a plate presses it, and a phase mirror cancels the flip.
       if (flipsLeft > 0) {
         const here = floor.tiles[cell]!;
         const landing = resolveLanding(cell, here, nextParity);
+        const waitParity = landing.tile.type === 'inverter' ? parity : nextParity;
         let waitMask = mask;
         const waitBit = shardBitAt.get(landing.cell);
         if (waitBit !== undefined) waitMask |= 1 << waitBit;
@@ -203,7 +205,7 @@ export function solveFloor(floor: FloorState, budget: number, blockEnemies = tru
         relax(
           state,
           landing.cell,
-          nextParity,
+          waitParity,
           waitMask,
           flipsLeft - 1,
           waitLinks,

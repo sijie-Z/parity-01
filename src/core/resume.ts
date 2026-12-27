@@ -13,6 +13,7 @@ const TILE_TYPES = new Set([
   'portal',
   'plate',
   'shutter',
+  'inverter',
   'exit',
 ]);
 const MODULE_SET = new Set<string>(MODULE_IDS);

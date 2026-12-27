@@ -123,6 +123,9 @@ export function buildFloorFromMap(map: readonly string[], options: FloorMapOptio
         case 'n':
           tiles.push({ type: 'shutter', linkId: 2, open: true });
           break;
+        case 'i':
+          tiles.push({ type: 'inverter' });
+          break;
         default:
           throw new Error(`${label} has unknown tile "${ch}"`);
       }

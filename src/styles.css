@@ -25,6 +25,8 @@
   --portal-rgb: 102, 66, 216;
   --linked: #2857c7;
   --linked-rgb: 40, 87, 199;
+  --mirror: #9b2f7a;
+  --mirror-rgb: 155, 47, 122;
 
   /* Bright values for the dark NEXT panel and canvas-side glyphs. */
   --zero-bright: #3ff2d2;
@@ -2264,6 +2266,13 @@ body.is-scrolled .topbar {
   font-size: var(--text-sm);
 }
 
+.glyph-mirror {
+  border: 2px solid var(--mirror);
+  background: rgba(var(--mirror-rgb), 0.1);
+  color: var(--mirror);
+  font-size: var(--text-sm);
+}
+
 .glyph-shutter {
   border: 2px solid var(--linked);
   background: rgba(var(--linked-rgb), 0.16);
@@ -3390,6 +3399,8 @@ body.high-contrast {
   --portal-rgb: 208, 184, 255;
   --linked: #d5e4ff;
   --linked-rgb: 213, 228, 255;
+  --mirror: #ffb3e6;
+  --mirror-rgb: 255, 179, 230;
   --ink-panel: #000000;
   --ink-panel-2: #111111;
   --on-ink: #ffffff;
@@ -3433,6 +3444,8 @@ body.high-contrast .dialog {
     --portal-rgb: 208, 184, 255;
     --linked: #d5e4ff;
     --linked-rgb: 213, 228, 255;
+    --mirror: #ffb3e6;
+    --mirror-rgb: 255, 179, 230;
     --ink-panel: #000000;
     --ink-panel-2: #111111;
     --on-ink: #ffffff;

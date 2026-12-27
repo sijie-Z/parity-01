@@ -206,6 +206,11 @@ const STRINGS = {
     zh: '压力板按编号与联动闸门配对，板面与闸门上的数字表示编号。落入压力板即永久按下，同编号的全部联动闸门随之永久升起；关闭的联动闸门像墙一样挡住玩家与故障体、阻挡哨兵视线，升起后可正常通行。第 3 扇区起出现，第 6 扇区起 2 组。下一步会踩到压力板时，棋盘会以同色虚线标出将被开启的闸门。',
     en: 'Plates pair with shutters by number, shown on both. Stepping on a plate presses it permanently and raises every shutter with the same number. Closed shutters block you, glitches and sentinel sight like walls; raised ones are passable. Appears from sector 3; two pairs from sector 6. When your next step presses a plate, the board links the shutters it will open with matching dashed lines.',
   },
+  'help.board.mirror.title': { zh: '相位镜', en: 'Phase mirror' },
+  'help.board.mirror.desc': {
+    zh: '落入相位镜时，先按行动后的形态完成落点结算，随后形态再翻转一次——因此走到镜面上的这一步，形态与行动前相同；在镜面上原地翻转也会被抵消。借助它可以不消耗翻转次数，改变后续路线的形态节奏。第 3 扇区起出现，第 7 扇区起 2 面。',
+    en: 'Landing on a phase mirror resolves the tile as usual, then flips your parity once more — so the step onto it leaves your form unchanged, and flipping in place on it is cancelled too. Use it to shift the parity rhythm of later moves without spending a flip. Appears from sector 3; two mirrors from sector 7.',
+  },
   'help.board.glitch.title': { zh: '故障体 0 / 1', en: 'Glitch 0 / 1' },
   'help.board.glitch.desc': {
     zh: '以相同形态走入即击破 +40 分；形态不同则会被弹开。它每回合朝你走一步，相邻时若你的当前形态与它相同就会被攻击 −1 完整度，不同则攻击抵消。形态 0 是圆环体，形态 1 是带尖刺的星形。',
@@ -356,8 +361,8 @@ const STRINGS = {
   'game.next.current': { zh: '当前', en: 'Now' },
   'game.next.target': { zh: '下一次落点', en: 'Next landing' },
   'game.next.ruleHtml': {
-    zh: '闸门、干扰区、电容格、传送门、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算。',
-    en: 'Gates, hazards, capacitors, portals, glitches, sentinels and splitters all resolve with your <b>next landing</b> parity.',
+    zh: '闸门、干扰区、电容格、传送门、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算；落入相位镜后形态还会再翻转一次。',
+    en: 'Gates, hazards, capacitors, portals, glitches, sentinels and splitters all resolve with your <b>next landing</b> parity; a phase mirror flips your parity once more after landing.',
   },
   'game.next.flipsLeft': {
     zh: '本扇区剩余翻转：{flips} 次',
@@ -398,6 +403,10 @@ const STRINGS = {
   'game.legend.plateHtml': {
     zh: '<b>压力板 / 联动闸门</b>：落入压力板即永久开启同编号闸门（数字 1 / 2 对应）',
     en: '<b>Plate / linked shutter</b>: stepping on a plate permanently opens shutters with the same number (1 / 2)',
+  },
+  'game.legend.mirrorHtml': {
+    zh: '<b>相位镜</b>：落入后形态再翻转一次（本步形态不变）',
+    en: '<b>Phase mirror</b>: flips parity once more on landing (your form stays the same this step)',
   },
   'game.legend.glitchHtml': {
     zh: '<b>故障体 0 / 1</b>：同号走入击破；相邻且形态相同时会反击（圆环 0 · 星形 1）',
@@ -645,6 +654,7 @@ const STRINGS = {
 
   'fx.teleport': { zh: '传送', en: 'Warp' },
   'fx.linked': { zh: '联动开启', en: 'Open' },
+  'fx.mirror': { zh: '反相', en: 'Mirror' },
   'fx.exitOpen': { zh: '出口解锁', en: 'Exit open' },
   'fx.buffer': { zh: '缓冲', en: 'Buffer' },
   'fx.kill': { zh: '击破', en: 'Break' },

@@ -18,11 +18,17 @@ describe('floor generator', () => {
     expect(floorParams(1).shards).toBe(1);
     expect(floorParams(1).portals).toBe(0);
     expect(floorParams(1).plates).toBe(0);
+    expect(floorParams(1).inverters).toBe(0);
     expect(floorParams(2).plates).toBe(0);
+    expect(floorParams(2).inverters).toBe(0);
     expect(floorParams(3).plates).toBe(1);
+    expect(floorParams(3).inverters).toBe(1);
     expect(floorParams(5).plates).toBe(1);
     expect(floorParams(6).plates).toBe(2);
+    expect(floorParams(6).inverters).toBe(1);
     expect(floorParams(7).plates).toBe(2);
+    expect(floorParams(7).inverters).toBe(2);
+    expect(floorParams(10).inverters).toBe(2);
     expect(floorParams(2).portals).toBe(1);
     expect(floorParams(5).portals).toBe(1);
     expect(floorParams(6).portals).toBe(2);
@@ -181,12 +187,14 @@ describe('floor generator', () => {
         const portalExits = floor.tiles.filter((tile) => tile.type === 'portal' && tile.role === 'exit');
         const plates = floor.tiles.filter((tile) => tile.type === 'plate');
         const shutters = floor.tiles.filter((tile) => tile.type === 'shutter');
+        const mirrors = floor.tiles.filter((tile) => tile.type === 'inverter');
         const shards = floor.items.filter((item) => item.kind === 'shard').length;
         expect(gates, `seed ${seed} floor ${floorNumber} gates`).toBe(params.gates);
         expect(portalEntries.length, `seed ${seed} floor ${floorNumber} portals`).toBe(params.portals);
         expect(portalExits.length, `seed ${seed} floor ${floorNumber} portal exits`).toBe(params.portals);
         expect(plates.length, `seed ${seed} floor ${floorNumber} plates`).toBe(params.plates);
         expect(shutters.length, `seed ${seed} floor ${floorNumber} shutters`).toBe(params.plates * 2);
+        expect(mirrors.length, `seed ${seed} floor ${floorNumber} mirrors`).toBe(params.inverters);
         expect(floor.capacitorsTotal, `seed ${seed} floor ${floorNumber} caps`).toBe(params.capacitors);
         expect(statics, `seed ${seed} floor ${floorNumber} statics`).toBeGreaterThanOrEqual(
           params.hazardPatches,
@@ -219,8 +227,10 @@ describe('floor generator', () => {
         expect(portalPairs, `seed ${seed} floor ${floorNumber} portals`).toBe(params.portals);
         const plateCount = floor.tiles.filter((tile) => tile.type === 'plate').length;
         const shutterCount = floor.tiles.filter((tile) => tile.type === 'shutter').length;
+        const mirrorCount = floor.tiles.filter((tile) => tile.type === 'inverter').length;
         expect(plateCount, `seed ${seed} floor ${floorNumber} plates`).toBe(params.plates);
         expect(shutterCount, `seed ${seed} floor ${floorNumber} shutters`).toBe(params.plates * 2);
+        expect(mirrorCount, `seed ${seed} floor ${floorNumber} mirrors`).toBe(params.inverters);
         expect(solveFloor(floor, BALANCE.generator.maxSolveHpLoss).solved).toBe(true);
       }
     }

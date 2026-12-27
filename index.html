@@ -457,7 +457,7 @@
                 </div>
                 <p class="next-rule">
                   <span class="next-rule-text" data-i18n-html="game.next.ruleHtml"
-                    >闸门、干扰区、电容格、传送门、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算。</span
+                    >闸门、干扰区、电容格、传送门、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算；落入相位镜后形态还会再翻转一次。</span
                   >
                   <span id="next-flips" class="next-flips">本扇区剩余翻转：3 次</span>
                 </p>
@@ -553,6 +553,12 @@
                     </span>
                     <span data-i18n-html="game.legend.plateHtml"
                       ><b>压力板 / 联动闸门</b>：落入压力板即永久开启同编号闸门（数字 1 / 2 对应）</span
+                    >
+                  </li>
+                  <li>
+                    <span class="glyph glyph-mirror" aria-hidden="true">⇄</span>
+                    <span data-i18n-html="game.legend.mirrorHtml"
+                      ><b>相位镜</b>：落入后形态再翻转一次（本步形态不变）</span
                     >
                   </li>
                   <li>
@@ -819,6 +825,16 @@
                       >压力板按编号与联动闸门配对，板面与闸门上的数字表示编号。落入压力板即永久按下，同编号的全部联动闸门随之永久升起；关闭的联动闸门像墙一样挡住玩家与故障体、阻挡哨兵视线，升起后可正常通行。第
                       3 扇区起出现，第 6 扇区起 2
                       组。下一步会踩到压力板时，棋盘会以同色虚线标出将被开启的闸门。</span
+                    >
+                  </div>
+                </li>
+                <li>
+                  <span class="glyph glyph-mirror" aria-hidden="true">⇄</span>
+                  <div>
+                    <b data-i18n="help.board.mirror.title">相位镜</b
+                    ><span data-i18n="help.board.mirror.desc"
+                      >落入相位镜时，先按行动后的形态完成落点结算，随后形态再翻转一次——因此走到镜面上的这一步，形态与行动前相同；在镜面上原地翻转也会被抵消。借助它可以不消耗翻转次数，改变后续路线的形态节奏。第
+                      3 扇区起出现，第 7 扇区起 2 面。</span
                     >
                   </div>
                 </li>

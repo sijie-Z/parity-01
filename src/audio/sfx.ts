@@ -7,6 +7,7 @@ export type SfxName =
   | 'wait'
   | 'teleport'
   | 'plate'
+  | 'invert'
   | 'blocked'
   | 'shard'
   | 'mote'
@@ -123,6 +124,10 @@ export class Sfx {
         this.tone({ freq: 520, to: 820, duration: 0.15, type: 'triangle', gain: 0.04, delay: 0.05 });
         this.tone({ freq: 780, duration: 0.12, type: 'sine', gain: 0.03, delay: 0.13 });
         break;
+      case 'invert':
+        this.tone({ freq: 520, to: 780, duration: 0.08, type: 'triangle', gain: 0.045 });
+        this.tone({ freq: 780, to: 520, duration: 0.1, type: 'sine', gain: 0.04, delay: 0.055 });
+        break;
       case 'blocked':
         this.tone({ freq: 140, to: 92, duration: 0.14, type: 'sawtooth', gain: 0.05 });
         this.tone({ freq: 95, to: 70, duration: 0.12, type: 'square', gain: 0.025, delay: 0.035 });
@@ -210,6 +215,9 @@ export class Sfx {
           break;
         case 'platePressed':
           trigger('plate');
+          break;
+        case 'inverted':
+          trigger('invert');
           break;
         case 'blocked':
           trigger('blocked');

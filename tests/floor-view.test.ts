@@ -9,7 +9,7 @@ import { makeFloor } from './helpers';
 
 describe('floor view', () => {
   it('renders every floor glyph', () => {
-    const rows = ['#########', '#S01xycd#', '#a.mghst#', '#pq23.45#', '#LKkMNnE#', '#########'];
+    const rows = ['##########', '#S01xycdi#', '#a.mghst.#', '#pq23.45.#', '#LKkMNnE.#', '##########'];
     expect(renderFloorAscii(makeFloor(rows))).toBe(rows.join('\n'));
   });
 
@@ -41,6 +41,7 @@ describe('floor view', () => {
     const portalPairs = floor.tiles.filter((tile) => tile.type === 'portal' && tile.role === 'entry').length;
     const plates = floor.tiles.filter((tile) => tile.type === 'plate').length;
     const shutters = floor.tiles.filter((tile) => tile.type === 'shutter').length;
+    const mirrors = floor.tiles.filter((tile) => tile.type === 'inverter').length;
 
     expect(solve.solved).toBe(true);
     expect(output).toContain('PARITY//01 · 楼层预览 · 扇区 04');
@@ -55,10 +56,11 @@ describe('floor view', () => {
     expect(output).toContain(`路径：${formatPath(solve.path)}`);
     expect(output).toContain('图例：S 起点 · E 出口');
     expect(output).toContain('2→3、4→5 传送门');
+    expect(output).toContain('i 相位镜（落入后形态再翻转一次）');
     expect(output).toContain('L/M 压力板 · K/N 关闭联动闸门 · k/n 开启联动闸门');
     expect(output).toMatch(
       new RegExp(
-        `统计：闸门 \\d+ · 干扰区 \\d+ · 电容格 \\d+ · 传送门 ${portalPairs} 对 · 压力板 ${plates} · 联动闸门 ${shutters} · 校验位 ${shards} · 数据核 \\d+ · 故障体 \\d+ · 哨兵 ${sentinels} · 分裂体 ${splitters}`,
+        `统计：闸门 \\d+ · 干扰区 \\d+ · 电容格 \\d+ · 传送门 ${portalPairs} 对 · 压力板 ${plates} · 联动闸门 ${shutters} · 相位镜 ${mirrors} · 校验位 ${shards} · 数据核 \\d+ · 故障体 \\d+ · 哨兵 ${sentinels} · 分裂体 ${splitters}`,
       ),
     );
   });
@@ -77,6 +79,7 @@ describe('floor view', () => {
     expect(output).toContain(
       `压力板 ${floorParams(floorNumber).plates} · 联动闸门 ${floorParams(floorNumber).plates * 2}`,
     );
+    expect(output).toContain(`相位镜 ${floorParams(floorNumber).inverters}`);
     expect(output).toContain('可解性：可解');
   });
 

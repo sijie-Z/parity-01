@@ -328,6 +328,22 @@ export class Renderer {
           this.shake = Math.max(this.shake, 2.2);
           break;
         }
+        case 'inverted': {
+          const color = COLORS.mirror;
+          this.particles.ring(event.pos.x, event.pos.y, color, { size: 0.95, life: 0.42 });
+          this.particles.burst(event.pos.x, event.pos.y, color, 9, {
+            speed: 2.6,
+            size: 0.06,
+            life: 0.45,
+            colors: [color, parityColor(event.parity)],
+          });
+          this.particles.text(event.pos.x, event.pos.y - 0.1, t(this.language, 'fx.mirror'), color, {
+            size: 0.24,
+            life: 0.75,
+            rise: 0.4,
+          });
+          break;
+        }
         case 'shard': {
           this.particles.burst(event.pos.x, event.pos.y, COLORS.shard, 16, {
             speed: 3.6,
@@ -763,6 +779,10 @@ export class Renderer {
       }
       case 'plate': {
         this.drawPlate(ctx, tile, px, py, t);
+        break;
+      }
+      case 'inverter': {
+        this.drawMirror(ctx, px, py, t);
         break;
       }
       case 'shutter': {
@@ -1241,6 +1261,56 @@ export class Renderer {
     );
   }
 
+  private drawMirror(ctx: CanvasRenderingContext2D, px: number, py: number, t: number): void {
+    const { cell } = this.geom;
+    const cx = px + cell / 2;
+    const cy = py + cell / 2;
+    const inset = cell * 0.105;
+    const glow = this.reducedMotion ? 0.78 : 0.72 + 0.1 * Math.sin(t * 3);
+
+    ctx.save();
+    ctx.fillStyle = `rgba(${COLORS.mirrorRgb}, 0.09)`;
+    ctx.lineWidth = Math.max(1.5, cell * 0.042);
+    ctx.strokeStyle = `rgba(${COLORS.mirrorRgb}, ${glow.toFixed(3)})`;
+    chamferRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Mirror axis with opposing swap arrows: landing here mirrors this step's flip.
+    ctx.save();
+    ctx.setLineDash([Math.max(2, cell * 0.07), Math.max(2, cell * 0.06)]);
+    ctx.strokeStyle = `rgba(${COLORS.mirrorRgb}, 0.5)`;
+    ctx.lineWidth = Math.max(1.1, cell * 0.028);
+    ctx.beginPath();
+    ctx.moveTo(cx, py + cell * 0.26);
+    ctx.lineTo(cx, py + cell * 0.74);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(${COLORS.mirrorRgb}, 0.95)`;
+    ctx.lineWidth = Math.max(1.3, cell * 0.038);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const wing = cell * 0.16;
+    const tip = cell * 0.075;
+    const drawSwapArrow = (y: number, dir: 1 | -1): void => {
+      const from = cx - dir * wing;
+      const to = cx + dir * wing;
+      ctx.beginPath();
+      ctx.moveTo(from, y);
+      ctx.lineTo(to, y);
+      ctx.moveTo(to - dir * tip, y - tip);
+      ctx.lineTo(to, y);
+      ctx.lineTo(to - dir * tip, y + tip);
+      ctx.stroke();
+    };
+    drawSwapArrow(cy - cell * 0.165, 1);
+    drawSwapArrow(cy + cell * 0.165, -1);
+    ctx.restore();
+  }
+
   private drawExit(ctx: CanvasRenderingContext2D, open: boolean, px: number, py: number, time: number): void {
     const { cell } = this.geom;
     const cx = px + cell / 2;
@@ -1347,6 +1417,10 @@ export class Renderer {
       }
       if (preview.pressesPlate) {
         color = `rgba(${COLORS.linkedRgb}, 0.9)`;
+        width = Math.max(1.8, cell * 0.045);
+      }
+      if (preview.willInvert) {
+        color = `rgba(${COLORS.mirrorRgb}, 0.9)`;
         width = Math.max(1.8, cell * 0.045);
       }
       roundRectPath(ctx, px + inset, py + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
