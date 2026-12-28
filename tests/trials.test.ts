@@ -38,13 +38,13 @@ function wonTrial(trial: TrialDef): RunState {
 }
 
 describe('trial definitions and floors', () => {
-  it('exposes six distinct handcrafted trials with lookup helpers', () => {
-    expect(TRIALS).toHaveLength(6);
-    expect(TRIALS.map((trial) => trial.index)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(new Set(TRIALS.map((trial) => trial.id)).size).toBe(6);
-    expect(new Set(TRIALS.map((trial) => trial.name)).size).toBe(6);
-    expect(new Set(TRIALS.map((trial) => trial.nameEn)).size).toBe(6);
-    expect(new Set(TRIALS.map((trial) => trial.seed)).size).toBe(6);
+  it('exposes seven distinct handcrafted trials with lookup helpers', () => {
+    expect(TRIALS).toHaveLength(7);
+    expect(TRIALS.map((trial) => trial.index)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(new Set(TRIALS.map((trial) => trial.id)).size).toBe(7);
+    expect(new Set(TRIALS.map((trial) => trial.name)).size).toBe(7);
+    expect(new Set(TRIALS.map((trial) => trial.nameEn)).size).toBe(7);
+    expect(new Set(TRIALS.map((trial) => trial.seed)).size).toBe(7);
     for (const trial of TRIALS) {
       expect(trial.name.length).toBeGreaterThan(0);
       expect(trial.brief.length).toBeGreaterThan(0);
@@ -120,6 +120,46 @@ describe('trial definitions and floors', () => {
     expect(state.kills).toBe(2);
     expect(state.floor.integrityLost).toBe(0);
     expect(trialFlipsUsed(state)).toBe(0);
+  });
+
+  it('features phase mirrors and alternating gates in the seventh trial', () => {
+    const mirror = trialById('mirror');
+    expect(mirror.index).toBe(7);
+    expect(mirror.nameEn).toBe('Mirror Gallery');
+    expect(mirror.theme).toBe('violet');
+    const floor = buildTrialFloor(mirror);
+    expect([floor.width, floor.height]).toEqual([9, 9]);
+    expect(floor.tiles.filter((tile) => tile.type === 'inverter')).toHaveLength(4);
+    expect(floor.tiles.filter((tile) => tile.type === 'gate')).toHaveLength(4);
+    expect(floor.enemies).toHaveLength(0);
+    expect(floor.shardsTotal).toBe(2);
+    expect(floor.motesTotal).toBe(1);
+    expect(floor.capacitorsTotal).toBe(1);
+
+    const stripped = { ...mirror, map: mirror.map.map((row) => row.replace(/i/g, '.')) };
+    expect(solveFloor(buildTrialFloor(stripped), BALANCE.generator.maxSolveHpLoss).solved).toBe(false);
+
+    const run = createRun({ mode: 'trial', trialId: 'mirror' });
+    const solved = solveFloor(run.floor, 0);
+    expect(solved.solved).toBe(true);
+    expect(solved.minHpLoss).toBe(0);
+
+    const plan = planFloorClear(run);
+    expect(plan).not.toBeNull();
+    expect(plan).toHaveLength(16);
+    let state = run;
+    let inverted = 0;
+    for (const action of plan!) {
+      const next = applyAction(state, action);
+      inverted += next.events.filter((event) => event.type === 'inverted').length;
+      state = next.state;
+    }
+    expect(state.phase).toBe('floorClear');
+    expect(inverted).toBe(4);
+    expect(state.floor.integrityLost).toBe(0);
+    expect(trialFlipsUsed(state)).toBe(0);
+    expect(state.shardsCollected).toBe(2);
+    expect(state.score).toBe(200);
   });
 
   it('parses every supported map glyph and rejects malformed maps', () => {

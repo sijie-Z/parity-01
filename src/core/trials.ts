@@ -3,7 +3,7 @@ import { buildFloorFromMap } from './floor-map';
 import { sectorThemeById, sectorThemeFor, type SectorTheme, type SectorThemeId } from './sector-theme';
 import type { FloorState, RunState } from './types';
 
-export type TrialId = 'gates' | 'hazards' | 'portal' | 'shutter' | 'final' | 'echo';
+export type TrialId = 'gates' | 'hazards' | 'portal' | 'shutter' | 'final' | 'echo' | 'mirror';
 
 export interface TrialDef {
   id: TrialId;
@@ -112,6 +112,27 @@ export const TRIALS: readonly TrialDef[] = [
       '#...1...#',
       '#.#.#.#.#',
       '#..aq0tE#',
+      '#########',
+    ],
+  },
+  {
+    id: 'mirror',
+    index: 7,
+    name: '镜面回廊',
+    nameEn: 'Mirror Gallery',
+    brief: '踩上镜面保持形态，借镜光对准交替的闸门穿行回廊。',
+    briefEn: 'Mirrors hold your parity across a step — align with alternating gates to cross the gallery.',
+    theme: 'violet',
+    seed: 7107,
+    map: [
+      '#########',
+      '#Si.0ac.#',
+      '#####i..#',
+      '#...1...#',
+      '#y#i#####',
+      '#...#####',
+      '###0##..#',
+      '#m..ia1E#',
       '#########',
     ],
   },
