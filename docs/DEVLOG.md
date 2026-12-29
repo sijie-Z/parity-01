@@ -2,6 +2,34 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-29 · A12 提示与模块效果同步 — 超频线圈充能与缓冲核心吸收
+
+### 做了什么
+
+- **求解器（`src/core/solver.ts` / `balance.ts`）**：`solveFloor` 新增可选第 4 参数 `SolveOptions.bonusFlipsPerCharge`（默认 0）。当该值 > 0 时：
+  - 收集未消耗电容格（`spent !== true`），用独立位掩码跟踪一次性充能（新增 `BALANCE.solver.maxCapacitors = 8` 上限，超限返回无解）；`flipStates` 上限扩展为 `startFlips + bonusFlips * 未消耗电容数`。
+  - 移动落点或原地翻转落在同号未充能电容时，设置电容位并给剩余翻转加上 `bonusFlipsPerCharge`；已充能 / 已标记的电容不会重复触发。
+  - 未传选项时 `capStates = 1`、`maxFlips = startFlips`，状态编码与原有行为保持一致，生成器 / 平衡报告的求解预算完全不变。
+- **提示（`src/core/hint.ts`）**：新增 `staticBudget(state)`（`integrity - 1 + max(0, buffer 模块数量 - bufferUsed)`）与 `solveForState(state)`（把 `overclockFlipsFor(modules)` 传给求解器）；首选求解与备选后继求解都使用模块感知的预算 / 求解器。
+- **测试**：`tests/hint.test.ts` 新增「counts Overclock Coil flips earned by charging capacitors」（`#S..d1aE#`、0 翻转：无模块返回无提示；超频线圈提示向右并逐步跟随 7 步清层）与「counts remaining Buffer Core absorbs as survivable static damage」（1 完整度 + 1 缓冲核心提示向右并 5 步清层、完整度保持 1/4；叠加缓冲剩余 1 次可提示、2 次用尽后无提示）；`tests/solver.test.ts` 新增超频线圈求解与真实规则回放用例。单元测试 241 → 244 项。
+- **文档**：同步 `CHANGELOG.md`、`docs/ROADMAP.md`（A12 完成，推荐顺序更新）、`docs/ARCHITECTURE.md`、`README.md`、`CLAUDE.md`。
+
+### 为什么这样做
+
+- A12 是 D11 之后推荐顺序第一项（提示相关）：提示此前只用「`integrity - 1` + 当前 `flips`」做静态求解，拥有超频线圈时看不到「先踩电容补翻转再过闸门」的路线，拥有缓冲核心时会把可用一次吸收扛下的干扰区当成致命；玩家有模块反而得到「没有找到安全的下一步」。
+- 求解器只在显式传入 `bonusFlipsPerCharge` 时增加电容位掩码维度，生成器与平衡报告保持零开销与原预算；提示层用「预算 + 剩余吸收」等价换算缓冲核心（每次吸收正好抵消 1 点静态伤害，结果精确），并继续用 A10 的真实规则预演与两步前瞻保证不会推荐致死首步。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **244 项**单元测试全绿；覆盖率语句 94.65%、分支 90.73%、函数 97.05%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 267.6 KB（gzip 72.6 KB）；`dist/sw.js` 8 项预缓存（hash `e61e808ab4`）；体积预算 3/3 通过——JS 165.3 / 50.9 KB（98% / 91%）、CSS 48.4 / 9.3 KB（86% / 78%）、单文件 267.6 / 72.6 KB（98% / 93%），累计 gzip 132.8 KB。
+- `npm run test:e2e`：**27 项**全部通过（1.1m）。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：预置超频快照（0 翻转）点击提示显示「提示：向右移动」；向右 3 步充能电容后翻转 0→1、提示隐藏；再次点击提示显示「提示：原地翻转」；Space 后连续向右 3 步进入清层（7 步、翻转 0）。预置缓冲快照（1/4 完整度）提示「提示：向右移动」，向右 5 步清层且完整度保持 1/4；移除缓冲模块的同图悬停提示显示「没有找到安全的下一步」（非 info）。无界面变化，未刷新截图。
+
+### 下一步
+
+- v0.9.0 已积累 A11、E7、E8、C10、D11、A12；按推荐顺序继续 C11（英文单复数与帮助页 CTA）或 E9（清层 / 模块弹层焦点陷阱），再发布 v0.9.0。
+
 ## 2026-12-29 · D11 续玩快照校验补强 — 每日目标、楼层记录与求解器边界
 
 ### 做了什么

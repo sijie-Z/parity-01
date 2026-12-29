@@ -114,4 +114,59 @@ describe('hintForState', () => {
     expect(hintForState(opened)).toEqual({ action: 'right', solvable: true });
     expect(applyAction(opened, 'right').state.phase).toBe('floorClear');
   });
+
+  it('counts Overclock Coil flips earned by charging capacitors', () => {
+    const floor = makeFloor(['#########', '#S..d1aE#', '#########'], { flips: 0 });
+    const plain = makeRun(floor);
+    expect(solveFloor(floor, 3).solved).toBe(false);
+    expect(hintForState(plain)).toEqual({ action: null, solvable: false });
+
+    const overclocked = makeRun(floor, { modules: ['overclock'] });
+    expect(hintForState(overclocked)).toEqual({ action: 'right', solvable: true });
+
+    let current = overclocked;
+    const actions: Action[] = [];
+    for (let step = 0; step < 12 && current.phase === 'playing'; step += 1) {
+      const hint = hintForState(current);
+      expect(hint.solvable).toBe(true);
+      expect(hint.action).not.toBeNull();
+      actions.push(hint.action!);
+      const next = applyAction(current, hint.action!);
+      expect(next.state.phase).not.toBe('gameOver');
+      current = next.state;
+    }
+    expect(current.phase).toBe('floorClear');
+    expect(actions).toEqual(['right', 'right', 'right', 'wait', 'right', 'right', 'right']);
+  });
+
+  it('counts remaining Buffer Core absorbs as survivable static damage', () => {
+    const floor = makeFloor(['#########', '#S.x.aE.#', '#########'], { integrity: 1, flips: 0 });
+    expect(hintForState(makeRun(floor))).toEqual({ action: null, solvable: false });
+
+    const buffered = makeRun(floor, { modules: ['buffer'] });
+    expect(hintForState(buffered)).toEqual({ action: 'right', solvable: true });
+
+    let current = buffered;
+    for (let step = 0; step < 10 && current.phase === 'playing'; step += 1) {
+      const hint = hintForState(current);
+      expect(hint.solvable).toBe(true);
+      expect(hint.action).not.toBeNull();
+      const next = applyAction(current, hint.action!);
+      expect(next.state.phase).not.toBe('gameOver');
+      current = next.state;
+    }
+    expect(current.phase).toBe('floorClear');
+    expect(current.floor.player.integrity).toBe(1);
+    expect(current.bufferUsed).toBe(1);
+
+    // Stacked buffers only count their remaining absorbs: one left helps, both spent do not.
+    expect(hintForState(makeRun(floor, { modules: ['buffer', 'buffer'], bufferUsed: 1 }))).toEqual({
+      action: 'right',
+      solvable: true,
+    });
+    expect(hintForState(makeRun(floor, { modules: ['buffer', 'buffer'], bufferUsed: 2 }))).toEqual({
+      action: null,
+      solvable: false,
+    });
+  });
 });
