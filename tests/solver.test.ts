@@ -5,7 +5,7 @@ import { solveFloor } from '../src/core/solver';
 import { buildTrialFloor, TRIALS } from '../src/core/trials';
 import { resolveFloor, TUTORIAL_FLOOR_COUNT, tutorialFloorFor } from '../src/core/tutorial';
 import type { FloorState, RunState } from '../src/core/types';
-import { makeFloor } from './helpers';
+import { makeFloor, makeRun } from './helpers';
 
 describe('solver', () => {
   it('finds a route that collects every shard and reaches the exit', () => {
@@ -175,6 +175,18 @@ describe('solver', () => {
 
     const plain = makeFloor(['#######', '#S.1aE#', '#######'], { flips: 0 });
     expect(solveFloor(plain, 0).solved).toBe(false);
+  });
+
+  it('models Overclock Coil bonus flips from one-shot capacitors', () => {
+    const floor = makeFloor(['#########', '#S..d1aE#', '#########'], { flips: 0 });
+    expect(solveFloor(floor, 0).solved).toBe(false);
+    const boosted = solveFloor(floor, 0, true, { bonusFlipsPerCharge: 1 });
+    expect(boosted.solved).toBe(true);
+    expect(boosted.path).toEqual(['right', 'right', 'right', 'wait', 'right', 'right', 'right']);
+
+    let state = makeRun(floor, { modules: ['overclock'] });
+    for (const action of boosted.path) state = applyAction(state, action).state;
+    expect(state.phase).toBe('floorClear');
   });
 
   it('returns unsolved instead of overflowing bitmasks or allocating huge state spaces', () => {

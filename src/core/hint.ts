@@ -1,3 +1,4 @@
+import { countModule, overclockFlipsFor } from './modules';
 import { applyAction } from './rules';
 import { solveFloor } from './solver';
 import type { Action, RunState } from './types';
@@ -9,6 +10,19 @@ export interface HintResult {
 
 const FALLBACK_ACTIONS: readonly Action[] = ['up', 'right', 'down', 'left', 'wait'];
 const FALLBACK_LOOKAHEAD = 2;
+
+/** Static solve budget: survivable integrity plus remaining Buffer Core absorbs. */
+function staticBudget(state: RunState): number {
+  const bufferRemaining = Math.max(0, countModule(state.modules, 'buffer') - state.bufferUsed);
+  return Math.max(0, state.floor.player.integrity - 1) + bufferRemaining;
+}
+
+/** Charge-aware static solve: Overclock Coil adds flips when charging a capacitor. */
+function solveForState(state: RunState) {
+  return solveFloor(state.floor, staticBudget(state), true, {
+    bonusFlipsPerCharge: overclockFlipsFor(state.modules),
+  });
+}
 
 /** Replays up to `plies` actions under the real rules; false on a blocked move or a lost run. */
 function openingSurvives(state: RunState, actions: readonly Action[], plies: number): boolean {
@@ -35,8 +49,7 @@ function openingSurvives(state: RunState, actions: readonly Action[], plies: num
  */
 export function hintForState(state: RunState): HintResult {
   if (state.phase !== 'playing') return { action: null, solvable: false };
-  const budget = Math.max(0, state.floor.player.integrity - 1);
-  const solved = solveFloor(state.floor, budget);
+  const solved = solveForState(state);
   const preferred = solved.solved ? solved.path[0] : undefined;
   const candidates: readonly Action[] = preferred
     ? [preferred, ...FALLBACK_ACTIONS.filter((action) => action !== preferred)]
@@ -47,8 +60,7 @@ export function hintForState(state: RunState): HintResult {
     if (next.phase === 'gameOver' || events.some((event) => event.type === 'blocked')) continue;
     if (next.phase === 'floorClear') return { action, solvable: true };
     if (action === preferred) return { action, solvable: true };
-    const remaining = Math.max(0, next.floor.player.integrity - 1);
-    const nextSolved = solveFloor(next.floor, remaining);
+    const nextSolved = solveForState(next);
     if (nextSolved.solved && openingSurvives(next, nextSolved.path, FALLBACK_LOOKAHEAD)) {
       return { action, solvable: true };
     }

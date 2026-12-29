@@ -6,6 +6,11 @@
 
 ## v0.9.0 — 迭代中（未发布）
 
+- [x] **A12** 提示与模块效果同步：超频线圈与缓冲核心（2026-12-29 完成）
+  - `core/solver.ts` 新增 `SolveOptions.bonusFlipsPerCharge`（可选）：`bonusFlipsPerCharge > 0` 时收集未消耗电容格并用电容位掩码（上限 `BALANCE.solver.maxCapacitors = 8`）跟踪一次性充能，移动 / 原地翻转落入同号电容时增加额外翻转，`flipStates` 上限为 `startFlips + bonus * 未消耗电容数`；未传选项时状态空间与旧行为完全一致，生成器预算不受影响。
+  - `core/hint.ts` 的 `staticBudget(state)` 把未消耗的缓冲核心剩余吸收数计入静态失血预算（`integrity - 1 + max(0, buffer 数量 - bufferUsed)`），并调用 `solveForState(state)` 将 `overclockFlipsFor(modules)` 传给求解器；首选与备选路径都使用模块感知求解。
+  - 验收：`tests/hint.test.ts` 新增「counts Overclock Coil flips earned by charging capacitors」（`#S..d1aE#` 0 翻转：无模块无提示，超频线圈提示向右并逐步跟随 7 步清层）与「counts remaining Buffer Core absorbs as survivable static damage」（1 点完整度 + 缓冲核心提示向右并清层、叠加缓冲已消耗 / 剩余区分），`tests/solver.test.ts` 新增超频线圈求解与真实规则回放用例；单元测试 244 项、E2E 27 项；浏览器实测预置超频快照提示「向右移动」、充能后翻转 0→1、提示「原地翻转」、7 步清层；缓冲核心 1 完整度提示「向右移动」并 5 步清层，无模块同图提示「没有找到安全的下一步」，控制台零报错；`play.html` 267.6 KB（体积预算 3/3 通过：JS 98% / 91%）；无界面变化未刷新截图。
+
 - [x] **D11** 续玩快照校验补强：每日目标层数、楼层记录与模块 / 求解器边界（2026-12-29 完成）
   - `normalizeRunState`：每日 `targetFloors` 固定为 `BALANCE.dailyFloors`（6）；试炼校验 `seed === trialById(trialId).seed` 且 `floorNumber === 1`；`floorLog.length` 必须等于 `phase === 'floorClear' ? floorNumber : floorNumber - 1` 且每条 `floor` 从 1 连续递增；`bufferUsed ≤ buffer 模块数量`；`exitOpen === false` 且至少 1 枚校验位全部收集时拒绝（真实规则在最后一枚校验位拾取后立即开出口）；移除 `player.flips` 与 `maxIntegrity` 的 99 硬上限（超频线圈 / 稳压器可叠加，改用安全非负整数边界）；`gate` / `static` / `capacitor` 必须携带 `parity`；校验位数量 ≤ `BALANCE.solver.maxShards`（16）、压力板不同 `linkId` ≤ `maxPlateLinks`（8）。
   - `BALANCE.solver` 新增 `maxShards / maxPlateLinks / maxStates`（16 / 8 / 4,000,000）；`core/solver.ts` 在 `1 << n` 位掩码与 `Int32Array(totalStates)` 分配前做上限检查，超限（含 31+ 校验位或超大 `flips` 导致状态爆炸）直接返回 `{ solved: false, minHpLoss: null, path: [] }`，不再抛错或位掩码回绕。
@@ -179,7 +184,6 @@
 
 ### A. 玩法深度
 
-- [ ] **A12 提示与模块效果同步**：`hintForState` 目前按 `floor.player.flips` 与 `integrity - 1` 的静态失血预算调用 `solveFloor`，未计入超频线圈充能电容获得的额外翻转与缓冲核心剩余吸收次数——拥有 1 枚超频线圈、0 次翻转时，靠充能电容补翻转的路线（如 `#S..d1aE#`）会被提示为「没有找到安全的下一步」；拥有缓冲核心且未消耗时，可吸收的一次伤害也被算作致命。候选方案：求解器支持可选 `bonusFlips` / `freeHits` 或提示层先做模块感知评估（注意不要放宽生成器预算）。
 - [x] **A1 层间模块三选一**（2026-12-19 完成；缓冲核心叠加于 2026-12-24 由 A7 修复）
   - 每层清除后、进入下一层前，从模块池按种子提供 3 选 1；`RunState.modules` 记录已选模块；`bufferUsed` 记录本层缓冲核心已消耗的吸收次数（0 为未触发）。
   - 初始池（数值集中在 `balance.ts` 的 `BALANCE.modules`）：`稳压器` 最大完整度 +1；`脉冲电容` 每层翻转次数 +1；`数据贪婪` 数据核 +10 分；`猎手协议` 击破故障体额外 +20 分；`缓冲核心` 每层首次受到的伤害 −1（最低 0）。同类可叠加。
@@ -338,12 +342,11 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **A12** 提示与模块效果同步 —— `hintForState` 计入超频线圈充能电容带来的额外翻转与缓冲核心剩余吸收次数，避免拥有这些模块时把可清层路线提示为「没有找到安全的下一步」；补 `tests/hint.test.ts` 用例
-2. **C11** 英文单复数与帮助页 CTA 文案同步 —— `Streak 1 days` / `1 days completed` / `Best 1 steps` 增加单数变体（或 `Intl.PluralRules`）；`#help-start-btn` 在今日已通关时与 `#btn-daily-label` 一致显示「再次挑战今日回路 / Replay today's run」，在 `renderTitle` / `applyLanguage` 同步
-3. **E9** 清层 / 模块弹层焦点与 `aria-modal` 一致性 —— 为 `.clear-card` / `.module-panel` 加 Tab 焦点陷阱（或在过渡期间暂时移除 `aria-modal="true"`，避免 AT 与真实可交互顶栏不一致）
-4. **D12** 测试夹具与覆盖补强 —— 修正 `tests/rating.test.ts` / `tests/share.test.ts` 中过时的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 165，补真实 par 断言）；生成器补相位镜间距 / 位置不变量（≥2 / ≥3）与 11–12 层覆盖；补「7 张试炼真实通关 → `applyRunResult` 解锁 `trial-master`」测试；同步 `docs/ARCHITECTURE.md` / `README.md` 中分裂体阻挡格（含传送门与联动闸门）与哨兵视线（关闭联动闸门阻挡）描述
-5. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
-6. **按发布流程发布 v0.9.0** —— 已积累 A11 相位镜、E7 标题页主行动 CTA、E8 第七张试炼「镜面回廊」、C10 交互细节修复、D11 续玩快照校验补强；可在上述小迭代后从 `develop` 切 `release/v0.9.0` 走发布流程
+1. **C11** 英文单复数与帮助页 CTA 文案同步 —— `Streak 1 days` / `1 days completed` / `Best 1 steps` 增加单数变体（或 `Intl.PluralRules`）；`#help-start-btn` 在今日已通关时与 `#btn-daily-label` 一致显示「再次挑战今日回路 / Replay today's run」，在 `renderTitle` / `applyLanguage` 同步
+2. **E9** 清层 / 模块弹层焦点与 `aria-modal` 一致性 —— 为 `.clear-card` / `.module-panel` 加 Tab 焦点陷阱（或在过渡期间暂时移除 `aria-modal="true"`，避免 AT 与真实可交互顶栏不一致）
+3. **D12** 测试夹具与覆盖补强 —— 修正 `tests/rating.test.ts` / `tests/share.test.ts` 中过时的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 165，补真实 par 断言）；生成器补相位镜间距 / 位置不变量（≥2 / ≥3）与 11–12 层覆盖；补「7 张试炼真实通关 → `applyRunResult` 解锁 `trial-master`」测试；同步 `docs/ARCHITECTURE.md` / `README.md` 中分裂体阻挡格（含传送门与联动闸门）与哨兵视线（关闭联动闸门阻挡）描述
+4. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
+5. **按发布流程发布 v0.9.0** —— 已积累 A11 相位镜、E7 标题页主行动 CTA、E8 第七张试炼「镜面回廊」、C10 交互细节修复、D11 续玩快照校验补强、A12 提示与模块效果同步；可在上述小迭代后从 `develop` 切 `release/v0.9.0` 走发布流程
 
 ## 明确不做
 

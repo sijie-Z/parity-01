@@ -49,6 +49,7 @@ export const BALANCE = {
   solver: {
     maxShards: 16,
     maxPlateLinks: 8,
+    maxCapacitors: 8,
     maxStates: 4_000_000,
   },
 } as const;

@@ -40,7 +40,7 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（241 项）
+npm test               # 仅单元测试（244 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
 npm run test:e2e       # Playwright E2E（27 项；需先 build，首次 npx playwright install chromium）
@@ -133,3 +133,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-28：E8 第七张试炼「镜面回廊」 —— `TRIALS` 新增 `mirror`（镜面回廊 / Mirror Gallery，9×9，紫晶主题，种子 7107）：4 面相位镜与 4 扇交替闸门（`0/1/0/1`）排成 16 步 S 形回廊，2 校验位 + 可选电容格 / 数据核 + 西侧干扰区；最优解 16 步、0 翻转、0 失血、4 次 `inverted`、200 分，去掉 `i` 后静态无解；标题页试炼网格改为桌面 4 列 / ≤1099px 3 列 / ≤600px 2 列，奇数末张卡片在 3 / 2 列布局下通栏，说明与 `trial-master` 描述更新为 7 张；`tests/trials.test.ts` 更新为 7 张并新增第 7 张结构 / 去镜无解 / 真实规则通关用例（单元测试 238 项）、E2E 更新卡片数与断言（27 项）；浏览器实测 1280×800 / 900×800 / 390×844 中英文无溢出、踏上镜面形态保持 0、16 步通关新纪录写入存档、控制台零报错；`play.html` 265.4 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
 - 2026-12-29：C10 交互细节修复 —— `#btn-hint` 提示改为 `hintBanner` 状态 + 侧栏 `#hint-note` 持续显示直到下次行动（棋盘 `#board-hint` 仍闪现 2 秒），阻塞 / 出口警告仍 2 秒自动清除，`refreshGameView()` 经 `renderHint()` 在切换语言 / 帮助页往返后同步刷新中英文与警示样式；`ui/input.ts` 的 `isTypingTarget` 只把文本类输入视为输入目标，`#replay-scrub`（range）聚焦时 `Space` / `←` `→` / `Home` / `End` / `Esc` / `H` 恢复正常；E2E 扩展提示用例与每日回放用例断言（27 项）、单元测试 238 项；浏览器实测 1280×800 中英文与 390×844 触屏无溢出零报错、高对比样式正常、回放滑块聚焦快捷键有效；`play.html` 266.3 KB（预算 3/3 通过：JS 163.9 KB 98%）；未刷新截图；ROADMAP 登记后续候选 A12 / C11 / C12 / D11 / D12 / E9。
 - 2026-12-29：D11 续玩快照校验补强 —— `normalizeRunState` 固定每日 `targetFloors === 6`、试炼 `seed === trialById(trialId).seed` 且 `floorNumber === 1`，校验 `floorLog.length`（playing = floorNumber-1 / floorClear = floorNumber）与楼层号连续、`bufferUsed ≤ buffer 模块数量`、锁定出口但全校验位已收集拒绝、`gate/static/capacitor` 必带 `parity`、校验位 ≤16 / 不同压力板 linkId ≤8，并移除 `flips` / `maxIntegrity` 的 99 硬上限；`BALANCE.solver` 新增 `maxShards / maxPlateLinks / maxStates`，`solveFloor` 在位移位与分配前做上限检查并优雅返回无解；`tests/resume.test.ts` 新增 2 项、`tests/solver.test.ts` 新增优雅拒绝用例（单元测试 241 项）、E2E 27 项；浏览器实测合法每日 / 高翻转快照可续玩、三类篡改快照被拒、控制台零报错；`play.html` 266.9 KB（预算 3/3 通过）；无界面变化未刷新截图。
+- 2026-12-29：A12 提示与模块效果同步 —— `solveFloor` 新增可选 `SolveOptions.bonusFlipsPerCharge`（未消耗电容位掩码、上限 `BALANCE.solver.maxCapacitors = 8`，移动 / 原地翻转落入同号电容时加翻转；未传选项时状态空间不变）；`hint.ts` 把未消耗缓冲核心剩余吸收计入静态预算（`integrity - 1 + remainingBuffers`）并传入 `overclockFlipsFor(modules)`；`tests/hint.test.ts` 新增超频线圈 / 缓冲核心用例 2 项、`tests/solver.test.ts` 新增 1 项（单元测试 244 项）、E2E 27 项；浏览器实测超频 0 翻转提示向右 → 充能翻转 0→1 → 原地翻转 → 7 步清层，缓冲核心 1 完整度提示向右并 5 步清层且保持 1/4，无模块同图提示无安全下一步，控制台零报错；`play.html` 267.6 KB（预算 3/3 通过：JS 98%）；无界面变化未刷新截图。
