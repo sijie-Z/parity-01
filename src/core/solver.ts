@@ -1,3 +1,4 @@
+import { BALANCE } from './balance';
 import { CARDINALS, idx, inBounds, portalExitCell } from './grid';
 import type { Action, FloorState, Tile } from './types';
 
@@ -22,6 +23,9 @@ export function solveFloor(floor: FloorState, budget: number, blockEnemies = tru
   const shards = floor.items.filter((item) => item.kind === 'shard' && !item.collected);
   const shardBitAt = new Map<number, number>();
   shards.forEach((item, bit) => shardBitAt.set(idx(width, item.pos.x, item.pos.y), bit));
+  if (shards.length > BALANCE.solver.maxShards) {
+    return { solved: false, minHpLoss: null, path: [] };
+  }
   const fullMask = (1 << shards.length) - 1;
   const masks = 1 << shards.length;
   const startFlips = Math.max(0, floor.player.flips);
@@ -34,6 +38,9 @@ export function solveFloor(floor: FloorState, budget: number, blockEnemies = tru
     const linkId = tile.linkId ?? 0;
     if (!plateLinkIds.includes(linkId)) plateLinkIds.push(linkId);
   }
+  if (plateLinkIds.length > BALANCE.solver.maxPlateLinks) {
+    return { solved: false, minHpLoss: null, path: [] };
+  }
   plateLinkIds.sort((a, b) => a - b);
   const linkBitByLink = new Map<number, number>();
   plateLinkIds.forEach((linkId, bit) => linkBitByLink.set(linkId, bit));
@@ -45,6 +52,9 @@ export function solveFloor(floor: FloorState, budget: number, blockEnemies = tru
     if (bit !== undefined) startLinks |= 1 << bit;
   }
   const totalStates = cells * 2 * masks * flipStates * linkStates;
+  if (!Number.isSafeInteger(totalStates) || totalStates > BALANCE.solver.maxStates) {
+    return { solved: false, minHpLoss: null, path: [] };
+  }
 
   const exitCell = idx(width, floor.exit.x, floor.exit.y);
   const startCell = idx(width, floor.player.pos.x, floor.player.pos.y);

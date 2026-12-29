@@ -177,6 +177,29 @@ describe('solver', () => {
     expect(solveFloor(plain, 0).solved).toBe(false);
   });
 
+  it('returns unsolved instead of overflowing bitmasks or allocating huge state spaces', () => {
+    const manyShards = makeFloor(
+      Array.from({ length: 11 }, (_, y) =>
+        Array.from({ length: 11 }, (_, x) => {
+          if (x === 0 || y === 0 || x === 10 || y === 10) return '#';
+          if (x === 1 && y === 1) return 'S';
+          if (x === 2 && y === 1) return 'E';
+          return 'a';
+        }).join(''),
+      ),
+    );
+    let result: ReturnType<typeof solveFloor> | null = null;
+    expect(() => {
+      result = solveFloor(manyShards, 0);
+    }).not.toThrow();
+    expect(result!.solved).toBe(false);
+
+    const hugeFlips = makeFloor(['#######', '#Sa..E#', '#.....#', '#.....#', '#######'], {
+      flips: 1_000_000,
+    });
+    expect(solveFloor(hugeFlips, 0).solved).toBe(false);
+  });
+
   it('respects shutters that start open or plates that start pressed', () => {
     const openShutter = makeFloor(['#######', '#S.k.E#', '#######']);
     const openResult = solveFloor(openShutter, 0);

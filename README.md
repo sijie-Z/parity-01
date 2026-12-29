@@ -138,7 +138,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 - 自由回路与试炼始终可续；每日回路只在**当天**可续（隔天的每日存档会被丢弃）。
 - 完成本局、在结算后返回标题，或在确认框中「退出本局」，都会清除续玩存档。
-- 读取时会经过 `normalizeRunState` 的逐字段校验（含每日种子与 `dayKey` 绑定、敌人 / 物品落点、重复位置、总数一致性、已按下压力板与同编号关闭联动闸门互斥、安全整数边界），损坏或结构不合法的数据安全回退为「没有可继续的回路」；旧版本快照缺少的回放日志字段会自动补为空数组，旧布尔缓冲记录归一化为 0 / 1。
+- 读取时会经过 `normalizeRunState` 的逐字段校验（含每日种子与 `dayKey` 绑定、每日固定 `targetFloors === 6`、试炼种子与层号、`floorLog` 长度与楼层连续性、`exitOpen` 与校验位一致性、`bufferUsed` 不超过缓冲核心数量、闸门 / 干扰区 / 电容格必须带 `parity`、校验位与压力板位掩码上限、敌人 / 物品落点、重复位置、总数一致性、已按下压力板与同编号关闭联动闸门互斥、安全整数边界），损坏或结构不合法的数据安全回退为「没有可继续的回路」；旧版本快照缺少的回放日志字段会自动补为空数组，旧布尔缓冲记录归一化为 0 / 1。
 
 ### 回放
 
@@ -212,7 +212,7 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（238 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（241 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
@@ -223,7 +223,7 @@ npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持
 npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor / --raw）
 ```
 
-生产构建体积：常规资源 JS 约 163.9 KB（gzip 50.6 KB）+ CSS 约 48.4 KB（gzip 9.3 KB）；同一次构建内联出的单文件 `play.html` 约 266.3 KB（gzip 72.2 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
+生产构建体积：常规资源 JS 约 164.5 KB（gzip 50.8 KB）+ CSS 约 48.4 KB（gzip 9.3 KB）；同一次构建内联出的单文件 `play.html` 约 266.9 KB（gzip 72.4 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
 
 ### 平衡模拟报告
 
@@ -235,7 +235,7 @@ npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第
 
 ### 构建体积预算
 
-`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 168 KB / gzip 56 KB、CSS 56 KB / 12 KB、单文件 `play.html` 272 KB / 78 KB（当前分别约占 98% / 86% / 98% 与 90% / 78% / 93%；A9 提示下一步后上调）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
+`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 168 KB / gzip 56 KB、CSS 56 KB / 12 KB、单文件 `play.html` 272 KB / 78 KB（当前分别约占 98% / 86% / 98% 与 91% / 78% / 93%；A9 提示下一步后上调）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
 
 ## 项目结构
 

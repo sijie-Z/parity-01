@@ -46,6 +46,11 @@ export const BALANCE = {
       large: 13,
     },
   },
+  solver: {
+    maxShards: 16,
+    maxPlateLinks: 8,
+    maxStates: 4_000_000,
+  },
 } as const;
 
 export function floorSizeFor(floorNumber: number): number {
