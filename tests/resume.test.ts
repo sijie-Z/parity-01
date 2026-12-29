@@ -148,8 +148,14 @@ describe('resume save validation', () => {
     const cleared = clearedRun();
     cleared.modules = ['pulse', 'hunter'];
     cleared.modulePicks = ['pulse'];
-    cleared.floorLog.push({
-      floor: 1,
+    const restored = normalizeRunState(roundTrip(cleared));
+    expect(restored).toEqual(cleared);
+
+    const twoFloors = roundTrip(cleared);
+    twoFloors.floorNumber = 2;
+    twoFloors.floor.index = 2;
+    twoFloors.floorLog.push({
+      floor: 2,
       steps: 4,
       integrityLost: 0,
       motesCollected: 0,
@@ -157,8 +163,7 @@ describe('resume save validation', () => {
       shardsCollected: 1,
       shardsTotal: 1,
     });
-    const restored = normalizeRunState(roundTrip(cleared));
-    expect(restored).toEqual(cleared);
+    expect(normalizeRunState(twoFloors)).toEqual(twoFloors);
   });
 
   it('keeps the replay log and tolerates legacy snapshots without it', () => {
@@ -237,8 +242,121 @@ describe('resume save validation', () => {
     expect(restored).toEqual(run);
 
     const legacy = roundTrip(midRun('free'));
-    expect(normalizeRunState({ ...legacy, bufferUsed: true })!.bufferUsed).toBe(1);
+    expect(normalizeRunState({ ...legacy, bufferUsed: true })).toBeNull();
+    expect(normalizeRunState({ ...legacy, modules: ['buffer'], bufferUsed: true })!.bufferUsed).toBe(1);
     expect(normalizeRunState({ ...legacy, bufferUsed: false })!.bufferUsed).toBe(0);
+    expect(normalizeRunState({ ...legacy, modules: ['buffer'], bufferUsed: 2 })).toBeNull();
+    expect(
+      normalizeRunState({ ...legacy, modules: ['buffer', 'buffer', 'buffer'], bufferUsed: 3 }),
+    ).not.toBeNull();
+  });
+
+  it('enforces daily target floors, trial seed/floor, floor log sequencing and exit invariants', () => {
+    const daily = roundTrip(midRun('daily'));
+    expect(normalizeRunState({ ...daily, targetFloors: 3 })).toBeNull();
+    expect(normalizeRunState({ ...daily, targetFloors: 7 })).toBeNull();
+
+    const trial = makeRun(makeFloor(['#######', '#S.aE.#', '#.....#', '#.....#', '#######']), {
+      mode: 'trial',
+      trialId: 'gates',
+      seed: 7101,
+      targetFloors: 1,
+    });
+    expect(normalizeRunState(roundTrip(trial))).not.toBeNull();
+    expect(normalizeRunState({ ...roundTrip(trial), seed: 123456 })).toBeNull();
+
+    const free = roundTrip(midRun('free'));
+    const logEntry = {
+      floor: 1,
+      steps: 4,
+      integrityLost: 0,
+      motesCollected: 0,
+      motesTotal: 0,
+      shardsCollected: 2,
+      shardsTotal: 2,
+    };
+    expect(
+      normalizeRunState({
+        ...roundTrip(trial),
+        floorNumber: 2,
+        floor: { ...trial.floor, index: 2 },
+        floorLog: [logEntry],
+      }),
+    ).toBeNull();
+    // Playing floor 1 cannot already carry floor history; clearing floor 1 must carry exactly one entry.
+    expect(normalizeRunState({ ...free, floorLog: [logEntry] })).toBeNull();
+    expect(normalizeRunState({ ...free, phase: 'floorClear', floorLog: [] })).toBeNull();
+    // Playing floor 2 with one sequential entry is valid; a wrong floor number in the log is rejected.
+    const floorTwo = {
+      ...free,
+      floorNumber: 2,
+      floor: { ...free.floor, index: 2 },
+      floorLog: [logEntry],
+    };
+    expect(normalizeRunState(floorTwo)).not.toBeNull();
+    expect(normalizeRunState({ ...floorTwo, floorLog: [{ ...logEntry, floor: 2 }] })).toBeNull();
+
+    // A locked exit with every shard already collected is unreachable under real rules.
+    const cleared = roundTrip(clearedRun());
+    expect(cleared.floor.exitOpen).toBe(true);
+    expect(normalizeRunState({ ...cleared, floor: { ...cleared.floor, exitOpen: false } })).toBeNull();
+
+    // Deep free runs may legally exceed the old 99 flip / integrity caps through module stacking.
+    const stacked = {
+      ...free,
+      modules: ['overclock', 'overclock', 'overclock', 'stabilizer', 'stabilizer'],
+      floor: {
+        ...free.floor,
+        player: { ...free.floor.player, flips: 150, maxIntegrity: 120, integrity: 120 },
+      },
+    };
+    expect(normalizeRunState(stacked)).not.toBeNull();
+    expect(
+      normalizeRunState({
+        ...stacked,
+        floor: { ...stacked.floor, player: { ...stacked.floor.player, flips: 2 ** 53 } },
+      }),
+    ).toBeNull();
+  });
+
+  it('requires parity on parity tiles and caps shard / plate bitmasks', () => {
+    const base = roundTrip(
+      makeRun(makeFloor(['#######', '#S0xcE#', '#.....#', '#.....#', '#######'])),
+    ) as RunState;
+    expect(normalizeRunState(base)).not.toBeNull();
+    const withoutParity = (type: string): RunState | null => {
+      const draft = roundTrip(base);
+      const index = draft.floor.tiles.findIndex((tile) => tile.type === type);
+      delete draft.floor.tiles[index]!.parity;
+      return normalizeRunState(draft);
+    };
+    expect(withoutParity('gate')).toBeNull();
+    expect(withoutParity('static')).toBeNull();
+    expect(withoutParity('capacitor')).toBeNull();
+
+    const manyShards = roundTrip(
+      makeRun(makeFloor(['#######', '#Saaaa#', '#aaaaa#', '#aaaaa#', '#aaaaE#', '#######'])),
+    ) as RunState;
+    expect(manyShards.floor.shardsTotal).toBeGreaterThan(16);
+    expect(normalizeRunState(manyShards)).toBeNull();
+
+    const manyPlates = roundTrip(
+      makeRun(makeFloor(['#######', '#Sa..E#', '#.....#', '#.....#', '#.....#', '#######'])),
+    ) as RunState;
+    const occupied = new Set<number>([
+      manyPlates.floor.player.pos.y * manyPlates.floor.width + manyPlates.floor.player.pos.x,
+      ...manyPlates.floor.items.map((item) => item.pos.y * manyPlates.floor.width + item.pos.x),
+    ]);
+    const plateCells: number[] = [];
+    manyPlates.floor.tiles.forEach((tile, index) => {
+      if (tile.type === 'floor' && !occupied.has(index)) plateCells.push(index);
+    });
+    for (let linkId = 1; linkId <= 9; linkId += 1) {
+      manyPlates.floor.tiles[plateCells[linkId - 1]!] = { type: 'plate', linkId, pressed: false };
+    }
+    expect(normalizeRunState(manyPlates)).toBeNull();
+    manyPlates.floor.tiles[plateCells[8]!] = { type: 'floor' };
+    expect(normalizeRunState(manyPlates)).not.toBeNull();
   });
 
   it('accepts phase mirror tiles and rejects items placed on them', () => {
@@ -409,6 +527,7 @@ describe('resume save validation', () => {
       mutate((d) => {
         d.floor.items[0]!.pos = { ...d.floor.player.pos };
         d.floor.items[0]!.collected = true;
+        d.floor.exitOpen = true;
       }),
     ).not.toBeNull();
     expect(

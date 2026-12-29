@@ -2,6 +2,35 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-29 · D11 续玩快照校验补强 — 每日目标、楼层记录与求解器边界
+
+### 做了什么
+
+- **续玩校验（`src/core/resume.ts`）**：
+  - 每日模式固定 `targetFloors === BALANCE.dailyFloors`（6）；试炼校验 `seed === trialById(trialId).seed` 且 `floorNumber === 1`。
+  - `floorLog.length` 必须等于 `phase === 'floorClear' ? floorNumber : floorNumber - 1`，且条目 `floor` 从 1 连续递增。
+  - `bufferUsed` 不得超过 `buffer` 模块数量（旧布尔 `true` 在无缓冲模块时拒绝）；`exitOpen === false` 且至少 1 枚校验位全部收集时拒绝；`gate` / `static` / `capacitor` 必须携带 `parity`；不同压力板 `linkId` ≤ `BALANCE.solver.maxPlateLinks`（8）、校验位数量 ≤ `BALANCE.solver.maxShards`（16）。
+  - 移除 `player.flips` 与 `maxIntegrity` 的 99 硬上限，改用安全非负整数边界，允许超频线圈 / 稳压器在自由模式深层合法叠加。
+- **求解器边界（`src/core/balance.ts` / `solver.ts`）**：`BALANCE.solver` 新增 `maxShards: 16`、`maxPlateLinks: 8`、`maxStates: 4_000_000`；`solveFloor` 在 `1 << n` 位掩码前检查校验位 / 压力板数量，在 `Int32Array(totalStates)` 分配前检查状态数安全上限；超限返回 `{ solved: false, minHpLoss: null, path: [] }`，不会因 31+ 校验位抛错或 32 枚时位掩码回绕误判可解，也不会因超大 `flips` 分配巨大数组。
+- **测试**：`tests/resume.test.ts` 新增「enforces daily target floors, trial seed/floor, floor log sequencing and exit invariants」「requires parity on parity tiles and caps shard / plate bitmasks」，修正原先重复 `floorLog` 的 floorClear 夹具与无缓冲模块的旧布尔快照用例；`tests/solver.test.ts` 新增「returns unsolved instead of overflowing bitmasks or allocating huge state spaces」。单元测试 238 → 241 项。
+- **文档**：同步 `CHANGELOG.md`、`docs/ROADMAP.md`（D11 完成，推荐顺序更新）、`docs/ARCHITECTURE.md`、`README.md`、`CLAUDE.md`。
+
+### 为什么这样做
+
+- 路线图推荐顺序首项 D11 集中修补续玩快照的若干不一致：每日 `targetFloors: 3` 可让篡改快照在第 3 层判胜并与回放分歧；`floorLog` 长度 / 序号与当前层不一致会让清层面板与回放错位；锁定出口 + 全校验位已收集的快照会让求解器 / 提示承诺无法通过的路线；99 上限会拒绝合法的深层自由局；未限制的校验位 / 压力板数量会让求解器 32 位位掩码溢出或分配巨量状态数组。
+- 校验只增加规则可达的不变量，并保留无校验位的测试夹具（0 枚校验位时 `exitOpen: false` 仍合法）与旧版缺失回放字段的兼容；求解器上限取远高于正常楼层（校验位 ≤3、压力板 ≤2）的 16 / 8，不影响生成器与日常游玩。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **241 项**单元测试全绿；覆盖率语句 94.63%、分支 90.65%、函数 97%、行 97.28%。
+- `npm run build && npm run size`：`play.html` 266.9 KB（gzip 72.4 KB）；`dist/sw.js` 8 项预缓存（hash `0bf7cf992b`）；体积预算 3/3 通过——JS 164.5 / 50.8 KB（98% / 91%）、CSS 48.4 / 9.3 KB（86% / 78%）、单文件 266.9 / 72.4 KB（98% / 93%），累计 gzip 132.4 KB。
+- `npm run test:e2e`：**27 项**全部通过（49.2s）。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错、无横向溢出）：合法每日快照显示「每日回路 · 扇区 01 / 06 · 得分 0」并可进入；`targetFloors: 3`、锁定出口但全校验位已收集、`floorLog` 长度不符的三类快照均不显示继续卡片；`flips: 150` / `maxIntegrity: 120` 的合法深层自由快照显示「自由回路 · 扇区 01 · 得分 0」并可进入。无界面变化，未刷新截图。
+
+### 下一步
+
+- v0.9.0 已积累 A11、E7、E8、C10、D11；按路线图继续做 A12（提示与模块效果同步）或 C11（英文单复数 / 帮助页 CTA），随后发布 v0.9.0。
+
 ## 2026-12-29 · C10 交互细节修复 — 提示持续显示与回放滑块快捷键
 
 ### 做了什么
