@@ -26,7 +26,7 @@
 
 ### 下一步
 
-- 审计中登记的后续候选（已写入 `docs/ROADMAP.md` 下一项候选）：D11 续玩快照校验补强（每日 `targetFloors === BALANCE.dailyFloors`、`floorNumber` 与 `floorLog.length` 一致性）；C11 英文单复数与帮助页 CTA 文案同步；E9 清层 / 模块弹层焦点陷阱或去掉 `aria-modal`；修正 `tests/rating.test.ts` / `tests/share.test.ts` 中过时的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 165），并补充生成器相位镜间距不变量与 7 张试炼真实通关解锁 `trial-master` 的测试；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞。
+- 审计中登记的后续候选（已写入 `docs/ROADMAP.md` 下一项候选）：D11 续玩快照校验补强（每日 `targetFloors === BALANCE.dailyFloors`、`floorNumber` 与 `floorLog.length` 一致性、试炼 `seed === trial.seed`、`exitOpen: false` 时至少一枚未收集校验位、`player.flips` 上限 / 求解器 32 位位掩码上限与模块叠加一致、`bufferUsed` 上限、图块 `parity` 字段）；A12 提示与模块效果同步（`hintForState` 计入超频线圈充能获得的额外翻转与缓冲核心剩余吸收次数——目前 0 翻转 + 超频线圈靠充能电容补翻转的路线、或还有缓冲吸收额度时的致伤路线会被误报「没有找到安全的下一步」）；C11 英文单复数与帮助页 CTA 文案同步；C12 清层 / 模块弹层焦点陷阱或去掉 `aria-modal`；D12 修正 `tests/rating.test.ts` / `tests/share.test.ts` 中过时的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 165），并补充生成器相位镜间距不变量与 7 张试炼真实通关解锁 `trial-master` 的测试；E9 自由模式结算页种子链接闭环；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞。
 
 ## 2026-12-28 · E8 第七张试炼「镜面回廊」— 相位镜 × 交替闸门
 
