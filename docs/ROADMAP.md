@@ -336,11 +336,11 @@
 
 1. **D11** 续玩快照校验补强 —— 固定每日 `targetFloors === BALANCE.dailyFloors`（6），校验 `floorNumber` 与 `floorLog.length` 一致且 `floorLog` 楼层序号连续、试炼 `seed === trial.seed`、`exitOpen: false` 时至少还有一枚未收集校验位、`player.flips` 上限与超频线圈一致、求解器位掩码上限（校验位 / 压力板数量）、`bufferUsed ≤ 缓冲核心数量` 与图块 `parity` 字段；闭合 D10 同一类「篡改快照提前宣布每日胜利 / 回放分歧 / 求解器溢出」缺口，并补 `tests/resume.test.ts` 用例
 2. **A12** 提示与模块效果同步 —— `hintForState` 计入超频线圈充能电容带来的额外翻转与缓冲核心剩余吸收次数，避免拥有这些模块时把可清层路线提示为「没有找到安全的下一步」；补 `tests/hint.test.ts` 用例
-2. **C11** 英文单复数与帮助页 CTA 文案同步 —— `Streak 1 days` / `1 days completed` / `Best 1 steps` 增加单数变体（或 `Intl.PluralRules`）；`#help-start-btn` 在今日已通关时与 `#btn-daily-label` 一致显示「再次挑战今日回路 / Replay today's run」，在 `renderTitle` / `applyLanguage` 同步
-3. **E9** 清层 / 模块弹层焦点与 `aria-modal` 一致性 —— 为 `.clear-card` / `.module-panel` 加 Tab 焦点陷阱（或在过渡期间暂时移除 `aria-modal="true"`，避免 AT 与真实可交互顶栏不一致）
-4. **D12** 测试夹具与覆盖补强 —— 修正 `tests/rating.test.ts` / `tests/share.test.ts` 中过时的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 165，补真实 par 断言）；生成器补相位镜间距 / 位置不变量（≥2 / ≥3）与 11–12 层覆盖；补「7 张试炼真实通关 → `applyRunResult` 解锁 `trial-master`」测试；同步 `docs/ARCHITECTURE.md` / `README.md` 中分裂体阻挡格（含传送门与联动闸门）与哨兵视线（关闭联动闸门阻挡）描述
-5. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
-6. **按发布流程发布 v0.9.0** —— 已积累 A11 相位镜、E7 标题页主行动 CTA、E8 第七张试炼「镜面回廊」、C10 交互细节修复；可在上述小迭代后从 `develop` 切 `release/v0.9.0` 走发布流程
+3. **C11** 英文单复数与帮助页 CTA 文案同步 —— `Streak 1 days` / `1 days completed` / `Best 1 steps` 增加单数变体（或 `Intl.PluralRules`）；`#help-start-btn` 在今日已通关时与 `#btn-daily-label` 一致显示「再次挑战今日回路 / Replay today's run」，在 `renderTitle` / `applyLanguage` 同步
+4. **E9** 清层 / 模块弹层焦点与 `aria-modal` 一致性 —— 为 `.clear-card` / `.module-panel` 加 Tab 焦点陷阱（或在过渡期间暂时移除 `aria-modal="true"`，避免 AT 与真实可交互顶栏不一致）
+5. **D12** 测试夹具与覆盖补强 —— 修正 `tests/rating.test.ts` / `tests/share.test.ts` 中过时的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 165，补真实 par 断言）；生成器补相位镜间距 / 位置不变量（≥2 / ≥3）与 11–12 层覆盖；补「7 张试炼真实通关 → `applyRunResult` 解锁 `trial-master`」测试；同步 `docs/ARCHITECTURE.md` / `README.md` 中分裂体阻挡格（含传送门与联动闸门）与哨兵视线（关闭联动闸门阻挡）描述
+6. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
+7. **按发布流程发布 v0.9.0** —— 已积累 A11 相位镜、E7 标题页主行动 CTA、E8 第七张试炼「镜面回廊」、C10 交互细节修复；可在上述小迭代后从 `develop` 切 `release/v0.9.0` 走发布流程
 
 ## 明确不做
 
