@@ -26,10 +26,25 @@ const DIRECTION_KEYS: Record<string, Direction> = {
   KeyD: 'right',
 };
 
+const NON_TEXT_INPUT_TYPES = new Set([
+  'checkbox',
+  'radio',
+  'range',
+  'button',
+  'submit',
+  'reset',
+  'color',
+  'file',
+]);
+
+/** Text-entry controls consume keys for typing; sliders, checkboxes and buttons must keep shortcuts alive. */
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
   const tag = target.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag !== 'INPUT') return false;
+  return !NON_TEXT_INPUT_TYPES.has((target as HTMLInputElement).type);
 }
 
 function isInteractiveTarget(target: EventTarget | null): boolean {

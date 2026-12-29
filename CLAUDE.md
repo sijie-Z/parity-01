@@ -40,7 +40,7 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（237 项）
+npm test               # 仅单元测试（238 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
 npm run test:e2e       # Playwright E2E（27 项；需先 build，首次 npx playwright install chromium）
@@ -131,3 +131,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-28：A11 新图块「相位镜」—— 新增 `inverter` 图块（地图 DSL `i`）：落点结算后形态再翻转一次并产生 `inverted` 事件（踏上镜面一步形态不变、镜面原地翻转被抵消，敌人阶段按最终形态），`previewMove.willInvert`；求解器同步更新形态位、生成器第 3–6 层 1 面 / 第 7 层起 2 面（30 种子 × 6 层仍零兜底可解）；渲染镜面 + 镜面色描边 + 「反相 / Mirror」浮字与 `invert` 音效；图例 / 帮助 / NEXT 规则中英文与高对比配色；`tests/rules.test.ts` 新增 3 项、`solver.test.ts` / `resume.test.ts` 各新增 1 项并更新生成器 / 试炼 / 楼层预览 / 平衡模拟测试（单元测试 237 项）、E2E 27 项；`npm run report` 新基线失血样本 8.9%、平均步数 15.0→29.2、平均翻转 0.0→1.4；浏览器实测 1280×800 / 390×844 中英文无溢出、走上相位镜「当前」保持 0、通过闸门 1 后变为 1、控制台零报错；`play.html` 263.2 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
 - 2026-12-28：E7 标题页首屏主行动与静态预览回退 —— hero 新增 `#btn-hero-daily`「开始今日回路」主 CTA（与 `#btn-daily` 共用启动逻辑，文案随今日是否通关同步）与 `#hero-streak` / `#hero-best` 今日状态，桌面 1280×800 首屏可直接开局、≤600px 全宽按钮；`index.html` 的 `file-redirect` 在 `file:` 或「有 `/src/main.ts` 无 `/@vite/client`」时跳转 `play.html`，修复静态预览裸 HTML；E2E 标题页用例补 hero CTA 断言并点击进入每日回路（27 项）；浏览器实测 dev 5173 不跳转、静态 HTTP 预览自动跳 `play.html`、无溢出零报错；单元测试 237 项、`play.html` 264.8 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
 - 2026-12-28：E8 第七张试炼「镜面回廊」 —— `TRIALS` 新增 `mirror`（镜面回廊 / Mirror Gallery，9×9，紫晶主题，种子 7107）：4 面相位镜与 4 扇交替闸门（`0/1/0/1`）排成 16 步 S 形回廊，2 校验位 + 可选电容格 / 数据核 + 西侧干扰区；最优解 16 步、0 翻转、0 失血、4 次 `inverted`、200 分，去掉 `i` 后静态无解；标题页试炼网格改为桌面 4 列 / ≤1099px 3 列 / ≤600px 2 列，奇数末张卡片在 3 / 2 列布局下通栏，说明与 `trial-master` 描述更新为 7 张；`tests/trials.test.ts` 更新为 7 张并新增第 7 张结构 / 去镜无解 / 真实规则通关用例（单元测试 238 项）、E2E 更新卡片数与断言（27 项）；浏览器实测 1280×800 / 900×800 / 390×844 中英文无溢出、踏上镜面形态保持 0、16 步通关新纪录写入存档、控制台零报错；`play.html` 265.4 KB（预算 3/3 通过）；刷新 `docs/screenshots/`。
+- 2026-12-29：C10 交互细节修复 —— `#btn-hint` 提示改为 `hintBanner` 状态 + 侧栏 `#hint-note` 持续显示直到下次行动（棋盘 `#board-hint` 仍闪现 2 秒），阻塞 / 出口警告仍 2 秒自动清除，`refreshGameView()` 经 `renderHint()` 在切换语言 / 帮助页往返后同步刷新中英文与警示样式；`ui/input.ts` 的 `isTypingTarget` 只把文本类输入视为输入目标，`#replay-scrub`（range）聚焦时 `Space` / `←` `→` / `Home` / `End` / `Esc` / `H` 恢复正常；E2E 扩展提示用例与每日回放用例断言（27 项）、单元测试 238 项；浏览器实测 1280×800 中英文与 390×844 触屏无溢出零报错、高对比样式正常、回放滑块聚焦快捷键有效；`play.html` 266.3 KB（预算 3/3 通过：JS 163.9 KB 98%）；未刷新截图；ROADMAP 登记后续候选 C11 / C12 / D11 / D12 / E9。

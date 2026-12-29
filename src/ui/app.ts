@@ -141,6 +141,7 @@ export class App {
 
   private readonly floorBanner = byId('floor-banner');
   private readonly boardHint = byId('board-hint');
+  private readonly hintNote = byId('hint-note');
   private readonly hurtVignette = byId('hurt-vignette');
   private readonly touchControls = byId('touch-controls');
   private readonly waitButton = this.touchControls.querySelector<HTMLButtonElement>('[data-action="wait"]');
@@ -151,6 +152,7 @@ export class App {
   private pendingResultTimer = 0;
   private bannerTimer = 0;
   private hintTimer = 0;
+  private hintBanner: { key: StringKey; tone: 'warn' | 'info'; sticky: boolean } | null = null;
   private toastTimer = 0;
   private copyTimer = 0;
   private previewTimer = 0;
@@ -372,6 +374,7 @@ export class App {
   private refreshGameView(): void {
     const state = this.state;
     if (!state) return;
+    this.renderHint();
     if (this.replay) {
       this.updateGameUi(this.replay.frames[this.replay.index]!.state);
       this.updateReplayControls();
@@ -863,17 +866,17 @@ export class App {
     for (const event of events) {
       switch (event.type) {
         case 'blocked':
-          if (event.reason === 'gate') this.showHint(t(this.language, 'hint.gate'));
-          else if (event.reason === 'shutter') this.showHint(t(this.language, 'hint.shutter'));
-          else if (event.reason === 'enemy') this.showHint(t(this.language, 'hint.enemy'));
-          else if (event.reason === 'flips') this.showHint(t(this.language, 'hint.flips'));
-          else if (event.reason === 'wall') this.showHint(t(this.language, 'hint.wall'));
+          if (event.reason === 'gate') this.showHint('hint.gate');
+          else if (event.reason === 'shutter') this.showHint('hint.shutter');
+          else if (event.reason === 'enemy') this.showHint('hint.enemy');
+          else if (event.reason === 'flips') this.showHint('hint.flips');
+          else if (event.reason === 'wall') this.showHint('hint.wall');
           break;
         case 'exitLocked':
-          this.showHint(t(this.language, 'hint.exitLocked'));
+          this.showHint('hint.exitLocked');
           break;
         case 'exitOpen':
-          this.showHint(t(this.language, 'hint.exitOpen'), 'info');
+          this.showHint('hint.exitOpen', 'info');
           break;
         case 'hurt':
           this.flashHurt();
@@ -1590,8 +1593,8 @@ export class App {
     this.unlockAudio();
     this.sfx.play('click');
     const hint = hintForState(state);
-    if (hint.action) this.showHint(t(this.language, HINT_KEYS[hint.action]), 'info');
-    else this.showHint(t(this.language, 'hint.suggest.none'));
+    if (hint.action) this.showHint(HINT_KEYS[hint.action], 'info', true);
+    else this.showHint('hint.suggest.none', 'warn', true);
   }
 
   private handleHelpShortcut(): void {
@@ -1677,19 +1680,41 @@ export class App {
     this.bannerTimer = window.setTimeout(() => this.floorBanner.classList.remove('show'), 1500);
   }
 
-  private showHint(text: string, tone: 'warn' | 'info' = 'warn'): void {
-    this.boardHint.textContent = text;
-    this.boardHint.classList.toggle('is-info', tone === 'info');
+  private showHint(key: StringKey, tone: 'warn' | 'info' = 'warn', sticky = false): void {
+    window.clearTimeout(this.hintTimer);
+    this.hintBanner = { key, tone, sticky };
     this.boardHint.classList.remove('show');
+    this.renderHint();
     void this.boardHint.offsetWidth;
     this.boardHint.classList.add('show');
-    window.clearTimeout(this.hintTimer);
-    this.hintTimer = window.setTimeout(() => this.boardHint.classList.remove('show'), 2000);
+    this.hintTimer = window.setTimeout(() => {
+      this.boardHint.classList.remove('show');
+      this.hintTimer = 0;
+      if (!sticky) this.hideHint();
+    }, 2000);
+  }
+
+  /** Re-renders the active hint in the current language; sticky hints stay listed under the button. */
+  private renderHint(): void {
+    const hint = this.hintBanner;
+    if (!hint) return;
+    const text = t(this.language, hint.key);
+    this.boardHint.textContent = text;
+    this.boardHint.classList.toggle('is-info', hint.tone === 'info');
+    this.hintNote.textContent = hint.sticky ? text : '';
+    this.hintNote.classList.toggle('is-info', hint.tone === 'info');
+    this.hintNote.hidden = !hint.sticky;
   }
 
   private hideHint(): void {
     window.clearTimeout(this.hintTimer);
+    this.hintTimer = 0;
+    this.hintBanner = null;
     this.boardHint.classList.remove('show');
+    this.boardHint.textContent = '';
+    this.boardHint.classList.remove('is-info');
+    this.hintNote.textContent = '';
+    this.hintNote.hidden = true;
   }
 
   private showToast(text: string): void {
@@ -1718,12 +1743,11 @@ export class App {
   private clearTimers(): void {
     window.clearTimeout(this.pendingResultTimer);
     window.clearTimeout(this.bannerTimer);
-    window.clearTimeout(this.hintTimer);
     this.hideToast();
+    this.hideHint();
     window.clearTimeout(this.copyTimer);
     this.pendingResultTimer = 0;
     this.bannerTimer = 0;
-    this.hintTimer = 0;
     this.copyTimer = 0;
   }
 }

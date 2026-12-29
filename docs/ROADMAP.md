@@ -6,6 +6,11 @@
 
 ## v0.9.0 — 迭代中（未发布）
 
+- [x] **C10** 交互细节修复：提示持续显示、语言同步与回放滑块快捷键（2026-12-29 完成）
+  - `#btn-hint` 的下一步提示此前复用临时信息条的 2 秒定时器，点击后 2 秒即消失，与 A9「行动后隐藏」的设计不符。`App.showHint(key, tone, sticky)` 改为接收 `StringKey` 并把当前提示存入 `hintBanner`：棋盘 `#board-hint` 仍短暂闪现 2 秒（阻塞 / 出口警告行为不变），侧栏「本局记录」按钮下方新增 `#hint-note`（`hidden` 默认隐藏，警示态危险色左边框 / 信息态蓝色左边框）持续显示提示直到下一次行动；`hideHint()` 同时清除两者，`clearTimers()` 改走 `hideHint()`。`renderHint()` 在 `refreshGameView()` 开头调用，切换语言或经帮助页往返后信息条与侧栏提示按新语言即时刷新。
+  - `ui/input.ts` 的 `isTypingTarget` 只把文本类输入（`INPUT` 中除 checkbox / radio / range / button / submit / reset / color / file 外、`TEXTAREA`、`SELECT`、`contenteditable`）视为输入目标，回放进度滑块 `#replay-scrub` 聚焦时 `Space` / `←` `→` / `Home` / `End` / `Esc` / `H` 仍按帮助页说明工作（此前全部被提前放行给浏览器）。
+  - 验收：E2E 扩展「suggests a safe next move from the hint button」（等待棋盘信息条淡出后侧栏提示仍可见、切换语言同步、行动后隐藏、再点重新显示）与无解残局提示的 `#hint-note` 断言；每日通关回放用例追加滑块聚焦时 `Home` / `Space` / `End` / `Esc` 断言（E2E 27 项）；单元测试 238 项、`npm run check` 全绿；`play.html` 266.3 KB（gzip 72.2 KB，预算 3/3 通过：JS 163.9 / 50.6 KB、CSS 48.4 / 9.3 KB、单文件 266.3 / 72.2 KB）；浏览器实测 1280×800 中 / 英文与 390×844 触屏提示淡出后仍可见、高对比样式正常、回放滑块聚焦快捷键有效、无横向溢出、控制台零报错；未刷新 `docs/screenshots/`（瞬态 / 局部提示不在既有截图取景内）。
+
 - [x] **A11** 相位镜（Phase Mirror）新图块（2026-12-28 完成）
   - `TileType` 新增 `inverter`，ASCII 地图 DSL 新增 `i`；落入相位镜（或在其上原地翻转）时，先按行动后的形态完成落点结算，随后形态再翻转一次并产生 `inverted` 事件——因此踏上镜面的一步形态与行动前相同、在镜面上的原地翻转被抵消，敌人阶段使用翻转后的最终形态；`previewMove` 新增 `willInvert`。求解器在落点 / 原地翻转后同步更新形态位（不增加状态维度）；生成器第 3–6 层各放 1 面、第 7 层起 2 面（距起点 / 出口 ≥ 2、彼此间隔 ≥ 3，优先开放格 `wallNeighbors ≤ 1`）。
   - 渲染：`render/theme.ts` 新增 `mirror` 色（`#f78be0`，高对比 `#ffb3e6`），`drawMirror` 绘制切角镜面 + 虚线镜轴 + 对向交换箭头；`preview.willInvert` 以镜面色描边下一步；`inverted` 事件触发扩散环、粒子与「反相 / Mirror」浮字，`audio/sfx.ts` 新增 `invert` 双音镜像音效。图例、帮助页（中英文）与 `game.next.ruleHtml` 新增相位镜说明，`styles.css` 新增 `--mirror` 与 `.glyph-mirror`（高对比同步）。
@@ -245,7 +250,11 @@
 
 ### C. 体验与可访问性
 
-- [x] **C1 设置面板**（2026-12-21 完成）
+- [x] **C10 交互细节修复：提示持续显示、语言同步与回放滑块快捷键**（2026-12-29 完成）
+  - 提示按钮改为侧栏 `#hint-note` 持续显示直到下次行动（棋盘 `#board-hint` 仍闪现 2 秒），切换语言 / 帮助页往返同步刷新；`isTypingTarget` 不再把 `input[type=range]` / 复选框当成输入框，回放滑块聚焦时 `Space` / `←` `→` / `Home` / `End` / `Esc` / `H` 正常。E2E 27 项扩充断言、单元测试 238 项；`play.html` 266.3 KB（预算 3/3 通过）。
+- [ ] **C11 英文单复数与帮助页 CTA 文案同步**：`title.daily.daysUnit` / `title.calendar.days` / `result.sub.dailyWin` / `title.trials.best` 等英文文案在数量为 1 时仍输出复数（`Streak 1 days`、`1 days completed`、`Best 1 steps`）；`#help-start-btn` 在今日已通关时仍显示「开始今日回路」而不是「再次挑战今日回路」。补单数变体（或 `Intl.PluralRules`）并在 `renderTitle` / `applyLanguage` 同步帮助页 CTA 文案，同步 `tests/strings.test.ts` 与英文 E2E。
+- [ ] **C12 清层 / 模块弹层焦点陷阱与 `aria-modal`**：`.clear-card` / `.module-panel` 标记 `role="dialog" aria-modal="true"`，但覆盖层只盖住棋盘，Tab 可逃到仍可点击的顶栏；为弹层加 Tab 焦点陷阱与 `Escape` 行为说明，或暂时去掉 `aria-modal` 与描述保持一致，并补 E2E 键盘循环用例。
+- [ ] **C1 设置面板**（2026-12-21 完成）
   - 顶栏「设置」打开原生 `<dialog>` 面板：音效、减少动态效果、高对比配色三项开关；即时生效并持久化到 `settings`（`sound` / `reducedMotion` / `highContrast`），`normalizeSave` 为旧存档补默认值并拒绝非布尔值；顶栏「音效 开 / 关」按钮与设置面板双向同步。
   - `AmbientBackground` 与 `Renderer` 支持运行时强制减少动态效果（与系统 `prefers-reduced-motion` 取或），开启后停止背景漂移、震屏与界面过渡；高对比通过 `body.high-contrast` 覆盖主题变量并增强棋盘对比度。
   - 验收：单元测试 132 项、E2E 14 项（新增设置面板持久化用例），桌面与 390px 宽移动端面板无溢出。
@@ -276,6 +285,8 @@
 
 ### D. 工程与质量
 
+- [ ] **D11 续玩快照校验补强：每日目标层数与楼层记录一致性**：`normalizeRunState` 对每日模式目前只要求 `targetFloors` 为 1–10000，未固定为 `BALANCE.dailyFloors`（6），也未校验 `floorNumber` 与 `floorLog.length` 的关系（行动中应为 `floorNumber - 1`，`floorClear` 时等于 `floorNumber`）及 `floorLog` 楼层序号连续；被篡改的 `targetFloors: 3` 每日快照会在第 3 层宣布胜利并写入连胜，且与 `replayRun` 重建（6 层）分歧。补校验与 `tests/resume.test.ts` 拒绝 / 合法用例。
+- [ ] **D12 测试夹具与覆盖补强**：`tests/rating.test.ts` / `tests/share.test.ts` 仍用教学层之前的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 `parStepsFor(6, 15) === 165`）；生成器测试只断相位镜数量，未断言间距 / 位置不变量与 11–12 层；补「7 张试炼真实通关 → `applyRunResult` 解锁 `trial-master`」测试，并同步 `docs/ARCHITECTURE.md` / `README.md` 中分裂体阻挡格（含传送门与联动闸门）与哨兵视线（关闭联动闸门阻挡）的描述。
 - [x] **D1 自动化 E2E（Playwright）**（2026-12-19 完成）
   - `e2e/` 9 项测试：Node 侧基于核心规则离线规划整局 6 层动作序列，用真实键盘事件驱动生产构建通关；覆盖自由模式自定义种子、失败结算、帮助页、音效持久化、退出确认、移动端方向键/点按/滑动/翻转按钮与布局溢出检查。CI 的 `e2e` 为必需检查。
 - [x] **D2 平衡模拟报告**（2026-12-19 完成）
@@ -297,6 +308,7 @@
 
 ### E. 内容与氛围
 
+- [ ] **E9 自由模式种子链接闭环**：在自由模式结算页提供复用 `buildSeedLink` 的「复制种子链接」按钮（目前只能在标题页复制）；并考虑返回标题时保留通过 URL `?seed=` 带入的种子（当前 `showTitle` 会清空 `#seed-input`，用户想再开同种子需重新粘贴链接）。
 - [x] **E1 扇区主题变体**（2026-12-22 完成）
   - 每 3 层循环切换 4 组扇区主题：深空 SPACE（点阵）、紫晶 VIOLET（斜纹）、翡翠 EMERALD（菱形网格）、熔金 COPPER（同心环）；`core/sector-theme.ts` 定义强调色 / 墙面 / 地板 / 背板 / 边框色板与背景纹理，棋盘帧板、圆角角标、背板纹理与墙面 / 地板染色随主题变化，0 / 1 / 危险 / 出口语义色保持不变。
   - UI 联动：HUD 新增主题标签（`深空 · SPACE`）、进场横幅追加主题代码、`body[data-sector-theme]` 驱动页面氛围光 / 棋盘外框辉光 / 面板标题强调条；全页加入轻微 CRT 扫描线与暗角、标题页与自由模式卡片顶边饰线等视觉打磨。`tests/sector-theme.test.ts` 3 项，单元测试共 163 项。
@@ -321,8 +333,12 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
-2. **继续为 v0.9.0 收集新迭代，或按发布流程发布 v0.9.0** —— A11 相位镜、E7 标题页主行动 CTA、E8 第七张试炼「镜面回廊」已完成；可继续做玩法 / 体验 / 工程方向的小迭代，或在规模合适时从 `develop` 切 `release/v0.9.0` 走发布流程；D6 解除阻塞后再安排升级 TypeScript
+1. **D11** 续玩快照校验补强 —— 每日模式在 `normalizeRunState` 固定 `targetFloors === BALANCE.dailyFloors`（6），校验 `floorNumber` 与 `floorLog.length` 一致（行动中 `steps` / `floorLog.length === floorNumber - 1`，`floorClear` 时 `=== floorNumber`）且 `floorLog` 楼层序号连续；闭合 D10 同一类「篡改快照提前宣布每日胜利 / 回放分歧」缺口，并补 `tests/resume.test.ts` 用例
+2. **C11** 英文单复数与帮助页 CTA 文案同步 —— `Streak 1 days` / `1 days completed` / `Best 1 steps` 增加单数变体（或 `Intl.PluralRules`）；`#help-start-btn` 在今日已通关时与 `#btn-daily-label` 一致显示「再次挑战今日回路 / Replay today's run」，在 `renderTitle` / `applyLanguage` 同步
+3. **E9** 清层 / 模块弹层焦点与 `aria-modal` 一致性 —— 为 `.clear-card` / `.module-panel` 加 Tab 焦点陷阱（或在过渡期间暂时移除 `aria-modal="true"`，避免 AT 与真实可交互顶栏不一致）
+4. **D12** 测试夹具与覆盖补强 —— 修正 `tests/rating.test.ts` / `tests/share.test.ts` 中过时的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 165，补真实 par 断言）；生成器补相位镜间距 / 位置不变量（≥2 / ≥3）与 11–12 层覆盖；补「7 张试炼真实通关 → `applyRunResult` 解锁 `trial-master`」测试；同步 `docs/ARCHITECTURE.md` / `README.md` 中分裂体阻挡格（含传送门与联动闸门）与哨兵视线（关闭联动闸门阻挡）描述
+5. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
+6. **按发布流程发布 v0.9.0** —— 已积累 A11 相位镜、E7 标题页主行动 CTA、E8 第七张试炼「镜面回廊」、C10 交互细节修复；可在上述小迭代后从 `develop` 切 `release/v0.9.0` 走发布流程
 
 ## 明确不做
 

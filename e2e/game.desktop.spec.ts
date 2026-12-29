@@ -348,6 +348,17 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#replay-toggle')).toHaveText('重播');
     expect(pausedCounter).not.toBe(`第 ${totalFrames} / ${totalFrames} 步`);
 
+    // Keyboard shortcuts keep working while the progress slider holds focus.
+    await page.locator('#replay-scrub').focus();
+    await page.keyboard.press('Home');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 1 / ${totalFrames} 步`);
+    await page.keyboard.press('Space');
+    await expect(page.locator('#replay-toggle')).toHaveText('暂停');
+    await page.keyboard.press('Space');
+    await expect(page.locator('#replay-toggle')).toHaveText('播放');
+    await page.keyboard.press('End');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 ${totalFrames} / ${totalFrames} 步`);
+
     await page.keyboard.press('Escape');
     await expect(page.locator('#screen-result')).toBeVisible();
     await expect(page.locator('#replay-bar')).toBeHidden();
@@ -398,13 +409,31 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#board-hint')).toHaveText('提示：向上移动');
     await expect(page.locator('#board-hint')).toHaveClass(/show/);
     await expect(page.locator('#board-hint')).toHaveClass(/is-info/);
+    const hintNote = page.locator('#hint-note');
+    await expect(hintNote).toBeVisible();
+    await expect(hintNote).toHaveText('提示：向上移动');
+    await expect(hintNote).toHaveClass(/is-info/);
+
+    // The board flash fades after a moment, but the hint stays listed under the button.
+    await expect(page.locator('#board-hint')).not.toHaveClass(/show/, { timeout: 5_000 });
+    await expect(hintNote).toBeVisible();
+    await expect(hintNote).toHaveText('提示：向上移动');
+
+    // Switching language updates both the faded board flash and the persistent hint in place.
+    await page.click('#lang-btn');
+    await expect(hintNote).toHaveText('Hint: move up');
+    await expect(page.locator('#board-hint')).toHaveText('Hint: move up');
+    await page.click('#lang-btn');
+    await expect(hintNote).toHaveText('提示：向上移动');
 
     await page.keyboard.press('ArrowUp');
     await expect(page.locator('#hud-steps')).toHaveText('1');
     await expect(page.locator('#board-hint')).not.toHaveClass(/show/);
+    await expect(hintNote).toBeHidden();
 
     await hintButton.click();
     await expect(page.locator('#board-hint')).toHaveText('提示：向上移动');
+    await expect(hintNote).toHaveText('提示：向上移动');
     await expect(page.locator('#screen-game')).toBeVisible();
   });
 
@@ -438,6 +467,8 @@ test.describe('PARITY//01 desktop flows', () => {
     await page.click('#btn-hint');
     await expect(page.locator('#board-hint')).toHaveText('没有找到安全的下一步');
     await expect(page.locator('#board-hint')).not.toHaveClass(/is-info/);
+    await expect(page.locator('#hint-note')).toHaveText('没有找到安全的下一步');
+    await expect(page.locator('#hint-note')).not.toHaveClass(/is-info/);
     // Stepping up instead of the static solver's lethal left keeps the run alive.
     await page.keyboard.press('ArrowUp');
     await expect(page.locator('#hud-steps')).toHaveText('7');
