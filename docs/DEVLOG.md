@@ -2,6 +2,32 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-29 · C10 交互细节修复 — 提示持续显示与回放滑块快捷键
+
+### 做了什么
+
+- **提示持续显示（`index.html` / `src/styles.css` / `src/ui/app.ts`）**：`#btn-hint` 的下一步提示此前复用棋盘信息条的 2 秒定时器，点击后 2 秒即消失，与 A9「行动后隐藏」的设计不符。现在 `App.showHint` 改为接收文案键 `StringKey`、`tone` 与 `sticky` 标记，并把当前提示存进 `hintBanner`：棋盘上的 `#board-hint` 仍按原样短暂闪现 2 秒（保留「点击即有棋盘反馈」与阻塞 / 出口警告行为），同时在侧栏「本局记录」按钮下方新增 `#hint-note`（`hidden` 默认隐藏，警示态用危险色左边框、信息态用蓝色左边框），持续显示「提示：向…移动 / 原地翻转 / 没有找到安全的下一步」直到下一次行动。`handleAction`、清层推进、进入结算 / 回放、返回标题与重开都经 `hideHint()` 同时清除信息条与侧栏提示；`clearTimers()` 也改走 `hideHint()`，不再只清定时器。
+- **语言切换同步（`src/ui/app.ts`）**：`renderHint()` 按当前语言重新渲染 `hintBanner`；`refreshGameView()` 开头调用它，因此在游戏中切换语言、在帮助页里切换语言后返回、或经帮助页往返时，已淡出的棋盘信息条文本与侧栏持续提示都会即时换成新语言（警示与信息颜色样式同步保留）。
+- **回放滑块不再吞掉快捷键（`src/ui/input.ts`）**：`isTypingTarget` 此前把所有 `INPUT` 都当成输入目标，焦点落在回放进度滑块 `#replay-scrub`（`type="range"`）后 `Space` / `Esc` / `H` / `R` / `Enter` 全部被提前放行给浏览器（页面滚动或无效），与帮助页「Space 播放 / 暂停、Esc 退出回放」的说明矛盾。现在只把文本类输入（`INPUT` 的非 checkbox / radio / range / button / submit / reset / color / file 类型、`TEXTAREA`、`SELECT`、`contenteditable`）视为输入目标；滑块聚焦时方向键 / `Home` / `End` 由回放处理器接管并 `preventDefault()`，`Space` 正常播放 / 暂停、`Esc` 正常退出回放，`#seed-input` 等文本输入框行为不变。
+- **测试（`e2e/game.desktop.spec.ts`）**：扩展「suggests a safe next move from the hint button」——点击后断言 `#hint-note` 可见且 `is-info`；等待棋盘信息条淡出（`not.toHaveClass(/show/)`）后侧栏提示仍可见；连续切换语言断言 `#hint-note` 与 `#board-hint` 文本同步更新为中 / 英文；行动后两者隐藏；再次点击重新显示；无解残局用例补充 `#hint-note` 文本与警示样式断言。每日通关回放用例在拖动滑块到末帧后追加「滑块聚焦时 `Home` → 第 1 帧、`Space` 播放 / 再按暂停、`End` → 末帧、`Esc` 退出回放」断言。
+
+### 为什么这样做
+
+- 常规 UI 审计发现两个与文档承诺不一致的交互缺陷：提示按钮本应「行动后隐藏」，但复用的 2 秒定时器让玩家来不及看完就消失；回放滑块用键盘或鼠标拖动后，键盘焦点留在 range 输入上导致整组回放快捷键失效。两者都属于「界面看起来正常、实际操作与帮助页说明不符」的真实 bug，改动集中在 `app.ts` / `input.ts` / 少量标记与样式，不触碰 core 规则、求解器、生成器或存档格式，也不需要放宽体积预算。
+- 让持续提示落在侧栏按钮下方而不是让棋盘信息条常驻，是为了避免 2 秒后的纸色信息条长期遮住棋盘底行格子（尤其 390px 窄屏下底行恰好可能有校验位 / 电容 / 出口）；棋盘上保留 2 秒闪现，侧栏提供可长期阅读的同一文案，并在切换语言时同步刷新。
+- `e2e` 规划器与 `hintForState` 等 core 纯函数未变，238 项单元测试与覆盖率门槛保持原样；E2E 沿用现有 27 项用例扩充断言，不新增脆弱等待（仅一处 5 秒内等待 2 秒淡出）。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **238 项**单元测试全绿；覆盖率语句 94.6%、分支 90.51%、函数 97%、行 97.31%（门槛维持 90/85/90/90）。
+- `npm run build && npm run size`：`play.html` 266.3 KB（gzip 72.2 KB）；`dist/sw.js` 8 项预缓存（hash `eb6863fd12`）；体积预算 3/3 通过——JS 163.9 / 50.6 KB（98% / 90%）、CSS 48.4 / 9.3 KB（86% / 78%）、单文件 266.3 / 72.2 KB（98% / 93%），累计 gzip 132.2 KB。
+- `npm run test:e2e`：**27 项**全部通过（1.0m）。
+- 浏览器实测（生产预览 4173，Playwright 脚本 `.scratch/verify-c10.ts`，控制台零报错、无横向溢出）：1280×800 中文点击 `#btn-hint` 后 `#board-hint` 显示「提示：向上移动」带 `is-info`，`#hint-note` 同步显示；2.35 秒后信息条 `.show` 已移除而侧栏提示仍可见；切换 `EN` 后两者均为 `Hint: move up`，切回中文恢复「提示：向上移动」；打开帮助并在帮助页切换语言后返回，侧栏提示为英文 `Hint: move up`；按 `ArrowUp` 后步数 1、提示隐藏；再次点击重新出现；系统高对比偏好（`contrast: more`）下侧栏提示为白字 / 深底 / 亮蓝左边框。回放实测：打完试炼 01 进入回放，聚焦 `#replay-scrub` 后 `Home` →「第 1 / 11 步」、`Space` →「暂停」、再 `Space` →「播放」、`End` →「第 11 / 11 步」、`Esc` 回到结算页。英文桌面（`Hint: move up` 淡出后仍可见）与 390×844 触屏中文（侧栏提示在卡片内 320px 宽、无横向溢出）均正常；截图见 `.scratch/c10-hint-desktop.png` / `c10-hint-desktop-en.png` / `c10-hint-mobile.png`（瞬态 / 局部提示不在既有 `docs/screenshots/` 取景内，未刷新截图）。
+
+### 下一步
+
+- 审计中登记的后续候选（已写入 `docs/ROADMAP.md` 下一项候选）：D11 续玩快照校验补强（每日 `targetFloors === BALANCE.dailyFloors`、`floorNumber` 与 `floorLog.length` 一致性、试炼 `seed === trial.seed`、`exitOpen: false` 时至少一枚未收集校验位、`player.flips` 上限 / 求解器 32 位位掩码上限与模块叠加一致、`bufferUsed` 上限、图块 `parity` 字段）；A12 提示与模块效果同步（`hintForState` 计入超频线圈充能获得的额外翻转与缓冲核心剩余吸收次数——目前 0 翻转 + 超频线圈靠充能电容补翻转的路线、或还有缓冲吸收额度时的致伤路线会被误报「没有找到安全的下一步」）；C11 英文单复数与帮助页 CTA 文案同步；C12 清层 / 模块弹层焦点陷阱或去掉 `aria-modal`；D12 修正 `tests/rating.test.ts` / `tests/share.test.ts` 中过时的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 165），并补充生成器相位镜间距不变量与 7 张试炼真实通关解锁 `trial-master` 的测试；E9 自由模式结算页种子链接闭环；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞。
+
 ## 2026-12-28 · E8 第七张试炼「镜面回廊」— 相位镜 × 交替闸门
 
 ### 做了什么
