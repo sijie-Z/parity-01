@@ -397,4 +397,16 @@ describe('trial progress, resume and achievements', () => {
     expect(earned).not.toContain('first-stable');
     expect(earned).not.toContain('grade-s');
   });
+
+  it('unlocks trial-master after clearing all seven trials under real rules', () => {
+    let save = defaultSave();
+    TRIALS.forEach((trial, index) => {
+      save = applyRunResult(save, wonTrial(trial));
+      if (index < TRIALS.length - 1) {
+        expect(save.progress.achievements).not.toContain('trial-master');
+      }
+    });
+    expect(Object.keys(save.progress.trials).sort()).toEqual(TRIALS.map((trial) => trial.id).sort());
+    expect(save.progress.achievements).toContain('trial-master');
+  });
 });

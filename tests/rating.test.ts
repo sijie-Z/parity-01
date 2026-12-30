@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../src/core/balance';
+import { seedForDay } from '../src/core/daily';
 import { dailyRating, floorRating, floorRatings, formatGradeDetail, parStepsFor } from '../src/core/rating';
+import { resolveFloor } from '../src/core/tutorial';
 import type { FloorRecord, RunState } from '../src/core/types';
 import { makeFloor, makeRun } from './helpers';
 
@@ -12,9 +14,9 @@ function dailyRun(overrides: Partial<RunState> = {}): RunState {
     targetFloors: 6,
     floorNumber: 6,
     phase: 'won',
-    shardsAvailable: 14,
-    shardsCollected: 14,
-    motesAvailable: 33,
+    shardsAvailable: 15,
+    shardsCollected: 15,
+    motesAvailable: 29,
     motesCollected: 20,
     steps: 130,
     ...overrides,
@@ -38,8 +40,24 @@ describe('daily rating', () => {
   it('computes the par step budget from floors and shards', () => {
     expect(BALANCE.rating.baseStepsPerFloor).toBe(20);
     expect(BALANCE.rating.stepsPerShard).toBe(3);
-    expect(parStepsFor(6, 14)).toBe(162);
+    expect(parStepsFor(6, 15)).toBe(165);
     expect(parStepsFor(1, 1)).toBe(23);
+  });
+
+  it('matches the real daily shard and mote totals', () => {
+    for (const dayKey of ['2026-12-19', '2026-12-31', '2027-01-01']) {
+      const seed = seedForDay(dayKey);
+      let shards = 0;
+      let motes = 0;
+      for (let floorNumber = 1; floorNumber <= BALANCE.dailyFloors; floorNumber += 1) {
+        const floor = resolveFloor(seed, floorNumber);
+        shards += floor.shardsTotal;
+        motes += floor.motesTotal;
+      }
+      expect(shards, dayKey).toBe(15);
+      expect(motes, dayKey).toBe(29);
+      expect(parStepsFor(BALANCE.dailyFloors, shards), dayKey).toBe(165);
+    }
   });
 
   it('returns null unless the daily run is won', () => {
@@ -58,13 +76,15 @@ describe('daily rating', () => {
       integrityPoints: 2,
       collectionPoints: 1,
       pacePoints: 1,
-      parSteps: 162,
+      parSteps: 165,
     });
   });
 
   it('drops to A when exactly one category is missed', () => {
-    expect(dailyRating(dailyRun({ motesCollected: 19 }))?.grade).toBe('A');
-    expect(dailyRating(dailyRun({ steps: 163 }))?.grade).toBe('A');
+    expect(dailyRating(dailyRun({ motesCollected: 18 }))?.grade).toBe('S');
+    expect(dailyRating(dailyRun({ steps: 165 }))?.grade).toBe('S');
+    expect(dailyRating(dailyRun({ motesCollected: 17 }))?.grade).toBe('A');
+    expect(dailyRating(dailyRun({ steps: 166 }))?.grade).toBe('A');
 
     const hurt = dailyRun();
     hurt.floor.player.integrity = 3;
@@ -120,10 +140,10 @@ describe('daily rating', () => {
   });
 
   it('formats the breakdown line', () => {
-    const rating = dailyRating(dailyRun({ motesCollected: 19, steps: 200 }));
+    const rating = dailyRating(dailyRun({ motesCollected: 17, steps: 200 }));
     expect(rating).not.toBeNull();
-    expect(formatGradeDetail(rating!)).toBe('完整度 +2/2 · 数据核 +0/1 · 步数 +0/1（≤162 步）');
-    expect(formatGradeDetail(rating!, 'en')).toBe('Integrity +2/2 · Motes +0/1 · Pace +0/1 (≤162 steps)');
+    expect(formatGradeDetail(rating!)).toBe('完整度 +2/2 · 数据核 +0/1 · 步数 +0/1（≤165 步）');
+    expect(formatGradeDetail(rating!, 'en')).toBe('Integrity +2/2 · Motes +0/1 · Pace +0/1 (≤165 steps)');
   });
 });
 

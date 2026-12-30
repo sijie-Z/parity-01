@@ -23,10 +23,10 @@ describe('share helpers', () => {
       score: 3895,
       steps: 133,
       kills: 6,
-      shardsCollected: 14,
-      shardsAvailable: 14,
+      shardsCollected: 15,
+      shardsAvailable: 15,
       motesCollected: 15,
-      motesAvailable: 33,
+      motesAvailable: 29,
       seed: 0xabc,
       floorLog: [
         {
@@ -34,16 +34,16 @@ describe('share helpers', () => {
           steps: 20,
           integrityLost: 0,
           motesCollected: 2,
-          motesTotal: 4,
-          shardsCollected: 1,
-          shardsTotal: 1,
+          motesTotal: 2,
+          shardsCollected: 2,
+          shardsTotal: 2,
         },
         {
           floor: 2,
           steps: 21,
           integrityLost: 1,
-          motesCollected: 2,
-          motesTotal: 4,
+          motesCollected: 1,
+          motesTotal: 1,
           shardsCollected: 2,
           shardsTotal: 2,
         },
@@ -52,7 +52,7 @@ describe('share helpers', () => {
           steps: 22,
           integrityLost: 1,
           motesCollected: 0,
-          motesTotal: 4,
+          motesTotal: 5,
           shardsCollected: 2,
           shardsTotal: 2,
         },
@@ -61,7 +61,7 @@ describe('share helpers', () => {
           steps: 23,
           integrityLost: 0,
           motesCollected: 1,
-          motesTotal: 4,
+          motesTotal: 6,
           shardsCollected: 3,
           shardsTotal: 3,
         },
@@ -69,8 +69,8 @@ describe('share helpers', () => {
           floor: 5,
           steps: 24,
           integrityLost: 0,
-          motesCollected: 2,
-          motesTotal: 4,
+          motesCollected: 4,
+          motesTotal: 7,
           shardsCollected: 3,
           shardsTotal: 3,
         },
@@ -78,19 +78,21 @@ describe('share helpers', () => {
           floor: 6,
           steps: 23,
           integrityLost: 0,
-          motesCollected: 3,
-          motesTotal: 4,
+          motesCollected: 7,
+          motesTotal: 8,
           shardsCollected: 3,
           shardsTotal: 3,
         },
       ],
     });
+    expect(state.floorLog.reduce((sum, entry) => sum + entry.shardsTotal, 0)).toBe(15);
+    expect(state.floorLog.reduce((sum, entry) => sum + entry.motesTotal, 0)).toBe(29);
     const text = buildShareText(state);
     expect(text).toContain('PARITY//01 · 每日回路 2026-12-19');
     expect(text).toContain('回路稳定 · 得分 3895 · 评级 A');
     expect(text).toContain('扇区 6/6');
-    expect(text).toContain('校验位 14/14');
-    expect(text).toContain('数据核 15/33');
+    expect(text).toContain('校验位 15/15');
+    expect(text).toContain('数据核 15/29');
     expect(text).toContain('击破 6');
     expect(text).toContain('步数 133');
     expect(text).toContain('完整度 4/4');
