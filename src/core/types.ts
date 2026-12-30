@@ -5,7 +5,17 @@ export type Mode = 'daily' | 'free' | 'trial';
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export type Action = Direction | 'wait';
 export type TileType =
-  'void' | 'wall' | 'floor' | 'gate' | 'static' | 'capacitor' | 'portal' | 'plate' | 'shutter' | 'exit';
+  | 'void'
+  | 'wall'
+  | 'floor'
+  | 'gate'
+  | 'static'
+  | 'capacitor'
+  | 'portal'
+  | 'plate'
+  | 'shutter'
+  | 'inverter'
+  | 'exit';
 
 export type PortalRole = 'entry' | 'exit';
 
@@ -133,6 +143,7 @@ export type GameEvent =
   | { type: 'move'; from: Pos; to: Pos; parity: Parity }
   | { type: 'teleport'; from: Pos; to: Pos; parity: Parity; pairId: number }
   | { type: 'platePressed'; pos: Pos; linkId: number; opened: Pos[] }
+  | { type: 'inverted'; pos: Pos; parity: Parity }
   | { type: 'wait'; parity: Parity }
   | { type: 'blocked'; reason: BlockReason; dir?: Direction }
   | { type: 'shard'; pos: Pos; value: number; remaining: number }

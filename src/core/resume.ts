@@ -1,6 +1,7 @@
+import { BALANCE } from './balance';
 import { seedForDay } from './daily';
-import { MODULE_IDS } from './modules';
-import { isTrialId } from './trials';
+import { countModule, MODULE_IDS } from './modules';
+import { isTrialId, trialById } from './trials';
 import type { Action, ModuleId, RunState } from './types';
 
 const TILE_TYPES = new Set([
@@ -13,6 +14,7 @@ const TILE_TYPES = new Set([
   'portal',
   'plate',
   'shutter',
+  'inverter',
   'exit',
 ]);
 const MODULE_SET = new Set<string>(MODULE_IDS);
@@ -81,15 +83,17 @@ export function normalizeRunState(raw: unknown): RunState | null {
     if (trialId !== null) return null;
     if (typeof raw.dayKey !== 'string' || !DAY_KEY_PATTERN.test(raw.dayKey)) return null;
     if (raw.seed !== seedForDay(raw.dayKey)) return null;
-    if (!isInt(raw.targetFloors) || raw.targetFloors < 1 || raw.targetFloors > 10000) return null;
+    if (raw.targetFloors !== BALANCE.dailyFloors) return null;
   } else if (mode === 'trial') {
     if (!isTrialId(trialId)) return null;
+    if (raw.seed !== trialById(trialId).seed) return null;
     if (raw.dayKey !== null || raw.targetFloors !== 1) return null;
   } else {
     if (trialId !== null || raw.dayKey !== null || raw.targetFloors !== null) return null;
   }
 
   if (!isInt(raw.floorNumber) || raw.floorNumber < 1 || raw.floorNumber > 100000) return null;
+  if (mode === 'trial' && raw.floorNumber !== 1) return null;
   if (raw.phase !== 'playing' && raw.phase !== 'floorClear') return null;
 
   for (const key of COUNTER_KEYS) {
@@ -107,10 +111,15 @@ export function normalizeRunState(raw: unknown): RunState | null {
   if (typeof raw.bufferUsed === 'boolean') bufferUsed = raw.bufferUsed ? 1 : 0;
   else if (isNonNegativeInt(raw.bufferUsed)) bufferUsed = raw.bufferUsed;
   else return null;
+  if (bufferUsed > countModule(raw.modules as ModuleId[], 'buffer')) return null;
 
   if (!Array.isArray(raw.floorLog)) return null;
-  for (const entry of raw.floorLog) {
+  const expectedLogLength = raw.phase === 'floorClear' ? raw.floorNumber : raw.floorNumber - 1;
+  if (raw.floorLog.length !== expectedLogLength) return null;
+  for (let index = 0; index < raw.floorLog.length; index += 1) {
+    const entry = raw.floorLog[index];
     if (!isRecord(entry)) return null;
+    if (entry.floor !== index + 1) return null;
     for (const key of [
       'floor',
       'steps',
@@ -150,6 +159,7 @@ export function normalizeRunState(raw: unknown): RunState | null {
   let capacitorCount = 0;
   const pressedLinks = new Set<number>();
   const closedShutterLinks = new Set<number>();
+  const plateLinks = new Set<number>();
   for (const tile of floor.tiles) {
     if (!isRecord(tile) || typeof tile.type !== 'string' || !TILE_TYPES.has(tile.type)) return null;
     if (tile.type === 'capacitor') capacitorCount += 1;
@@ -162,10 +172,14 @@ export function normalizeRunState(raw: unknown): RunState | null {
     } else if (tile.role !== undefined || tile.pairId !== undefined) {
       return null;
     }
+    if (tile.type === 'gate' || tile.type === 'static' || tile.type === 'capacitor') {
+      if (tile.parity === undefined) return null;
+    }
     if (tile.type === 'plate') {
       if (!isInt(tile.linkId) || tile.linkId < 1 || tile.linkId > 99) return null;
       if (tile.pressed !== undefined && typeof tile.pressed !== 'boolean') return null;
       if (tile.open !== undefined) return null;
+      plateLinks.add(tile.linkId);
       if (tile.pressed === true) pressedLinks.add(tile.linkId);
     } else if (tile.type === 'shutter') {
       if (!isInt(tile.linkId) || tile.linkId < 1 || tile.linkId > 99) return null;
@@ -176,6 +190,7 @@ export function normalizeRunState(raw: unknown): RunState | null {
       return null;
     }
   }
+  if (plateLinks.size > BALANCE.solver.maxPlateLinks) return null;
   for (const linkId of closedShutterLinks) {
     if (pressedLinks.has(linkId)) return null;
   }
@@ -187,9 +202,9 @@ export function normalizeRunState(raw: unknown): RunState | null {
   if (!isRecord(player)) return null;
   if (!isPosInBounds(player.pos, width, height)) return null;
   if (!isParity(player.parity)) return null;
-  if (!isInt(player.maxIntegrity) || player.maxIntegrity < 1 || player.maxIntegrity > 99) return null;
+  if (!isInt(player.maxIntegrity) || player.maxIntegrity < 1) return null;
   if (!isInt(player.integrity) || player.integrity < 1 || player.integrity > player.maxIntegrity) return null;
-  if (!isNonNegativeInt(player.flips) || player.flips > 99) return null;
+  if (!isNonNegativeInt(player.flips)) return null;
   const playerTile = tileAt(player.pos.x, player.pos.y);
   if (playerTile.type === 'wall' || playerTile.type === 'void') return null;
   if (playerTile.type === 'shutter' && playerTile.open !== true) return null;
@@ -247,6 +262,8 @@ export function normalizeRunState(raw: unknown): RunState | null {
   if (tileTypeAt(floor.exit.x, floor.exit.y) !== 'exit') return null;
   if (typeof floor.exitOpen !== 'boolean') return null;
   if (floor.exitOpen && uncollectedShards > 0) return null;
+  if (!floor.exitOpen && shardCount > 0 && uncollectedShards === 0) return null;
+  if (shardCount > BALANCE.solver.maxShards) return null;
   for (const key of ['turn', 'integrityLost', 'shardsTotal', 'motesTotal', 'capacitorsTotal'] as const) {
     if (!isNonNegativeInt(floor[key])) return null;
   }

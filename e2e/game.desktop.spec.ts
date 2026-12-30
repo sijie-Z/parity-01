@@ -31,9 +31,18 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.locator('#btn-daily-label')).toHaveText('开始今日回路');
     await expect(page.locator('#btn-daily')).toBeVisible();
+    await expect(page.locator('#btn-hero-daily')).toBeVisible();
+    await expect(page.locator('#btn-hero-daily-label')).toHaveText('开始今日回路');
+    await expect(page.locator('#hero-streak')).toHaveText('0');
+    await expect(page.locator('#hero-streak-unit')).toHaveText('天');
+    await expect(page.locator('#hero-best')).toHaveText('--');
     await expect(page.locator('#seed-input')).toHaveValue('');
     await expect(page.locator('#screen-game')).toBeHidden();
     await expect(page.locator('#touch-controls')).toBeHidden();
+
+    await page.click('#btn-hero-daily');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#game-mode')).toHaveText('每日回路');
   });
 
   test('starts the live demo trial from the title preview', async ({ page }) => {
@@ -61,8 +70,9 @@ test.describe('PARITY//01 desktop flows', () => {
 
     await page.goto('/');
     const cards = page.locator('#trials-list .trial-card');
-    await expect(cards).toHaveCount(6);
+    await expect(cards).toHaveCount(7);
     await expect(page.locator('.trial-card[data-trial="echo"] b')).toHaveText('回声哨廊');
+    await expect(page.locator('.trial-card[data-trial="mirror"] b')).toHaveText('镜面回廊');
     const card = page.locator(`.trial-card[data-trial="${trial.id}"]`);
     await expect(card).toContainText('双闸初试');
     await expect(card).toContainText('尚未通过');
@@ -166,6 +176,59 @@ test.describe('PARITY//01 desktop flows', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('#screen-result')).toBeVisible();
     await expect(page.locator('#replay-bar')).toBeHidden();
+  });
+
+  test('traps Tab focus inside the clear and module dialogs', async ({ page }) => {
+    const plan = buildDailyPlan(FIXED_DAY_KEY);
+    await page.goto('/');
+    await page.click('#btn-daily');
+    await pressActions(page, plan.floors[0]!);
+
+    await expect(page.locator('#clear-overlay')).toBeVisible();
+    const nextButton = page.locator('#btn-next-floor');
+    const clearHint = page.locator('#clear-keyhint');
+    await expect(nextButton).toBeFocused();
+    await expect(clearHint).toContainText('Tab');
+    await expect(clearHint).toContainText('Esc');
+    await page.keyboard.press('Tab');
+    await expect(nextButton).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(nextButton).toBeFocused();
+    // Even if focus is lost outside the panel, the next Tab returns it to the dialog.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Tab');
+    await expect(nextButton).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    const clearPanel = page.locator('#clear-panel');
+    const modulePanel = page.locator('#module-panel');
+    const options = page.locator('#module-options .module-option');
+    await expect(clearPanel).toBeHidden();
+    await expect(modulePanel).toBeVisible();
+    await expect(options).toHaveCount(3);
+    await expect(options.nth(0)).toBeFocused();
+    const moduleHint = modulePanel.locator('.clear-keyhint');
+    await expect(moduleHint).toContainText('Tab');
+    await expect(moduleHint).toContainText('Esc');
+
+    await page.keyboard.press('Tab');
+    await expect(options.nth(1)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(options.nth(2)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(options.nth(0)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(options.nth(2)).toBeFocused();
+
+    // Escape opens the exit confirmation while the module dialog stays underneath.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#confirm-dialog')).toBeVisible();
+    await expect(modulePanel).toBeVisible();
+    await page.click('#confirm-cancel');
+    await expect(page.locator('#confirm-dialog')).toBeHidden();
+    await expect(modulePanel).toBeVisible();
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.classList.contains('module-option'))).toBe(true);
   });
 
   test('clears the full daily run via real keyboard input and persists the streak', async ({ page }) => {
@@ -339,6 +402,17 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#replay-toggle')).toHaveText('重播');
     expect(pausedCounter).not.toBe(`第 ${totalFrames} / ${totalFrames} 步`);
 
+    // Keyboard shortcuts keep working while the progress slider holds focus.
+    await page.locator('#replay-scrub').focus();
+    await page.keyboard.press('Home');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 1 / ${totalFrames} 步`);
+    await page.keyboard.press('Space');
+    await expect(page.locator('#replay-toggle')).toHaveText('暂停');
+    await page.keyboard.press('Space');
+    await expect(page.locator('#replay-toggle')).toHaveText('播放');
+    await page.keyboard.press('End');
+    await expect(page.locator('#replay-counter')).toHaveText(`第 ${totalFrames} / ${totalFrames} 步`);
+
     await page.keyboard.press('Escape');
     await expect(page.locator('#screen-result')).toBeVisible();
     await expect(page.locator('#replay-bar')).toBeHidden();
@@ -389,13 +463,31 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#board-hint')).toHaveText('提示：向上移动');
     await expect(page.locator('#board-hint')).toHaveClass(/show/);
     await expect(page.locator('#board-hint')).toHaveClass(/is-info/);
+    const hintNote = page.locator('#hint-note');
+    await expect(hintNote).toBeVisible();
+    await expect(hintNote).toHaveText('提示：向上移动');
+    await expect(hintNote).toHaveClass(/is-info/);
+
+    // The board flash fades after a moment, but the hint stays listed under the button.
+    await expect(page.locator('#board-hint')).not.toHaveClass(/show/, { timeout: 5_000 });
+    await expect(hintNote).toBeVisible();
+    await expect(hintNote).toHaveText('提示：向上移动');
+
+    // Switching language updates both the faded board flash and the persistent hint in place.
+    await page.click('#lang-btn');
+    await expect(hintNote).toHaveText('Hint: move up');
+    await expect(page.locator('#board-hint')).toHaveText('Hint: move up');
+    await page.click('#lang-btn');
+    await expect(hintNote).toHaveText('提示：向上移动');
 
     await page.keyboard.press('ArrowUp');
     await expect(page.locator('#hud-steps')).toHaveText('1');
     await expect(page.locator('#board-hint')).not.toHaveClass(/show/);
+    await expect(hintNote).toBeHidden();
 
     await hintButton.click();
     await expect(page.locator('#board-hint')).toHaveText('提示：向上移动');
+    await expect(hintNote).toHaveText('提示：向上移动');
     await expect(page.locator('#screen-game')).toBeVisible();
   });
 
@@ -429,6 +521,8 @@ test.describe('PARITY//01 desktop flows', () => {
     await page.click('#btn-hint');
     await expect(page.locator('#board-hint')).toHaveText('没有找到安全的下一步');
     await expect(page.locator('#board-hint')).not.toHaveClass(/is-info/);
+    await expect(page.locator('#hint-note')).toHaveText('没有找到安全的下一步');
+    await expect(page.locator('#hint-note')).not.toHaveClass(/is-info/);
     // Stepping up instead of the static solver's lethal left keeps the run alive.
     await page.keyboard.press('ArrowUp');
     await expect(page.locator('#hud-steps')).toHaveText('7');
@@ -478,7 +572,7 @@ test.describe('PARITY//01 desktop flows', () => {
 
   test('honours prefers-contrast preferences and keeps helper text readable', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('#trials-list .trial-card')).toHaveCount(6);
+    await expect(page.locator('#trials-list .trial-card')).toHaveCount(7);
     await expect(page.locator('body')).not.toHaveClass(/high-contrast/);
 
     const ratios = await page.evaluate(() => {
@@ -946,6 +1040,7 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('#help-btn')).toHaveText('How to play');
     await expect(page.locator('.achievements-title')).toHaveText('Achievements');
     await expect(page.locator('#achievements-meta')).toHaveText(`0 / ${ACHIEVEMENTS.length} unlocked`);
+    await expect(page.locator('#hero-streak-unit')).toHaveText('days');
     await expect(page.locator('.trial-card[data-trial="gates"] b')).toHaveText('Twin Gates');
     await expect(page.locator('#seed-input')).toHaveAttribute('placeholder', 'Custom seed (optional)');
     await expect(page.locator('#daily-calendar-meta')).toHaveText('No runs yet');
@@ -991,6 +1086,56 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('.daily-card h2')).toHaveText('Daily Run');
   });
 
+  test('uses singular English counts and mirrors the daily CTA inside help', async ({ page }) => {
+    await page.clock.setFixedTime(FIXED_TIME);
+    await page.addInitScript((day) => {
+      window.localStorage.setItem(
+        'parity01.save.v1',
+        JSON.stringify({
+          version: 1,
+          settings: { sound: true },
+          progress: {
+            bestFree: 0,
+            dailyStreak: 1,
+            lastDailyDay: day,
+            dailyBest: { [day]: 1200 },
+            totalRuns: 1,
+            totalWins: 1,
+            trials: {
+              gates: { bestSteps: 1, bestFlips: 0 },
+              hazards: { bestSteps: 9, bestFlips: 1 },
+            },
+          },
+        }),
+      );
+    }, FIXED_DAY_KEY);
+    await page.goto('/');
+
+    await expect(page.locator('#hero-streak')).toHaveText('1');
+    await expect(page.locator('#hero-streak-unit')).toHaveText('day');
+    await expect(page.locator('#daily-streak')).toHaveText('1');
+    await expect(page.locator('#daily-streak-unit')).toHaveText('day');
+    await expect(page.locator('#daily-calendar-meta')).toHaveText('1 day completed');
+    await expect(page.locator('#btn-daily-label')).toHaveText("Replay today's run");
+    await expect(page.locator('#btn-hero-daily-label')).toHaveText("Replay today's run");
+    await expect(page.locator('.trial-card[data-trial="gates"] .trial-best')).toHaveText(
+      'Best 1 step · 0 flips',
+    );
+    await expect(page.locator('.trial-card[data-trial="hazards"] .trial-best')).toHaveText(
+      'Best 9 steps · 1 flip',
+    );
+
+    await page.click('#help-btn');
+    await expect(page.locator('#help-start-btn')).toContainText("Replay today's run");
+    await page.click('#lang-btn');
+    await expect(page.locator('#help-start-label')).toHaveText('再次挑战今日回路');
+    await page.click('#lang-btn');
+    await expect(page.locator('#help-start-label')).toHaveText("Replay today's run");
+    await page.click('#help-back-btn');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#hero-streak-unit')).toHaveText('day');
+  });
+
   test('shows English result, share copy and replay controls for a trial', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/');
@@ -1008,8 +1153,9 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('#screen-result')).toBeVisible();
     await expect(page.locator('#result-kicker')).toHaveText('TRIAL 01 · Twin Gates');
     await expect(page.locator('#result-title')).toHaveText('Trial cleared');
-    await expect(page.locator('#result-sub')).toContainText('Trial 01 cleared · 9 steps');
-    await expect(page.locator('#result-sub')).toContainText('best 9 steps');
+    await expect(page.locator('#result-sub')).toHaveText(
+      'Trial 01 cleared · 9 steps · 1 flip · best 9 steps · 1 flip',
+    );
     await expect(page.locator('#trial-steps')).toHaveText('9');
     await expect(page.locator('#trial-best-steps')).toHaveText('9');
     await expect(page.locator('#trial-best-steps-new')).toHaveText('New best');
@@ -1027,7 +1173,7 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('#btn-copy')).toHaveText('Copied');
     const clip = await page.evaluate(() => navigator.clipboard.readText());
     expect(clip).toContain('PARITY//01 · Trial 01 · Twin Gates');
-    expect(clip).toContain('Trial cleared · 9 steps');
+    expect(clip).toContain('Trial cleared · 9 steps · 1 flip');
     await expect(page.locator('#btn-copy')).toHaveText('Copy result', { timeout: 3500 });
 
     await page.click('#btn-watch-replay');

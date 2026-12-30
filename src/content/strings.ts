@@ -61,7 +61,6 @@ const STRINGS = {
     en: 'One seed per day, six sectors — everyone plays the same map.',
   },
   'title.daily.streak': { zh: '连续完成', en: 'Streak' },
-  'title.daily.daysUnit': { zh: '天', en: 'days' },
   'title.daily.best': { zh: '今日最佳', en: "Today's best" },
   'title.daily.done': {
     zh: '今日回路已稳定 · 可再次挑战刷新分数',
@@ -75,7 +74,7 @@ const STRINGS = {
     en: 'Daily run history for the last 14 days',
   },
   'title.calendar.none': { zh: '尚无记录', en: 'No runs yet' },
-  'title.calendar.days': { zh: '完成 {count} 天', en: '{count} days completed' },
+  'title.calendar.days': { zh: '完成 {count} 天', en: '{count} {dayUnit} completed' },
   'title.calendar.pending': { zh: '待挑战', en: 'Pending' },
   'title.calendar.score': { zh: '{score} 分', en: '{score} pts' },
   'title.calendar.todayPending': { zh: '今日待挑战', en: 'Today: pending' },
@@ -120,13 +119,13 @@ const STRINGS = {
 
   'title.trials.name': { zh: '试炼模式', en: 'Trials' },
   'title.trials.note': {
-    zh: '6 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转',
-    en: '6 handcrafted maps · no modules · tracks best steps and flips',
+    zh: '7 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转',
+    en: '7 handcrafted maps · no modules · tracks best steps and flips',
   },
   'title.trials.aria': { zh: '试炼关卡', en: 'Trial maps' },
   'title.trials.best': {
     zh: '最少步数 {steps} · 最少翻转 {flips}',
-    en: 'Best {steps} steps · flips {flips}',
+    en: 'Best {steps} {stepsUnit} · {flips} {flipsUnit}',
   },
   'title.trials.empty': { zh: '尚未通过 · 暂无记录', en: 'Not cleared · no record yet' },
   'title.trials.bestTitle': {
@@ -205,6 +204,11 @@ const STRINGS = {
   'help.board.plate.desc': {
     zh: '压力板按编号与联动闸门配对，板面与闸门上的数字表示编号。落入压力板即永久按下，同编号的全部联动闸门随之永久升起；关闭的联动闸门像墙一样挡住玩家与故障体、阻挡哨兵视线，升起后可正常通行。第 3 扇区起出现，第 6 扇区起 2 组。下一步会踩到压力板时，棋盘会以同色虚线标出将被开启的闸门。',
     en: 'Plates pair with shutters by number, shown on both. Stepping on a plate presses it permanently and raises every shutter with the same number. Closed shutters block you, glitches and sentinel sight like walls; raised ones are passable. Appears from sector 3; two pairs from sector 6. When your next step presses a plate, the board links the shutters it will open with matching dashed lines.',
+  },
+  'help.board.mirror.title': { zh: '相位镜', en: 'Phase mirror' },
+  'help.board.mirror.desc': {
+    zh: '落入相位镜时，先按行动后的形态完成落点结算，随后形态再翻转一次——因此走到镜面上的这一步，形态与行动前相同；在镜面上原地翻转也会被抵消。借助它可以不消耗翻转次数，改变后续路线的形态节奏。第 3 扇区起出现，第 7 扇区起 2 面。',
+    en: 'Landing on a phase mirror resolves the tile as usual, then flips your parity once more — so the step onto it leaves your form unchanged, and flipping in place on it is cancelled too. Use it to shift the parity rhythm of later moves without spending a flip. Appears from sector 3; two mirrors from sector 7.',
   },
   'help.board.glitch.title': { zh: '故障体 0 / 1', en: 'Glitch 0 / 1' },
   'help.board.glitch.desc': {
@@ -320,12 +324,12 @@ const STRINGS = {
   'game.clear.viewResult': { zh: '查看结算', en: 'View results' },
   'game.clear.chooseModule': { zh: '选择强化模块', en: 'Choose a module' },
   'game.clear.keyResult': {
-    zh: '按 Enter / 空格查看结算',
-    en: 'Press Enter / Space to view results',
+    zh: '按 Enter / 空格查看结算 · Tab 循环焦点 · Esc 退出本局',
+    en: 'Enter / Space for results · Tab cycles focus · Esc exits the run',
   },
   'game.clear.keyModule': {
-    zh: '按 Enter / 空格选择模块',
-    en: 'Press Enter / Space to choose a module',
+    zh: '按 Enter / 空格选择模块 · Tab 循环焦点 · Esc 退出本局',
+    en: 'Enter / Space to choose a module · Tab cycles focus · Esc exits the run',
   },
 
   'game.module.title': { zh: '装配一个强化模块', en: 'Equip a module' },
@@ -334,8 +338,8 @@ const STRINGS = {
     en: 'Pick one of three, lasts the whole run · press 1 / 2 / 3 or ← →',
   },
   'game.module.keyhint': {
-    zh: '← → 切换 · Enter 确认 · 数字键 1–3 直接选择',
-    en: '← → to move · Enter to confirm · 1–3 to pick directly',
+    zh: '← → 切换 · Enter 确认 · 数字键 1–3 · Tab 循环焦点 · Esc 退出本局',
+    en: '← → to move · Enter to confirm · 1–3 to pick · Tab cycles focus · Esc exits the run',
   },
   'game.module.optionAria': {
     zh: '模块 {index}：{name}，{description}',
@@ -356,8 +360,8 @@ const STRINGS = {
   'game.next.current': { zh: '当前', en: 'Now' },
   'game.next.target': { zh: '下一次落点', en: 'Next landing' },
   'game.next.ruleHtml': {
-    zh: '闸门、干扰区、电容格、传送门、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算。',
-    en: 'Gates, hazards, capacitors, portals, glitches, sentinels and splitters all resolve with your <b>next landing</b> parity.',
+    zh: '闸门、干扰区、电容格、传送门、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算；落入相位镜后形态还会再翻转一次。',
+    en: 'Gates, hazards, capacitors, portals, glitches, sentinels and splitters all resolve with your <b>next landing</b> parity; a phase mirror flips your parity once more after landing.',
   },
   'game.next.flipsLeft': {
     zh: '本扇区剩余翻转：{flips} 次',
@@ -398,6 +402,10 @@ const STRINGS = {
   'game.legend.plateHtml': {
     zh: '<b>压力板 / 联动闸门</b>：落入压力板即永久开启同编号闸门（数字 1 / 2 对应）',
     en: '<b>Plate / linked shutter</b>: stepping on a plate permanently opens shutters with the same number (1 / 2)',
+  },
+  'game.legend.mirrorHtml': {
+    zh: '<b>相位镜</b>：落入后形态再翻转一次（本步形态不变）',
+    en: '<b>Phase mirror</b>: flips parity once more on landing (your form stays the same this step)',
   },
   'game.legend.glitchHtml': {
     zh: '<b>故障体 0 / 1</b>：同号走入击破；相邻且形态相同时会反击（圆环 0 · 星形 1）',
@@ -508,19 +516,19 @@ const STRINGS = {
   'result.title.loss': { zh: '信号中断', en: 'Signal lost' },
   'result.sub.trialWinBest': {
     zh: '试炼 {index} 完成 · 本次 {steps} 步 · {flips} 次翻转 · 最少步数 {bestSteps} · 最少翻转 {bestFlips}',
-    en: 'Trial {index} cleared · {steps} steps · {flips} flips · best {bestSteps} steps · {bestFlips} flips',
+    en: 'Trial {index} cleared · {steps} {stepsUnit} · {flips} {flipsUnit} · best {bestSteps} {bestStepsUnit} · {bestFlips} {bestFlipsUnit}',
   },
   'result.sub.trialWin': {
     zh: '试炼 {index} 完成 · 本次 {steps} 步 · {flips} 次翻转',
-    en: 'Trial {index} cleared · {steps} steps · {flips} flips',
+    en: 'Trial {index} cleared · {steps} {stepsUnit} · {flips} {flipsUnit}',
   },
   'result.sub.trialLoss': {
     zh: '试炼中断 · 本次 {steps} 步 · {flips} 次翻转 · 可再次挑战',
-    en: 'Trial aborted · {steps} steps · {flips} flips · try again anytime',
+    en: 'Trial aborted · {steps} {stepsUnit} · {flips} {flipsUnit} · try again anytime',
   },
   'result.sub.dailyWin': {
     zh: '今日回路已完成 · 连续完成 {streak} 天 · 今日最佳 {best}',
-    en: "Daily Run complete · streak {streak} days · today's best {best}",
+    en: "Daily Run complete · streak {streak} {dayUnit} · today's best {best}",
   },
   'result.sub.dailyDone': {
     zh: '今日已完成过结算 · 本次止步于扇区 {floor}',
@@ -528,7 +536,7 @@ const STRINGS = {
   },
   'result.sub.dailyLoss': {
     zh: '止步于扇区 {floor} · 清除 {cleared} 个扇区 · 今日回路仍可重试',
-    en: 'Stopped at sector {floor} · {cleared} sectors cleared · Daily Run can be retried',
+    en: 'Stopped at sector {floor} · {cleared} {sectorUnit} cleared · Daily Run can be retried',
   },
   'result.sub.freeBest': {
     zh: '止步于扇区 {floor} · 清除 {cleared} 层 · 新纪录！',
@@ -636,15 +644,25 @@ const STRINGS = {
   'share.modules': { zh: '模块：{modules}', en: 'Modules: {modules}' },
   'share.trialStatus': {
     zh: '{outcome} · 步数 {steps} · 原地翻转 {flips}',
-    en: '{outcome} · {steps} steps · {flips} flips',
+    en: '{outcome} · {steps} {stepsUnit} · {flips} {flipsUnit}',
   },
   'share.trialStats': {
     zh: '校验位 {shards}/{shardsTotal} · 数据核 {motes}/{motesTotal} · 完整度 {integrity}/{max}',
     en: 'Shards {shards}/{shardsTotal} · Motes {motes}/{motesTotal} · Integrity {integrity}/{max}',
   },
 
+  'unit.day': { zh: '天', en: 'days' },
+  'unit.dayOne': { zh: '天', en: 'day' },
+  'unit.step': { zh: '步', en: 'steps' },
+  'unit.stepOne': { zh: '步', en: 'step' },
+  'unit.flip': { zh: '次翻转', en: 'flips' },
+  'unit.flipOne': { zh: '次翻转', en: 'flip' },
+  'unit.sector': { zh: '个扇区', en: 'sectors' },
+  'unit.sectorOne': { zh: '个扇区', en: 'sector' },
+
   'fx.teleport': { zh: '传送', en: 'Warp' },
   'fx.linked': { zh: '联动开启', en: 'Open' },
+  'fx.mirror': { zh: '反相', en: 'Mirror' },
   'fx.exitOpen': { zh: '出口解锁', en: 'Exit open' },
   'fx.buffer': { zh: '缓冲', en: 'Buffer' },
   'fx.kill': { zh: '击破', en: 'Break' },
@@ -679,6 +697,11 @@ export function resolveLanguage(preference: LanguagePreference, languages: reado
 
 export function localized(lang: Language, zh: string, en: string): string {
   return lang === 'zh' ? zh : en;
+}
+
+/** Picks the singular form for a count of one and the plural form otherwise (zh units are invariant). */
+export function plural(lang: Language, count: number, oneKey: StringKey, manyKey: StringKey): string {
+  return t(lang, count === 1 ? oneKey : manyKey);
 }
 
 /** Looks up a UI string and fills {name} placeholders from vars. */

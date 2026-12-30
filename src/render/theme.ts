@@ -14,6 +14,8 @@ export const COLORS = {
   portalRgb: '180, 140, 255',
   linked: '#9fc2ff',
   linkedRgb: '159, 194, 255',
+  mirror: '#f78be0',
+  mirrorRgb: '247, 139, 224',
   text: '#eaf2ff',
   muted: '#8595b4',
   dim: '#3d4b66',

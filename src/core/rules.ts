@@ -182,6 +182,7 @@ export interface MovePreview {
   teleportTo?: Pos;
   pressesPlate: boolean;
   opensLinkId?: number;
+  willInvert: boolean;
 }
 
 /** Paired exit cell for a portal pair, unless an enemy occupies it (teleport is then cancelled). */
@@ -211,6 +212,7 @@ export function previewMove(floor: FloorState, dir: Direction): MovePreview {
     clearsFloor: false,
     teleports: false,
     pressesPlate: false,
+    willInvert: false,
   };
 
   if (!tile || tile.type === 'wall' || tile.type === 'void') {
@@ -255,6 +257,7 @@ export function previewMove(floor: FloorState, dir: Direction): MovePreview {
     teleportTo: teleportTo ?? undefined,
     pressesPlate,
     opensLinkId: pressesPlate ? (tile.linkId ?? 0) : undefined,
+    willInvert: tile.type === 'inverter',
   };
 }
 
@@ -489,6 +492,13 @@ export function applyAction(state: RunState, action: Action): Transition {
       opened.push({ x: cell % floor.width, y: Math.floor(cell / floor.width) });
     }
     events.push({ type: 'platePressed', pos: { ...player.pos }, linkId, opened });
+  }
+
+  // Phase mirror: after landing resolution, flip the form once more (the step's flip is cancelled).
+  const resting = tileAt(floor, player.pos.x, player.pos.y)!;
+  if (resting.type === 'inverter') {
+    player.parity = flip(player.parity);
+    events.push({ type: 'inverted', pos: { ...player.pos }, parity: player.parity });
   }
 
   // Item pickup.

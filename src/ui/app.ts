@@ -4,6 +4,7 @@ import {
   htmlLang,
   localized,
   nextLanguage,
+  plural,
   resolveLanguage,
   t,
   type Language,
@@ -141,6 +142,7 @@ export class App {
 
   private readonly floorBanner = byId('floor-banner');
   private readonly boardHint = byId('board-hint');
+  private readonly hintNote = byId('hint-note');
   private readonly hurtVignette = byId('hurt-vignette');
   private readonly touchControls = byId('touch-controls');
   private readonly waitButton = this.touchControls.querySelector<HTMLButtonElement>('[data-action="wait"]');
@@ -151,6 +153,7 @@ export class App {
   private pendingResultTimer = 0;
   private bannerTimer = 0;
   private hintTimer = 0;
+  private hintBanner: { key: StringKey; tone: 'warn' | 'info'; sticky: boolean } | null = null;
   private toastTimer = 0;
   private copyTimer = 0;
   private previewTimer = 0;
@@ -198,11 +201,13 @@ export class App {
       });
     }
 
-    byId<HTMLButtonElement>('btn-daily').addEventListener('click', () => {
+    const startDaily = (): void => {
       this.unlockAudio();
       this.sfx.play('click');
       this.startRun('daily');
-    });
+    };
+    byId<HTMLButtonElement>('btn-daily').addEventListener('click', startDaily);
+    byId<HTMLButtonElement>('btn-hero-daily').addEventListener('click', startDaily);
 
     byId<HTMLButtonElement>('btn-resume').addEventListener('click', () => {
       this.unlockAudio();
@@ -244,6 +249,7 @@ export class App {
       if (id) this.chooseModule(id);
     });
     this.moduleOptions.addEventListener('keydown', (event) => this.handleModuleKeys(event));
+    document.addEventListener('keydown', (event) => this.handleOverlayTab(event));
 
     byId<HTMLButtonElement>('btn-replay').addEventListener('click', () => this.handleReplay());
     byId<HTMLButtonElement>('btn-watch-replay').addEventListener('click', () => this.startReplay());
@@ -370,6 +376,7 @@ export class App {
   private refreshGameView(): void {
     const state = this.state;
     if (!state) return;
+    this.renderHint();
     if (this.replay) {
       this.updateGameUi(this.replay.frames[this.replay.index]!.state);
       this.updateReplayControls();
@@ -399,6 +406,16 @@ export class App {
     this.renderer.setLanguage(lang);
     this.previewRenderer.setLanguage(lang);
     this.updateSoundButton();
+    this.renderHelpCta();
+  }
+
+  /** Keeps the help screen's daily CTA in step with whether today's run is already complete. */
+  private renderHelpCta(): void {
+    const doneToday = this.save.progress.lastDailyDay === localDayKey();
+    byId('help-start-label').textContent = t(
+      this.language,
+      doneToday ? 'title.daily.again' : 'title.daily.start',
+    );
   }
 
   private toggleSound(): void {
@@ -536,16 +553,24 @@ export class App {
 
     byId('daily-date-month').textContent = badge.month;
     byId('daily-date-day').textContent = badge.day;
-    byId('daily-streak').textContent = String(
-      activeStreak(progress.lastDailyDay, today, progress.dailyStreak),
-    );
+    const streak = activeStreak(progress.lastDailyDay, today, progress.dailyStreak);
+    const streakUnit = plural(lang, streak, 'unit.dayOne', 'unit.day');
+    byId('daily-streak').textContent = String(streak);
+    byId('hero-streak').textContent = String(streak);
+    byId('daily-streak-unit').textContent = streakUnit;
+    byId('hero-streak-unit').textContent = streakUnit;
 
     const todayBest = progress.dailyBest[today];
-    byId('daily-best').textContent = todayBest !== undefined ? formatScore(todayBest) : '--';
+    const bestText = todayBest !== undefined ? formatScore(todayBest) : '--';
+    byId('daily-best').textContent = bestText;
+    byId('hero-best').textContent = bestText;
 
     const doneToday = progress.lastDailyDay === today;
     byId('daily-state').hidden = !doneToday;
-    byId('btn-daily-label').textContent = t(lang, doneToday ? 'title.daily.again' : 'title.daily.start');
+    const dailyLabel = t(lang, doneToday ? 'title.daily.again' : 'title.daily.start');
+    byId('btn-daily-label').textContent = dailyLabel;
+    byId('btn-hero-daily-label').textContent = dailyLabel;
+    this.renderHelpCta();
 
     byId('free-best').textContent = formatScore(progress.bestFree);
     byId('total-runs').textContent = String(progress.totalRuns);
@@ -607,7 +632,12 @@ export class App {
         const best = document.createElement('p');
         best.className = record ? 'trial-best' : 'trial-best is-empty';
         best.textContent = record
-          ? t(lang, 'title.trials.best', { steps: record.bestSteps, flips: record.bestFlips })
+          ? t(lang, 'title.trials.best', {
+              steps: record.bestSteps,
+              flips: record.bestFlips,
+              stepsUnit: plural(lang, record.bestSteps, 'unit.stepOne', 'unit.step'),
+              flipsUnit: plural(lang, record.bestFlips, 'unit.flipOne', 'unit.flip'),
+            })
           : t(lang, 'title.trials.empty');
         best.title = record
           ? t(lang, 'title.trials.bestTitle', { steps: record.bestSteps, flips: record.bestFlips })
@@ -634,7 +664,10 @@ export class App {
     const completedCount = cells.filter((cell) => cell.completed).length;
     this.dailyCalendarMeta.textContent =
       completedCount > 0
-        ? t(lang, 'title.calendar.days', { count: completedCount })
+        ? t(lang, 'title.calendar.days', {
+            count: completedCount,
+            dayUnit: plural(lang, completedCount, 'unit.dayOne', 'unit.day'),
+          })
         : t(lang, 'title.calendar.none');
     this.dailyCalendarGrid.replaceChildren(
       ...cells.map((cell) => {
@@ -857,17 +890,17 @@ export class App {
     for (const event of events) {
       switch (event.type) {
         case 'blocked':
-          if (event.reason === 'gate') this.showHint(t(this.language, 'hint.gate'));
-          else if (event.reason === 'shutter') this.showHint(t(this.language, 'hint.shutter'));
-          else if (event.reason === 'enemy') this.showHint(t(this.language, 'hint.enemy'));
-          else if (event.reason === 'flips') this.showHint(t(this.language, 'hint.flips'));
-          else if (event.reason === 'wall') this.showHint(t(this.language, 'hint.wall'));
+          if (event.reason === 'gate') this.showHint('hint.gate');
+          else if (event.reason === 'shutter') this.showHint('hint.shutter');
+          else if (event.reason === 'enemy') this.showHint('hint.enemy');
+          else if (event.reason === 'flips') this.showHint('hint.flips');
+          else if (event.reason === 'wall') this.showHint('hint.wall');
           break;
         case 'exitLocked':
-          this.showHint(t(this.language, 'hint.exitLocked'));
+          this.showHint('hint.exitLocked');
           break;
         case 'exitOpen':
-          this.showHint(t(this.language, 'hint.exitOpen'), 'info');
+          this.showHint('hint.exitOpen', 'info');
           break;
         case 'hurt':
           this.flashHurt();
@@ -971,6 +1004,38 @@ export class App {
     this.clearPanel.hidden = true;
     this.modulePanel.hidden = false;
     this.moduleOptions.querySelector<HTMLButtonElement>('.module-option')?.focus({ preventScroll: true });
+  }
+
+  private handleOverlayTab(event: KeyboardEvent): void {
+    if (event.key !== 'Tab' || event.defaultPrevented) return;
+    if (this.confirmDialog.open || this.settingsDialog.open) return;
+    if (this.screen !== 'game' || this.clearOverlay.hidden) return;
+    const panel = !this.clearPanel.hidden
+      ? this.clearPanel
+      : !this.modulePanel.hidden
+        ? this.modulePanel
+        : null;
+    if (!panel) return;
+    const focusables = Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    if (focusables.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const index = active ? focusables.indexOf(active) : -1;
+    const nextIndex = event.shiftKey
+      ? index <= 0
+        ? focusables.length - 1
+        : index - 1
+      : index === -1 || index === focusables.length - 1
+        ? 0
+        : index + 1;
+    event.preventDefault();
+    focusables[nextIndex]!.focus({ preventScroll: true });
   }
 
   private handleModuleKeys(event: KeyboardEvent): void {
@@ -1226,6 +1291,8 @@ export class App {
     let subtitle: string;
     if (trial) {
       const flips = trialFlipsUsed(state);
+      const stepsUnit = plural(lang, state.steps, 'unit.stepOne', 'unit.step');
+      const flipsUnit = plural(lang, flips, 'unit.flipOne', 'unit.flip');
       if (won) {
         const record = progress.trials[trial.id];
         subtitle = record
@@ -1235,22 +1302,37 @@ export class App {
               flips,
               bestSteps: record.bestSteps,
               bestFlips: record.bestFlips,
+              stepsUnit,
+              flipsUnit,
+              bestStepsUnit: plural(lang, record.bestSteps, 'unit.stepOne', 'unit.step'),
+              bestFlipsUnit: plural(lang, record.bestFlips, 'unit.flipOne', 'unit.flip'),
             })
-          : t(lang, 'result.sub.trialWin', { index: pad2(trial.index), steps: state.steps, flips });
+          : t(lang, 'result.sub.trialWin', {
+              index: pad2(trial.index),
+              steps: state.steps,
+              flips,
+              stepsUnit,
+              flipsUnit,
+            });
       } else {
-        subtitle = t(lang, 'result.sub.trialLoss', { steps: state.steps, flips });
+        subtitle = t(lang, 'result.sub.trialLoss', { steps: state.steps, flips, stepsUnit, flipsUnit });
       }
     } else if (daily && won) {
       const best = progress.dailyBest[state.dayKey ?? ''] ?? state.score;
       subtitle = t(lang, 'result.sub.dailyWin', {
         streak: progress.dailyStreak,
         best: formatScore(best),
+        dayUnit: plural(lang, progress.dailyStreak, 'unit.dayOne', 'unit.day'),
       });
     } else if (daily) {
       const alreadyDone = state.dayKey !== null && progress.lastDailyDay === state.dayKey;
       subtitle = alreadyDone
         ? t(lang, 'result.sub.dailyDone', { floor: pad2(state.floorNumber) })
-        : t(lang, 'result.sub.dailyLoss', { floor: pad2(state.floorNumber), cleared });
+        : t(lang, 'result.sub.dailyLoss', {
+            floor: pad2(state.floorNumber),
+            cleared,
+            sectorUnit: plural(lang, cleared, 'unit.sectorOne', 'unit.sector'),
+          });
     } else {
       subtitle = this.resultNewBest
         ? t(lang, 'result.sub.freeBest', { floor: pad2(state.floorNumber), cleared })
@@ -1584,8 +1666,8 @@ export class App {
     this.unlockAudio();
     this.sfx.play('click');
     const hint = hintForState(state);
-    if (hint.action) this.showHint(t(this.language, HINT_KEYS[hint.action]), 'info');
-    else this.showHint(t(this.language, 'hint.suggest.none'));
+    if (hint.action) this.showHint(HINT_KEYS[hint.action], 'info', true);
+    else this.showHint('hint.suggest.none', 'warn', true);
   }
 
   private handleHelpShortcut(): void {
@@ -1671,19 +1753,41 @@ export class App {
     this.bannerTimer = window.setTimeout(() => this.floorBanner.classList.remove('show'), 1500);
   }
 
-  private showHint(text: string, tone: 'warn' | 'info' = 'warn'): void {
-    this.boardHint.textContent = text;
-    this.boardHint.classList.toggle('is-info', tone === 'info');
+  private showHint(key: StringKey, tone: 'warn' | 'info' = 'warn', sticky = false): void {
+    window.clearTimeout(this.hintTimer);
+    this.hintBanner = { key, tone, sticky };
     this.boardHint.classList.remove('show');
+    this.renderHint();
     void this.boardHint.offsetWidth;
     this.boardHint.classList.add('show');
-    window.clearTimeout(this.hintTimer);
-    this.hintTimer = window.setTimeout(() => this.boardHint.classList.remove('show'), 2000);
+    this.hintTimer = window.setTimeout(() => {
+      this.boardHint.classList.remove('show');
+      this.hintTimer = 0;
+      if (!sticky) this.hideHint();
+    }, 2000);
+  }
+
+  /** Re-renders the active hint in the current language; sticky hints stay listed under the button. */
+  private renderHint(): void {
+    const hint = this.hintBanner;
+    if (!hint) return;
+    const text = t(this.language, hint.key);
+    this.boardHint.textContent = text;
+    this.boardHint.classList.toggle('is-info', hint.tone === 'info');
+    this.hintNote.textContent = hint.sticky ? text : '';
+    this.hintNote.classList.toggle('is-info', hint.tone === 'info');
+    this.hintNote.hidden = !hint.sticky;
   }
 
   private hideHint(): void {
     window.clearTimeout(this.hintTimer);
+    this.hintTimer = 0;
+    this.hintBanner = null;
     this.boardHint.classList.remove('show');
+    this.boardHint.textContent = '';
+    this.boardHint.classList.remove('is-info');
+    this.hintNote.textContent = '';
+    this.hintNote.hidden = true;
   }
 
   private showToast(text: string): void {
@@ -1712,12 +1816,11 @@ export class App {
   private clearTimers(): void {
     window.clearTimeout(this.pendingResultTimer);
     window.clearTimeout(this.bannerTimer);
-    window.clearTimeout(this.hintTimer);
     this.hideToast();
+    this.hideHint();
     window.clearTimeout(this.copyTimer);
     this.pendingResultTimer = 0;
     this.bannerTimer = 0;
-    this.hintTimer = 0;
     this.copyTimer = 0;
   }
 }

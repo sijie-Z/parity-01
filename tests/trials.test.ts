@@ -38,13 +38,13 @@ function wonTrial(trial: TrialDef): RunState {
 }
 
 describe('trial definitions and floors', () => {
-  it('exposes six distinct handcrafted trials with lookup helpers', () => {
-    expect(TRIALS).toHaveLength(6);
-    expect(TRIALS.map((trial) => trial.index)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(new Set(TRIALS.map((trial) => trial.id)).size).toBe(6);
-    expect(new Set(TRIALS.map((trial) => trial.name)).size).toBe(6);
-    expect(new Set(TRIALS.map((trial) => trial.nameEn)).size).toBe(6);
-    expect(new Set(TRIALS.map((trial) => trial.seed)).size).toBe(6);
+  it('exposes seven distinct handcrafted trials with lookup helpers', () => {
+    expect(TRIALS).toHaveLength(7);
+    expect(TRIALS.map((trial) => trial.index)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(new Set(TRIALS.map((trial) => trial.id)).size).toBe(7);
+    expect(new Set(TRIALS.map((trial) => trial.name)).size).toBe(7);
+    expect(new Set(TRIALS.map((trial) => trial.nameEn)).size).toBe(7);
+    expect(new Set(TRIALS.map((trial) => trial.seed)).size).toBe(7);
     for (const trial of TRIALS) {
       expect(trial.name.length).toBeGreaterThan(0);
       expect(trial.brief.length).toBeGreaterThan(0);
@@ -122,17 +122,57 @@ describe('trial definitions and floors', () => {
     expect(trialFlipsUsed(state)).toBe(0);
   });
 
+  it('features phase mirrors and alternating gates in the seventh trial', () => {
+    const mirror = trialById('mirror');
+    expect(mirror.index).toBe(7);
+    expect(mirror.nameEn).toBe('Mirror Gallery');
+    expect(mirror.theme).toBe('violet');
+    const floor = buildTrialFloor(mirror);
+    expect([floor.width, floor.height]).toEqual([9, 9]);
+    expect(floor.tiles.filter((tile) => tile.type === 'inverter')).toHaveLength(4);
+    expect(floor.tiles.filter((tile) => tile.type === 'gate')).toHaveLength(4);
+    expect(floor.enemies).toHaveLength(0);
+    expect(floor.shardsTotal).toBe(2);
+    expect(floor.motesTotal).toBe(1);
+    expect(floor.capacitorsTotal).toBe(1);
+
+    const stripped = { ...mirror, map: mirror.map.map((row) => row.replace(/i/g, '.')) };
+    expect(solveFloor(buildTrialFloor(stripped), BALANCE.generator.maxSolveHpLoss).solved).toBe(false);
+
+    const run = createRun({ mode: 'trial', trialId: 'mirror' });
+    const solved = solveFloor(run.floor, 0);
+    expect(solved.solved).toBe(true);
+    expect(solved.minHpLoss).toBe(0);
+
+    const plan = planFloorClear(run);
+    expect(plan).not.toBeNull();
+    expect(plan).toHaveLength(16);
+    let state = run;
+    let inverted = 0;
+    for (const action of plan!) {
+      const next = applyAction(state, action);
+      inverted += next.events.filter((event) => event.type === 'inverted').length;
+      state = next.state;
+    }
+    expect(state.phase).toBe('floorClear');
+    expect(inverted).toBe(4);
+    expect(state.floor.integrityLost).toBe(0);
+    expect(trialFlipsUsed(state)).toBe(0);
+    expect(state.shardsCollected).toBe(2);
+    expect(state.score).toBe(200);
+  });
+
   it('parses every supported map glyph and rejects malformed maps', () => {
     const trial: TrialDef = {
       ...TRIALS[0]!,
-      map: ['###########', '#SghstpqmE#', '#01xycd45.#', '#LMKNkn.a.#', '###########'],
+      map: ['############', '#SghstpqmiE#', '#01xycd45..#', '#LMKNkn.a..#', '############'],
     };
     const floor = buildTrialFloor(trial);
     const tileAt = (x: number, y: number) => floor.tiles[y * floor.width + x]!;
-    expect(floor.width).toBe(11);
+    expect(floor.width).toBe(12);
     expect(floor.height).toBe(5);
     expect(floor.player.pos).toEqual({ x: 1, y: 1 });
-    expect(floor.exit).toEqual({ x: 9, y: 1 });
+    expect(floor.exit).toEqual({ x: 10, y: 1 });
     expect(floor.enemies.map((enemy) => `${enemy.kind}:${enemy.parity}`)).toEqual([
       'glitch:0',
       'glitch:1',
@@ -153,6 +193,7 @@ describe('trial definitions and floors', () => {
     expect(tileAt(6, 2)).toEqual({ type: 'capacitor', parity: 1, spent: false });
     expect(tileAt(7, 2)).toEqual({ type: 'portal', role: 'entry', pairId: 2, parity: 0 });
     expect(tileAt(8, 2)).toEqual({ type: 'portal', role: 'exit', pairId: 2 });
+    expect(tileAt(9, 1)).toEqual({ type: 'inverter' });
     expect(tileAt(1, 3)).toEqual({ type: 'plate', linkId: 1, pressed: false });
     expect(tileAt(2, 3)).toEqual({ type: 'plate', linkId: 2, pressed: false });
     expect(tileAt(3, 3)).toEqual({ type: 'shutter', linkId: 1, open: false });

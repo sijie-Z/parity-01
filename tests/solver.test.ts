@@ -5,7 +5,7 @@ import { solveFloor } from '../src/core/solver';
 import { buildTrialFloor, TRIALS } from '../src/core/trials';
 import { resolveFloor, TUTORIAL_FLOOR_COUNT, tutorialFloorFor } from '../src/core/tutorial';
 import type { FloorState, RunState } from '../src/core/types';
-import { makeFloor } from './helpers';
+import { makeFloor, makeRun } from './helpers';
 
 describe('solver', () => {
   it('finds a route that collects every shard and reaches the exit', () => {
@@ -155,6 +155,61 @@ describe('solver', () => {
         integrityLost: solved.minHpLoss,
       });
     }
+  });
+
+  it('uses a phase mirror when the gate sequence would otherwise need a flip', () => {
+    const mirrored = makeFloor(['#######', '#Si1aE#', '#######'], { flips: 0 });
+    const solved = solveFloor(mirrored, 0);
+    expect(solved.solved).toBe(true);
+    expect(solved.path).not.toContain('wait');
+    let state = createRun({ mode: 'free', seed: 123 });
+    state = {
+      ...state,
+      floor: mirrored,
+      floorNumber: 1,
+      shardsAvailable: mirrored.shardsTotal,
+      motesAvailable: mirrored.motesTotal,
+    };
+    for (const action of solved.path) state = applyAction(state, action).state;
+    expect(state.phase).toBe('floorClear');
+
+    const plain = makeFloor(['#######', '#S.1aE#', '#######'], { flips: 0 });
+    expect(solveFloor(plain, 0).solved).toBe(false);
+  });
+
+  it('models Overclock Coil bonus flips from one-shot capacitors', () => {
+    const floor = makeFloor(['#########', '#S..d1aE#', '#########'], { flips: 0 });
+    expect(solveFloor(floor, 0).solved).toBe(false);
+    const boosted = solveFloor(floor, 0, true, { bonusFlipsPerCharge: 1 });
+    expect(boosted.solved).toBe(true);
+    expect(boosted.path).toEqual(['right', 'right', 'right', 'wait', 'right', 'right', 'right']);
+
+    let state = makeRun(floor, { modules: ['overclock'] });
+    for (const action of boosted.path) state = applyAction(state, action).state;
+    expect(state.phase).toBe('floorClear');
+  });
+
+  it('returns unsolved instead of overflowing bitmasks or allocating huge state spaces', () => {
+    const manyShards = makeFloor(
+      Array.from({ length: 11 }, (_, y) =>
+        Array.from({ length: 11 }, (_, x) => {
+          if (x === 0 || y === 0 || x === 10 || y === 10) return '#';
+          if (x === 1 && y === 1) return 'S';
+          if (x === 2 && y === 1) return 'E';
+          return 'a';
+        }).join(''),
+      ),
+    );
+    let result: ReturnType<typeof solveFloor> | null = null;
+    expect(() => {
+      result = solveFloor(manyShards, 0);
+    }).not.toThrow();
+    expect(result!.solved).toBe(false);
+
+    const hugeFlips = makeFloor(['#######', '#Sa..E#', '#.....#', '#.....#', '#######'], {
+      flips: 1_000_000,
+    });
+    expect(solveFloor(hugeFlips, 0).solved).toBe(false);
   });
 
   it('respects shutters that start open or plates that start pressed', () => {

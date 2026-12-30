@@ -53,6 +53,7 @@ function tileGlyph(tile: Tile): string {
   if (tile.type === 'void') return ' ';
   if (tile.type === 'exit') return 'E';
   if (tile.type === 'floor') return '.';
+  if (tile.type === 'inverter') return 'i';
   if (tile.type === 'portal') {
     const pair: readonly [string, string] = PORTAL_GLYPHS[tile.pairId ?? 1] ?? ['?', '?'];
     return tile.role === 'exit' ? pair[1] : pair[0];
@@ -129,10 +130,10 @@ export function renderFloorView(options: FloorViewOptions): string {
     renderFloorAscii(floor),
     '',
     '图例：S 起点 · E 出口 · . 地面 · # 墙 · 0/1 闸门 · a 校验位 · m 数据核',
-    '      x/y 干扰区 · c/d 电容格 · g/h 故障体 · s/t 哨兵 · p/q 分裂体（前者形态 0，后者形态 1）',
+    '      x/y 干扰区 · c/d 电容格 · i 相位镜（落入后形态再翻转一次） · g/h 故障体 · s/t 哨兵 · p/q 分裂体（前者形态 0，后者形态 1）',
     '      2→3、4→5 传送门（入口 → 配对出口；入口按自身形态号开启）',
     '      L/M 压力板 · K/N 关闭联动闸门 · k/n 开启联动闸门（L→K/k 为第 1 组，M→N/n 为第 2 组）',
-    `统计：闸门 ${countTiles(floor, 'gate')} · 干扰区 ${countTiles(floor, 'static')} · 电容格 ${countTiles(floor, 'capacitor')} · 传送门 ${portalPairs} 对 · 压力板 ${countTiles(floor, 'plate')} · 联动闸门 ${countTiles(floor, 'shutter')} · 校验位 ${shards} · 数据核 ${countItems(floor, 'mote')} · 故障体 ${countEnemies(floor, 'glitch')} · 哨兵 ${countEnemies(floor, 'sentinel')} · 分裂体 ${countEnemies(floor, 'splitter')}`,
+    `统计：闸门 ${countTiles(floor, 'gate')} · 干扰区 ${countTiles(floor, 'static')} · 电容格 ${countTiles(floor, 'capacitor')} · 传送门 ${portalPairs} 对 · 压力板 ${countTiles(floor, 'plate')} · 联动闸门 ${countTiles(floor, 'shutter')} · 相位镜 ${countTiles(floor, 'inverter')} · 校验位 ${shards} · 数据核 ${countItems(floor, 'mote')} · 故障体 ${countEnemies(floor, 'glitch')} · 哨兵 ${countEnemies(floor, 'sentinel')} · 分裂体 ${countEnemies(floor, 'splitter')}`,
     '',
     solve.solved
       ? `可解性：可解（最小失血 ${solve.minHpLoss} / ${budget} · 路径 ${solve.path.length} 步：移动 ${moves} · 原地翻转 ${waits}）`

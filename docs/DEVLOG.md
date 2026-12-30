@@ -2,6 +2,256 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-30 · 发布 v0.9.0 — 相位镜、第七张试炼与体验打磨
+
+### 做了什么
+
+- **版本与发布分支**：从 `develop`（C12 合并提交 `7baa872`）切 `release/v0.9.0`，`npm version 0.9.0 --no-git-tag-version` 升级 `package.json` / `package-lock.json`；`CHANGELOG.md` 将 `[Unreleased]` 内容归入 `## [0.9.0] - 2026-12-30`（新增：E8 第七张试炼「镜面回廊」、E7 标题页主行动与静态预览回退；修复：C12 清层 / 模块弹层焦点陷阱、C11 英文单复数与帮助页 CTA、A12 提示与模块效果同步、D11 续玩快照校验补强、C10 提示持续与回放滑块快捷键、E7 静态预览回退、A11 相位镜）；同步 `index.html` 页脚 `v0.9.0 · MIT License`、`docs/ARCHITECTURE.md` 适用版本、`CLAUDE.md` 版本行与 `docs/ROADMAP.md` 的 v0.9.0 标题与汇总行，推荐顺序改为继续为 v0.10.0 收集 D12 / E9 / D6；重新生成根目录 `play.html`（内嵌 v0.9.0 页脚）与 `dist/sw.js`。
+- **本版涵盖迭代**：A11 相位镜新图块、E7 标题页主行动 CTA 与静态预览回退、E8 第七张试炼「镜面回廊」（4 列 / 3 列 / 2 列网格与通栏）、C10 提示持续显示与回放滑块快捷键、D11 续玩快照校验与求解器上限、A12 提示计入超频线圈 / 缓冲核心、C11 英文单复数与帮助页 CTA、C12 清层 / 模块弹层焦点陷阱与体积预算上调。
+- **文档**：`CHANGELOG.md`、`docs/ROADMAP.md`、`docs/DEVLOG.md`、`docs/ARCHITECTURE.md`、`CLAUDE.md`、`index.html`、`package.json`、`package-lock.json`、`play.html`。
+
+### 为什么这样做
+
+- 自 v0.8.0 以来已积累 8 个已完成迭代（含 1 个新图块、1 张新试炼、多项可访问性与校验加固），按 Git Flow 从 `release/v0.9.0` → `main` 发稳定版并打 `v0.9.0` 标签，触发 Release 附件与 GitHub Pages 部署；`develop` 保持集成分支不直接推送。
+
+### 验证记录
+
+- `npm run format && npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **245 项**单元测试全绿；覆盖率语句 94.66%、分支 90.74%、函数 97.06%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 270.0 KB（gzip 73.2 KB）；`dist/sw.js` 8 项预缓存（hash `24860400cf`）；体积预算 3/3 通过——JS 167.5 / 51.5 KB（95% / 86%）、CSS 48.4 / 9.3 KB（86% / 78%）、单文件 270.0 / 73.2 KB（96% / 92%），累计 gzip 134.0 KB。
+- `npm run test:e2e`：**29 项**全部通过（1.1m）。
+- 核对 `play.html` 内嵌页脚为 `v0.9.0 · MIT License`；合并后在 `main` 打 `v0.9.0` 标签并核对 Release 附件与线上 Pages 页脚 / manifest / `sw.js`。
+
+### 下一步
+
+- 从 `main` 回合并到 `develop` 并同步；下一轮候选：D12 测试夹具与覆盖补强、E9 自由模式种子链接闭环、D6 升级 TypeScript（待 typescript-eslint 解除阻塞）。
+
+## 2026-12-30 · C12 清层 / 模块弹层焦点陷阱 — Tab 循环、Esc 说明与预算上调
+
+### 做了什么
+
+- **焦点陷阱（`src/ui/app.ts`）**：新增 `handleOverlayTab(event)` 并在 `bindEvents()` 注册 document `keydown`。当 `screen === 'game'`、`#clear-overlay` 可见且没有顶层 `<dialog>` 打开时，对 `Tab` / `Shift+Tab` 调用 `preventDefault()`，在当前可见弹层（`#clear-panel` 或 `#module-panel`）内查询可聚焦控件：清层面板只有 `#btn-next-floor`，Tab / Shift+Tab 都保持焦点；模块面板的 3 个 `.module-option` 按 0→1→2→0 循环、Shift+Tab 反向；焦点丢失在弹层外时 Tab 拉回首个（Shift+Tab 拉回末个）。原生确认弹窗 / 设置弹窗打开时不拦截。
+- **Esc 行为说明（`src/content/strings.ts` / `index.html`）**：`game.clear.keyResult`、`game.clear.keyModule`、`game.module.keyhint` 中英文补充「Tab 循环焦点 · Esc 退出本局 / Tab cycles focus · Esc exits the run」，并同步 `index.html` 静态回退文本；Esc 仍按既有逻辑打开退出确认，弹层保持在下方。
+- **体积预算显式上调（`scripts/size-budget.json`）**：C12 后 JS 达 167.5 KB（原预算 168 KB 的 100%），显式上调至 JS 176/60 KB、单文件 280/80 KB（CSS 56/12 KB 不变），并在 CHANGELOG / README / ARCHITECTURE 记录原因。
+- **测试（`e2e/game.desktop.spec.ts`）**：新增「traps Tab focus inside the clear and module dialogs」——通关每日第 1 扇区后验证清层面板提示含 Tab / Esc、Tab 与 Shift+Tab 保持焦点、主动 blur 后 Tab 回到 `#btn-next-floor`；Enter 进入模块弹层后验证提示含 Tab / Esc、Tab 0→1→2→0 与 Shift+Tab 反向、Esc 打开 `#confirm-dialog` 且取消后仍留在模块弹层、再次 Tab 聚焦仍为 `.module-option`。E2E 28 → 29 项。
+- **文档**：同步 `CHANGELOG.md`、`docs/ROADMAP.md`（C12 完成，推荐顺序更新）、`docs/ARCHITECTURE.md`、`README.md`、`CLAUDE.md`。
+
+### 为什么这样做
+
+- `.clear-card` / `.module-panel` 声明了 `role="dialog" aria-modal="true"`，但覆盖层只覆盖棋盘，键盘 Tab 原本可以跑到仍可点击的顶栏 / 辅助面板，与模态语义不一致；C12 用最小改动在 document 层捕获 Tab，让焦点留在当前弹层内，同时保留 pointer 交互与既有 Enter / Space / 数字键 / 方向键操作。
+- Esc 在弹层中不直接关闭（清层 / 模块选择是必经过渡），仍打开退出确认并保持弹层；在弹层 keyhint 中写明 Tab 与 Esc 行为，避免玩家误以为 Esc 会取消已清层结果。C12 添加的焦点逻辑与说明让 JS 触达旧预算上限，因此显式上调预算并在文档记录，避免后续迭代无预警超限。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **245 项**单元测试全绿；覆盖率语句 94.66%、分支 90.74%、函数 97.06%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 270.0 KB（gzip 73.2 KB）；`dist/sw.js` 8 项预缓存（hash `28ed9cdfbf`）；体积预算 3/3 通过——JS 167.5 / 51.5 KB（95% / 86%）、CSS 48.4 / 9.3 KB（86% / 78%）、单文件 270.0 / 73.2 KB（96% / 92%），累计 gzip 134.0 KB。
+- `npm run test:e2e`：**29 项**全部通过（1.1m）。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：1280×800 与 390×844 中英文清层 / 模块弹层的 Tab / Esc 提示均完整位于弹层内（手机端英文换行为 2 行）、模块三选一连续 3 次 Tab 回到首个选项，页面横向溢出差值 0。未刷新截图（属于焦点 / 提示文案变化，既有截图不展示弹层；可后续发布时统一刷新）。
+
+### 下一步
+
+- v0.9.0 已积累 A11、E7、E8、C10、D11、A12、C11、C12；推荐继续 D12（测试夹具与覆盖补强）或 E9（自由模式种子链接闭环），随后发布 v0.9.0。
+
+## 2026-12-30 · C11 英文单复数与帮助页 CTA 文案同步
+
+### 做了什么
+
+- **文案层（`src/content/strings.ts`）**：新增 `plural(lang, count, oneKey, manyKey)`（`count === 1` 取单数键，其余取复数键；中文单位不变）与单位键 `unit.day / unit.dayOne / unit.step / unit.stepOne / unit.flip / unit.flipOne / unit.sector / unit.sectorOne`，移除仅作静态回退的 `title.daily.daysUnit`。英文模板改用占位符：`title.calendar.days`（`{count} {dayUnit} completed`）、`result.sub.dailyWin`（`streak {streak} {dayUnit}`）、`title.trials.best`（`Best {steps} {stepsUnit} · {flips} {flipsUnit}`）、`result.sub.trialWinBest / trialWin / trialLoss`、`result.sub.dailyLoss`（`{cleared} {sectorUnit} cleared`）与 `share.trialStatus`；中文模板保持原样（`t()` 只替换模板里出现的占位符）。
+- **应用层（`src/ui/app.ts` / `src/ui/share.ts` / `index.html`）**：`renderTitle()` 按 `plural(lang, streak, 'unit.dayOne', 'unit.day')` 更新 `#hero-streak-unit` / `#daily-streak-unit`（0 / 2 → `days`，1 → `day`；中文恒为「天」）；`renderDailyCalendar`、`renderTrials`、`showResult` 与 `buildShareText` 传入对应单位。帮助页 `#help-start-btn` 内的静态 `data-i18n` 文案改为 `<span id="help-start-label">`，新增 `App.renderHelpCta()` 按 `progress.lastDailyDay === localDayKey()` 与当前语言设置 `title.daily.start / again`，在 `applyLanguage()` 与 `renderTitle()` 中调用，因此今日已通关时帮助页 CTA 与标题页 `#btn-daily-label` / `#btn-hero-daily-label` 一致显示「再次挑战今日回路 / Replay today's run」，在帮助页内切换语言也即时更新。
+- **测试**：`tests/strings.test.ts` 新增「uses singular English units for a count of one」（`plural` 单复数选择、日历摘要 `1 day completed`、每日结算 `streak 1 day`、试炼最佳 `Best 1 step · 0 flips` / `Best 9 steps · 1 flip`、试炼结算副标题与失败 `1 sector cleared`，并保留中文断言）；`tests/share.test.ts` 英文试炼分享断言改为 `Trial cleared · 9 steps · 0 flips` 并新增 1 次翻转单数 `1 flip` 用例；`e2e/game.desktop.spec.ts` 新增「uses singular English counts and mirrors the daily CTA inside help」（预置今日已通关、`dailyStreak = 1`、试炼记录 `gates { 1, 0 }` / `hazards { 9, 1 }` 的存档，核对标题页单数文案、日历摘要、试炼最佳、帮助页 CTA 及切换语言同步），英文试炼结算 / 复制战绩用例强化为完整副标题 `Trial 01 cleared · 9 steps · 1 flip · best 9 steps · 1 flip` 与 `Trial cleared · 9 steps · 1 flip`；中文标题页与英文默认用例补 `#hero-streak-unit` 断言（单元测试 244 → 245 项、E2E 27 → 28 项）。
+- **文档**：同步 `CHANGELOG.md`、`docs/ROADMAP.md`（C11 标为完成，更正推荐顺序中把 C12 误标为 E9 的条目）、`README.md`、`docs/ARCHITECTURE.md`、`CLAUDE.md`。
+
+### 为什么这样做
+
+- C11 是路线图推荐顺序第一项：英文界面在数量为 1 时仍输出复数（`Streak 1 days`、`1 days completed`、`Best 1 steps`、`1 flips`、`1 sectors cleared`），对英文玩家是明显的文案缺陷；帮助页 `#help-start-btn` 写死「开始今日回路 / Start today's run」，今日已通关时与标题页「再次挑战今日回路 / Replay today's run」不一致。
+- 采用「单位键 + `plural()` + 模板占位符」而不是整句复制两份，改动集中在字典与几处调用，中文模板零改动；没有引入 `Intl.PluralRules`（zh / en 只有 `count === 1` 一档，纯函数更小且确定性更好，也避免体积继续膨胀——JS 已到预算 99%）。
+- 帮助页 CTA 由 `renderHelpCta()` 统一设置，在 `applyLanguage()` 与 `renderTitle()` 都调用，保证在帮助页内切换语言、完成每日回路返回标题后立即同步，不再依赖静态 `data-i18n`。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **245 项**单元测试全绿；覆盖率语句 94.66%、分支 90.74%、函数 97.06%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 269.0 KB（gzip 72.9 KB）；`dist/sw.js` 8 项预缓存（hash `d495c906af`）；体积预算 3/3 通过——JS 166.5 / 51.2 KB（99% / 91%）、CSS 48.4 / 9.3 KB（86% / 78%）、单文件 269.0 / 72.9 KB（99% / 93%），累计 gzip 133.5 KB。
+- `npm run test:e2e`：**28 项**全部通过（1.3m）。
+- 浏览器实测（生产预览 4173，脚本 `.scratch/verify-c11.ts`，控制台零报错）：1280×800 英文预置存档（今日已通关、连续 1 天、试炼 `gates 1/0` 与 `hazards 9/1`）标题页显示 `Streak 1 day · Today's best 1,200`、`1 day completed`、`Replay today's run`（主 CTA 与 `#btn-daily-label` 一致）、`Best 1 step · 0 flips`、`Best 9 steps · 1 flip`；打开帮助页 CTA 为 `Replay today's run`，切换语言后变为「再次挑战今日回路」，返回标题后中文显示「连续完成 1 天」「最少步数 1 · 最少翻转 0」。1280×800 中文新存档显示「连续完成 0 天」与帮助页「开始今日回路」。390×844 英文预置存档显示 `Streak 1 day`、`1 day completed`、`Best 1 step · 0 flips`，帮助页 CTA 为 `Replay today's run`；标题页与帮助页横向溢出均为 0。截图见 `.scratch/c11-title-desktop-en.png` / `c11-help-desktop-en.png` / `c11-title-mobile-en.png` / `c11-help-mobile-en.png`（单复数与局部 CTA 文案不在既有 `docs/screenshots/` 取景内，未刷新截图）。
+
+### 下一步
+
+- v0.9.0 已积累 A11、E7、E8、C10、D11、A12、C11；按修正后的推荐顺序继续 C12（清层 / 模块弹层焦点陷阱与 `aria-modal` 一致性）或 D12（测试夹具与覆盖补强），随后发布 v0.9.0。
+- 注意体积预算中 JS 原始体积已达 99%（166.5 / 168 KB），后续新增内容前需评估是否收紧文案键或显式上调预算。
+
+## 2026-12-29 · A12 提示与模块效果同步 — 超频线圈充能与缓冲核心吸收
+
+### 做了什么
+
+- **求解器（`src/core/solver.ts` / `balance.ts`）**：`solveFloor` 新增可选第 4 参数 `SolveOptions.bonusFlipsPerCharge`（默认 0）。当该值 > 0 时：
+  - 收集未消耗电容格（`spent !== true`），用独立位掩码跟踪一次性充能（新增 `BALANCE.solver.maxCapacitors = 8` 上限，超限返回无解）；`flipStates` 上限扩展为 `startFlips + bonusFlips * 未消耗电容数`。
+  - 移动落点或原地翻转落在同号未充能电容时，设置电容位并给剩余翻转加上 `bonusFlipsPerCharge`；已充能 / 已标记的电容不会重复触发。
+  - 未传选项时 `capStates = 1`、`maxFlips = startFlips`，状态编码与原有行为保持一致，生成器 / 平衡报告的求解预算完全不变。
+- **提示（`src/core/hint.ts`）**：新增 `staticBudget(state)`（`integrity - 1 + max(0, buffer 模块数量 - bufferUsed)`）与 `solveForState(state)`（把 `overclockFlipsFor(modules)` 传给求解器）；首选求解与备选后继求解都使用模块感知的预算 / 求解器。
+- **测试**：`tests/hint.test.ts` 新增「counts Overclock Coil flips earned by charging capacitors」（`#S..d1aE#`、0 翻转：无模块返回无提示；超频线圈提示向右并逐步跟随 7 步清层）与「counts remaining Buffer Core absorbs as survivable static damage」（1 完整度 + 1 缓冲核心提示向右并 5 步清层、完整度保持 1/4；叠加缓冲剩余 1 次可提示、2 次用尽后无提示）；`tests/solver.test.ts` 新增超频线圈求解与真实规则回放用例。单元测试 241 → 244 项。
+- **文档**：同步 `CHANGELOG.md`、`docs/ROADMAP.md`（A12 完成，推荐顺序更新）、`docs/ARCHITECTURE.md`、`README.md`、`CLAUDE.md`。
+
+### 为什么这样做
+
+- A12 是 D11 之后推荐顺序第一项（提示相关）：提示此前只用「`integrity - 1` + 当前 `flips`」做静态求解，拥有超频线圈时看不到「先踩电容补翻转再过闸门」的路线，拥有缓冲核心时会把可用一次吸收扛下的干扰区当成致命；玩家有模块反而得到「没有找到安全的下一步」。
+- 求解器只在显式传入 `bonusFlipsPerCharge` 时增加电容位掩码维度，生成器与平衡报告保持零开销与原预算；提示层用「预算 + 剩余吸收」等价换算缓冲核心（每次吸收正好抵消 1 点静态伤害，结果精确），并继续用 A10 的真实规则预演与两步前瞻保证不会推荐致死首步。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **244 项**单元测试全绿；覆盖率语句 94.65%、分支 90.73%、函数 97.05%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 267.6 KB（gzip 72.6 KB）；`dist/sw.js` 8 项预缓存（hash `e61e808ab4`）；体积预算 3/3 通过——JS 165.3 / 50.9 KB（98% / 91%）、CSS 48.4 / 9.3 KB（86% / 78%）、单文件 267.6 / 72.6 KB（98% / 93%），累计 gzip 132.8 KB。
+- `npm run test:e2e`：**27 项**全部通过（1.1m）。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：预置超频快照（0 翻转）点击提示显示「提示：向右移动」；向右 3 步充能电容后翻转 0→1、提示隐藏；再次点击提示显示「提示：原地翻转」；Space 后连续向右 3 步进入清层（7 步、翻转 0）。预置缓冲快照（1/4 完整度）提示「提示：向右移动」，向右 5 步清层且完整度保持 1/4；移除缓冲模块的同图悬停提示显示「没有找到安全的下一步」（非 info）。无界面变化，未刷新截图。
+
+### 下一步
+
+- v0.9.0 已积累 A11、E7、E8、C10、D11、A12；按推荐顺序继续 C11（英文单复数与帮助页 CTA）或 E9（清层 / 模块弹层焦点陷阱），再发布 v0.9.0。
+
+## 2026-12-29 · D11 续玩快照校验补强 — 每日目标、楼层记录与求解器边界
+
+### 做了什么
+
+- **续玩校验（`src/core/resume.ts`）**：
+  - 每日模式固定 `targetFloors === BALANCE.dailyFloors`（6）；试炼校验 `seed === trialById(trialId).seed` 且 `floorNumber === 1`。
+  - `floorLog.length` 必须等于 `phase === 'floorClear' ? floorNumber : floorNumber - 1`，且条目 `floor` 从 1 连续递增。
+  - `bufferUsed` 不得超过 `buffer` 模块数量（旧布尔 `true` 在无缓冲模块时拒绝）；`exitOpen === false` 且至少 1 枚校验位全部收集时拒绝；`gate` / `static` / `capacitor` 必须携带 `parity`；不同压力板 `linkId` ≤ `BALANCE.solver.maxPlateLinks`（8）、校验位数量 ≤ `BALANCE.solver.maxShards`（16）。
+  - 移除 `player.flips` 与 `maxIntegrity` 的 99 硬上限，改用安全非负整数边界，允许超频线圈 / 稳压器在自由模式深层合法叠加。
+- **求解器边界（`src/core/balance.ts` / `solver.ts`）**：`BALANCE.solver` 新增 `maxShards: 16`、`maxPlateLinks: 8`、`maxStates: 4_000_000`；`solveFloor` 在 `1 << n` 位掩码前检查校验位 / 压力板数量，在 `Int32Array(totalStates)` 分配前检查状态数安全上限；超限返回 `{ solved: false, minHpLoss: null, path: [] }`，不会因 31+ 校验位抛错或 32 枚时位掩码回绕误判可解，也不会因超大 `flips` 分配巨大数组。
+- **测试**：`tests/resume.test.ts` 新增「enforces daily target floors, trial seed/floor, floor log sequencing and exit invariants」「requires parity on parity tiles and caps shard / plate bitmasks」，修正原先重复 `floorLog` 的 floorClear 夹具与无缓冲模块的旧布尔快照用例；`tests/solver.test.ts` 新增「returns unsolved instead of overflowing bitmasks or allocating huge state spaces」。单元测试 238 → 241 项。
+- **文档**：同步 `CHANGELOG.md`、`docs/ROADMAP.md`（D11 完成，推荐顺序更新）、`docs/ARCHITECTURE.md`、`README.md`、`CLAUDE.md`。
+
+### 为什么这样做
+
+- 路线图推荐顺序首项 D11 集中修补续玩快照的若干不一致：每日 `targetFloors: 3` 可让篡改快照在第 3 层判胜并与回放分歧；`floorLog` 长度 / 序号与当前层不一致会让清层面板与回放错位；锁定出口 + 全校验位已收集的快照会让求解器 / 提示承诺无法通过的路线；99 上限会拒绝合法的深层自由局；未限制的校验位 / 压力板数量会让求解器 32 位位掩码溢出或分配巨量状态数组。
+- 校验只增加规则可达的不变量，并保留无校验位的测试夹具（0 枚校验位时 `exitOpen: false` 仍合法）与旧版缺失回放字段的兼容；求解器上限取远高于正常楼层（校验位 ≤3、压力板 ≤2）的 16 / 8，不影响生成器与日常游玩。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **241 项**单元测试全绿；覆盖率语句 94.63%、分支 90.65%、函数 97%、行 97.28%。
+- `npm run build && npm run size`：`play.html` 266.9 KB（gzip 72.4 KB）；`dist/sw.js` 8 项预缓存（hash `0bf7cf992b`）；体积预算 3/3 通过——JS 164.5 / 50.8 KB（98% / 91%）、CSS 48.4 / 9.3 KB（86% / 78%）、单文件 266.9 / 72.4 KB（98% / 93%），累计 gzip 132.4 KB。
+- `npm run test:e2e`：**27 项**全部通过（49.2s）。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错、无横向溢出）：合法每日快照显示「每日回路 · 扇区 01 / 06 · 得分 0」并可进入；`targetFloors: 3`、锁定出口但全校验位已收集、`floorLog` 长度不符的三类快照均不显示继续卡片；`flips: 150` / `maxIntegrity: 120` 的合法深层自由快照显示「自由回路 · 扇区 01 · 得分 0」并可进入。无界面变化，未刷新截图。
+
+### 下一步
+
+- v0.9.0 已积累 A11、E7、E8、C10、D11；按路线图继续做 A12（提示与模块效果同步）或 C11（英文单复数 / 帮助页 CTA），随后发布 v0.9.0。
+
+## 2026-12-29 · C10 交互细节修复 — 提示持续显示与回放滑块快捷键
+
+### 做了什么
+
+- **提示持续显示（`index.html` / `src/styles.css` / `src/ui/app.ts`）**：`#btn-hint` 的下一步提示此前复用棋盘信息条的 2 秒定时器，点击后 2 秒即消失，与 A9「行动后隐藏」的设计不符。现在 `App.showHint` 改为接收文案键 `StringKey`、`tone` 与 `sticky` 标记，并把当前提示存进 `hintBanner`：棋盘上的 `#board-hint` 仍按原样短暂闪现 2 秒（保留「点击即有棋盘反馈」与阻塞 / 出口警告行为），同时在侧栏「本局记录」按钮下方新增 `#hint-note`（`hidden` 默认隐藏，警示态用危险色左边框、信息态用蓝色左边框），持续显示「提示：向…移动 / 原地翻转 / 没有找到安全的下一步」直到下一次行动。`handleAction`、清层推进、进入结算 / 回放、返回标题与重开都经 `hideHint()` 同时清除信息条与侧栏提示；`clearTimers()` 也改走 `hideHint()`，不再只清定时器。
+- **语言切换同步（`src/ui/app.ts`）**：`renderHint()` 按当前语言重新渲染 `hintBanner`；`refreshGameView()` 开头调用它，因此在游戏中切换语言、在帮助页里切换语言后返回、或经帮助页往返时，已淡出的棋盘信息条文本与侧栏持续提示都会即时换成新语言（警示与信息颜色样式同步保留）。
+- **回放滑块不再吞掉快捷键（`src/ui/input.ts`）**：`isTypingTarget` 此前把所有 `INPUT` 都当成输入目标，焦点落在回放进度滑块 `#replay-scrub`（`type="range"`）后 `Space` / `Esc` / `H` / `R` / `Enter` 全部被提前放行给浏览器（页面滚动或无效），与帮助页「Space 播放 / 暂停、Esc 退出回放」的说明矛盾。现在只把文本类输入（`INPUT` 的非 checkbox / radio / range / button / submit / reset / color / file 类型、`TEXTAREA`、`SELECT`、`contenteditable`）视为输入目标；滑块聚焦时方向键 / `Home` / `End` 由回放处理器接管并 `preventDefault()`，`Space` 正常播放 / 暂停、`Esc` 正常退出回放，`#seed-input` 等文本输入框行为不变。
+- **测试（`e2e/game.desktop.spec.ts`）**：扩展「suggests a safe next move from the hint button」——点击后断言 `#hint-note` 可见且 `is-info`；等待棋盘信息条淡出（`not.toHaveClass(/show/)`）后侧栏提示仍可见；连续切换语言断言 `#hint-note` 与 `#board-hint` 文本同步更新为中 / 英文；行动后两者隐藏；再次点击重新显示；无解残局用例补充 `#hint-note` 文本与警示样式断言。每日通关回放用例在拖动滑块到末帧后追加「滑块聚焦时 `Home` → 第 1 帧、`Space` 播放 / 再按暂停、`End` → 末帧、`Esc` 退出回放」断言。
+
+### 为什么这样做
+
+- 常规 UI 审计发现两个与文档承诺不一致的交互缺陷：提示按钮本应「行动后隐藏」，但复用的 2 秒定时器让玩家来不及看完就消失；回放滑块用键盘或鼠标拖动后，键盘焦点留在 range 输入上导致整组回放快捷键失效。两者都属于「界面看起来正常、实际操作与帮助页说明不符」的真实 bug，改动集中在 `app.ts` / `input.ts` / 少量标记与样式，不触碰 core 规则、求解器、生成器或存档格式，也不需要放宽体积预算。
+- 让持续提示落在侧栏按钮下方而不是让棋盘信息条常驻，是为了避免 2 秒后的纸色信息条长期遮住棋盘底行格子（尤其 390px 窄屏下底行恰好可能有校验位 / 电容 / 出口）；棋盘上保留 2 秒闪现，侧栏提供可长期阅读的同一文案，并在切换语言时同步刷新。
+- `e2e` 规划器与 `hintForState` 等 core 纯函数未变，238 项单元测试与覆盖率门槛保持原样；E2E 沿用现有 27 项用例扩充断言，不新增脆弱等待（仅一处 5 秒内等待 2 秒淡出）。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **238 项**单元测试全绿；覆盖率语句 94.6%、分支 90.51%、函数 97%、行 97.31%（门槛维持 90/85/90/90）。
+- `npm run build && npm run size`：`play.html` 266.3 KB（gzip 72.2 KB）；`dist/sw.js` 8 项预缓存（hash `eb6863fd12`）；体积预算 3/3 通过——JS 163.9 / 50.6 KB（98% / 90%）、CSS 48.4 / 9.3 KB（86% / 78%）、单文件 266.3 / 72.2 KB（98% / 93%），累计 gzip 132.2 KB。
+- `npm run test:e2e`：**27 项**全部通过（1.0m）。
+- 浏览器实测（生产预览 4173，Playwright 脚本 `.scratch/verify-c10.ts`，控制台零报错、无横向溢出）：1280×800 中文点击 `#btn-hint` 后 `#board-hint` 显示「提示：向上移动」带 `is-info`，`#hint-note` 同步显示；2.35 秒后信息条 `.show` 已移除而侧栏提示仍可见；切换 `EN` 后两者均为 `Hint: move up`，切回中文恢复「提示：向上移动」；打开帮助并在帮助页切换语言后返回，侧栏提示为英文 `Hint: move up`；按 `ArrowUp` 后步数 1、提示隐藏；再次点击重新出现；系统高对比偏好（`contrast: more`）下侧栏提示为白字 / 深底 / 亮蓝左边框。回放实测：打完试炼 01 进入回放，聚焦 `#replay-scrub` 后 `Home` →「第 1 / 11 步」、`Space` →「暂停」、再 `Space` →「播放」、`End` →「第 11 / 11 步」、`Esc` 回到结算页。英文桌面（`Hint: move up` 淡出后仍可见）与 390×844 触屏中文（侧栏提示在卡片内 320px 宽、无横向溢出）均正常；截图见 `.scratch/c10-hint-desktop.png` / `c10-hint-desktop-en.png` / `c10-hint-mobile.png`（瞬态 / 局部提示不在既有 `docs/screenshots/` 取景内，未刷新截图）。
+
+### 下一步
+
+- 审计中登记的后续候选（已写入 `docs/ROADMAP.md` 下一项候选）：D11 续玩快照校验补强（每日 `targetFloors === BALANCE.dailyFloors`、`floorNumber` 与 `floorLog.length` 一致性、试炼 `seed === trial.seed`、`exitOpen: false` 时至少一枚未收集校验位、`player.flips` 上限 / 求解器 32 位位掩码上限与模块叠加一致、`bufferUsed` 上限、图块 `parity` 字段）；A12 提示与模块效果同步（`hintForState` 计入超频线圈充能获得的额外翻转与缓冲核心剩余吸收次数——目前 0 翻转 + 超频线圈靠充能电容补翻转的路线、或还有缓冲吸收额度时的致伤路线会被误报「没有找到安全的下一步」）；C11 英文单复数与帮助页 CTA 文案同步；C12 清层 / 模块弹层焦点陷阱或去掉 `aria-modal`；D12 修正 `tests/rating.test.ts` / `tests/share.test.ts` 中过时的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 165），并补充生成器相位镜间距不变量与 7 张试炼真实通关解锁 `trial-master` 的测试；E9 自由模式结算页种子链接闭环；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞。
+
+## 2026-12-28 · E8 第七张试炼「镜面回廊」— 相位镜 × 交替闸门
+
+### 做了什么
+
+- **新试炼（`src/core/trials.ts`）**：`TrialId` 新增 `'mirror'`，`TRIALS` 末尾追加第 7 张 9×9 手作试炼「镜面回廊 / Mirror Gallery」（紫晶 VIOLET 主题，固定种子 7107）：
+  ```
+  #########
+  #Si.0ac.#
+  #####i..#
+  #...1...#
+  #y#i#####
+  #...#####
+  ###0##..#
+  #m..ia1E#
+  #########
+  ```
+  4 面相位镜（`i`，位于 (2,1)/(5,2)/(3,4)/(4,7)）与 4 扇交替闸门（`0 / 1 / 0 / 1`，位于 (4,1)/(4,3)/(3,6)/(6,7)）排成 S 形回廊；2 枚校验位在 (5,1) 与 (5,7)；右上 2×3 画廊藏 1 个电容格 `c`（(6,1)，可选 +20 分），左下壁龛藏 1 个数据核 `m`（(1,7)，可选 +25 分），西侧画廊有 1 块干扰区 `y`（(1,4)）。无敌人。
+- **核心机制验证（`.scratch/trial7-design.ts` / `.scratch/trial7-verify.ts`）**：设计上让每面镜子的「保持形态」抵消一次原本必需的原地翻转——最优解 `右×4、下×2、左×2、下×4、右×4` 共 16 步、0 翻转、0 失血、4 次 `inverted`、200 分；拓扑上每跨一条普通/闸门边形态不变，只有镜面边改变形态，因此闸门 0/1 交替与镜面交错恰好逐一对齐。将地图中全部 `i` 替换为 `.` 后 `solveFloor(..., 3)` 返回不可解、规划器无解，证明相位镜为通关必需。右上画廊与西侧画廊都是保奇偶的诱饵（到达闸门时形态错误需额外翻转），踩电容（2 步）与捡数据核（4 步往返）则各自保形态的额外得分路线。
+- **标题页网格与文案（`src/styles.css` / `src/content/strings.ts` / `index.html`）**：`.trials-list` 桌面 4 列（4 + 3 两行）；`@media (max-width: 1099px)` 3 列、≤600px 2 列，且在这两种布局下 `.trial-card:last-child:nth-child(odd)` 以 `grid-column: 1 / -1` 通栏，避免 7 张卡片出现孤立的半行卡片。`title.trials.note` 中英文与 `index.html` 静态说明改为 7 张；`trial-master` 成就描述本就基于 `TRIALS.length`，自动更新为「通关全部 7 张试炼 / Clear all 7 trials」。
+- **测试**：`tests/trials.test.ts` 元数据断言改为 7 张（索引 1–7、id / 名称 / 英文名 / 种子唯一），新增「features phase mirrors and alternating gates in the seventh trial」——核对 9×9、4 面相位镜、4 扇闸门、无敌人、2 校验位 / 1 数据核 / 1 电容，去掉 `i` 后静态无解，`solveFloor(floor, 0)` 可解，并用 `planFloorClear` 以真实规则通关：16 步、4 次 `inverted`、0 失血、0 翻转、2 校验位、200 分；E2E 试炼用例与偏好对比度用例的卡片数改为 7 并断言「镜面回廊」卡片（单元测试 237 → 238 项）。
+- **文档**：同步 `CHANGELOG.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/ROADMAP.md`（v0.9.0 新增 E8 与推荐顺序）、`CLAUDE.md`；刷新 `docs/screenshots/`（`mobile-title` / `mobile-game`）。
+
+### 为什么这样做
+
+- 上一迭代 A11 刚加入相位镜图块，DEVLOG 的下一步就建议做「相位镜主题试炼或新模块」；第 7 张试炼是最小、最内聚的后续：只改 `TRIALS` 数据、标题页网格 / 说明与测试 / 文档，不引入新规则或状态维度，求解器、回放、续玩、分享与成就全部数据驱动自动适配。
+- 设计上刻意让纯靠原地翻转的路线超出 3 次翻转预算（无镜时 0 翻转 16 步的解需要 4 次等待才能通过交替闸门），迫使玩家真正理解「踩镜保持形态」的新规则，而不是把它当成可有可无的装饰；同时给出「4+3 / 3 列 + 通栏 / 2 列 + 通栏」的自适应网格，让 7 张试炼卡片在桌面、平板与手机上都保持整齐。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **238 项**单元测试全绿；覆盖率语句 94.6%、分支 90.51%、函数 97%、行 97.31%（门槛维持 90/85/90/90）。
+- `npm run build && npm run size`：`play.html` 265.4 KB（gzip 72.0 KB）；`dist/sw.js` 8 项预缓存（hash `8e964ee5bf`）；体积预算 3/3 通过——JS 163.4 / 50.4 KB（97% / 90%）、CSS 48.0 / 9.3 KB（86% / 78%）、单文件 265.4 / 72.0 KB（98% / 92%），累计 gzip 131.7 KB。
+- `npm run test:e2e`：**27 项**全部通过（1.2m）。
+- 浏览器实测（生产预览 4173，Playwright 脚本 `.scratch/verify-trial7.mjs`，控制台零报错、无横向溢出）：1280×800 标题页 7 张卡片排成 4 列（4 + 3），900×800 为 3 列且第 7 张通栏，390×844 为 2 列且第 7 张通栏；中英文说明均为 7 张 / `7 handcrafted maps`，新卡片显示 `TRIAL 07 · 镜面回廊 / Mirror Gallery`。点击试炼 07 进入游戏（`试炼 07 · 镜面回廊`、`紫晶 · VIOLET`），踏上 (2,1) 镜面后棋盘 `aria-label` 的「当前形态」保持 0、步数 1；按真实键盘输入 16 步通关，清层面板显示步数 16、「原地翻转 0」、完整度 4/4、翻转余 3；结算页 `TRIAL 07 · 镜面回廊`、试炼通过、16 步 / 0 翻转并标出「新纪录」，存档 `progress.trials.mirror = { bestSteps: 16, bestFlips: 0 }`，返回标题卡片 `data-cleared="true"` 且显示「最少步数 16 · 最少翻转 0」；英文环境 `Trial 07 · Mirror Gallery` 正常。已运行 `.scratch/screens.mjs` 刷新截图。
+
+### 下一步
+
+- v0.9.0 已积累 A11 相位镜、E7 标题页主行动 CTA 与 E8 第七张试炼「镜面回廊」三项；可继续收集小迭代或择机从 `develop` 切 `release/v0.9.0` 走发布流程；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞。
+
+## 2026-12-28 · E7 标题页首屏主行动 CTA 与静态预览裸 HTML 回退
+
+### 做了什么
+
+- **首屏主行动（`index.html` / `styles.css` / `ui/app.ts`）**：标题页 hero 的说明文案下方新增 `.hero-actions`：主按钮 `#btn-hero-daily`「开始今日回路」与旁边的今日状态行 `#hero-streak`（连续天数）/ `#hero-best`（今日最佳）；`#btn-hero-daily` 与原有 `#btn-daily` 共用同一个 `startRun('daily')` 处理函数，`renderTitle()` 同步两者文案（今日已通关时都变为「再次挑战今日回路」）和状态；`#btn-hero-daily` 设 `min-height: 56px`、蓝色底边强调、桌面 1280×800 首屏可见，≤600px 全宽并单独显示状态行；规则 chip 内边距从 14px 收紧到 10px，1280 宽度下三条规则单行显示。
+- **源码入口静态预览回退（`index.html`）**：`file-redirect` 内联脚本增强——`file:` 继续直接 `location.replace('./play.html')`；http(s) 下在 `DOMContentLoaded` 检查 `script[src="/src/main.ts"]` 存在且 `script[src="/@vite/client"]` 不存在时同样跳到 `play.html`。这样源码入口被普通静态服务器 / 非 Vite 预览打开时不再显示没有 CSS/JS 的裸 HTML；Vite 开发服务器（注入 `/@vite/client`）与生产 `dist/index.html`（脚本已改为哈希资源，无 `/src/main.ts`）均不受影响。
+- **测试（`e2e/game.desktop.spec.ts`）**：标题页用例新增 `#btn-hero-daily` 可见 / 文案、`#hero-streak` 为 0、`#hero-best` 为 `--` 的断言，并点击 `#btn-hero-daily` 进入每日回路验证 `#game-mode` 为「每日回路」。
+- **文档**：同步 `CHANGELOG.md`、`docs/ROADMAP.md`（v0.9.0 新增 E7）、`docs/ARCHITECTURE.md`、`README.md`、`CLAUDE.md`；刷新 `docs/screenshots/`。
+
+### 为什么这样做
+
+- 用户反馈截图显示的是源码入口 `index.html` 在非 Vite 预览环境下的裸 HTML（默认按钮样式、`12月 19` 静态占位、无样式 / 无画布）；实际生产构建与 Vite 开发服务器一直是完整的印刷海报风界面。修复回退逻辑并确保 Browser 预览指向开发服务器，避免再次被误认为游戏界面坏掉。
+- 同时把标题页的主要行动提前到首屏：此前「开始今日回路」按钮位于每日卡片底部，在 1280×800 下需要滚动才能看到；新的 hero 主按钮 + 今日状态让玩家打开页面即可开局，并保持印刷海报风（墨色实心按钮 + 蓝色底边强调，不引入阴影 / 渐变 / 发光）。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **237 项**单元测试全绿；覆盖率语句 94.6%、分支 90.51%、函数 97%、行 97.31%。
+- `npm run build && npm run size`：`play.html` 264.8 KB（gzip 71.8 KB）；`dist/sw.js` 8 项预缓存（hash `3595006c02`）；体积预算 3/3 通过——JS 163.1 / 50.3 KB（97% / 90%）、CSS 47.8 / 9.3 KB（85% / 77%）、单文件 264.8 / 71.8 KB（97% / 92%），累计 gzip 131.4 KB。
+- `npm run test:e2e`：**27 项**全部通过（41.8s）。
+- 浏览器实测（Playwright 脚本，控制台零报错、无横向溢出）：普通静态 HTTP 服务器（4199）打开 `/index.html` 自动跳到 `/play.html`，背景为纸色 `rgb(234, 236, 228)`、演示画布 412×412、`#btn-hero-daily` 可见；Vite 开发服务器（5173）保持 `/` 不跳转，样式与 hero CTA 正常；1280×800 与 390×844 截图确认主按钮在首屏、手机端全宽显示；运行 `.scratch/screens.mjs` 刷新 `docs/screenshots/`。
+
+### 下一步
+
+- v0.9.0 已有 A11 相位镜与 E7 标题页主行动 / 预览修复；继续收集新迭代（例如相位镜主题试炼或新模块），再视规模发布 v0.9.0。
+
+## 2026-12-28 · A11 新图块「相位镜」— 落点再翻转一次的形态节拍器
+
+### 做了什么
+
+- **核心规则（`src/core/types.ts` / `rules.ts` / `floor-map.ts` / `resume.ts`）**：`TileType` 新增 `inverter`，ASCII 地图 DSL 新增字符 `i`。落入相位镜（或在其上原地翻转）时，先按行动后的形态完成落点结算，随后 `player.parity` 再翻转一次并产生 `inverted` 事件（`pos`、最终 `parity`）——因此踏上镜面的一步形态与行动前保持不变、在镜面上的原地翻转会被抵消（仍消耗翻转次数）；敌人阶段与后续行动使用翻转后的最终形态。`previewMove` 新增 `willInvert`；`normalizeRunState` 允许 `inverter` 图块，物品仍只能位于 `floor` 格。
+- **求解器与生成器（`src/core/solver.ts` / `generator.ts` / `simulate.ts`）**：求解器在移动 / 原地翻转的落点计算后再翻转一次形态位（只更新已跟踪的 parity，不增加状态维度）；生成器新增 `params.inverters`（第 1–2 层 0、第 3–6 层 1、第 7 层起 2），在距起点 / 出口 ≥ 2、彼此间隔 ≥ 3 的未占用地面中优先选开放格（`wallNeighbors ≤ 1`）放置；平衡模拟与 `npm run report` 新增「相位镜」列。
+- **渲染与音效（`src/render/theme.ts` / `renderer.ts` / `audio/sfx.ts`）**：新增镜面色 `COLORS.mirror`（`#f78be0`）；`drawMirror` 绘制切角镜框 + 虚线镜轴 + 上下对向交换箭头；`preview.willInvert` 以镜面色描边下一步；`inverted` 事件播放扩散环、粒子与「反相 / Mirror」浮字并触发新增的 `invert` 双音镜像音效。
+- **界面与文档（`index.html` / `styles.css` / `strings.ts`）**：侧栏图例与帮助页「棋盘上的东西」新增相位镜条目（中英文标题 / 说明），NEXT 规则说明补充「落入相位镜后形态还会再翻转一次」；新增 `--mirror` / `--mirror-rgb`（含 `body.high-contrast` 与 `prefers-contrast: more`）与 `.glyph-mirror` 样式；`renderFloorView` 图例 / 统计新增 `i` 相位镜。
+- **测试**：`tests/rules.test.ts` 新增 3 项（落点取消翻转 + 预览 `willInvert` + 下一步过闸门 1、镜面原地翻转抵消但仍耗次数、哨兵按镜后形态结算）；`tests/solver.test.ts` 新增「相位镜替代翻转过闸门并用真实规则回放清层」；`tests/resume.test.ts` 新增镜面快照往返与物品不可压镜面；`tests/trials.test.ts` 全字符地图补 `i`；生成器 / 平衡模拟 / 楼层预览 / 全局计数测试更新（单元测试 232 → 237 项），`tests/strings.test.ts` 补 `fx.mirror` 断言。
+- **文档**：同步 `CHANGELOG.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/ROADMAP.md`（新开 v0.9.0 迭代段）、`CLAUDE.md`；刷新 `docs/screenshots/`（`title` / `gameplay` / `mobile-title` / `mobile-game`）。
+
+### 为什么这样做
+
+- v0.9.0 的首项迭代，给核心的「行动即翻转」加一个不靠新增按钮、而是改变路线节奏的图块：相位镜不消耗翻转次数、也不直接得分，但能让玩家把后续落点的 0 / 1 节拍整体错开一格——绕路踩镜 vs 花翻转/完整度硬闯，提供新的路线取舍，并且与闸门、干扰区、电容格、敌人形态天然组合。
+- 规则保持纯状态机：镜面只做「落点结算后再翻一次 + 一个事件」，不引入额外状态维度，求解器与回放天然支持；生成器优先把镜面放在开放格，避免堵死单线走廊导致可解率下降——实测 30 种子 × 6 层仍 100% 可解、0 兜底。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **237 项**单元测试全绿；覆盖率语句 94.6%、分支 90.51%、函数 97%、行 97.31%。
+- `npm run build && npm run size`：`play.html` 263.2 KB（gzip 71.6 KB）；`dist/sw.js` 8 项预缓存（hash `bd6fa95188`）；体积预算 3/3 通过——JS 162.9 / 50.3 KB（97% / 90%）、CSS 47.2 / 9.2 KB（84% / 76%）、单文件 263.2 / 71.6 KB（97% / 92%），累计 gzip 131.0 KB。
+- `npm run test:e2e`：**27 项**全部通过（37.7s），每日 6 层（第 3–6 层现含相位镜）由真实键盘规划通关。
+- `npm run floor -- --seed 123 --floor 4`：生成图含 `i` 相位镜（第 5 行 `#dmix.0..m#`），图例 / 统计 / 可解性输出正常；`npm run report`：30 种子 × 6 层可解率 100%、兜底 0、失血样本 8.9%、平均步数 15.0→29.2、平均翻转 0.0→1.4、平均失血 0.00→0.23。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错、无横向溢出）：预置 7×7 相位镜演示快照，1280×800 走上 `(2,1)` 相位镜后「当前」仍为 0、下一次落点 1、步数 1、翻转仍 3，再向右通过闸门 1 后当前变为 1；390×844 触屏同样保持 0 且步数 1；中英文图例 / 帮助页相位镜条目与 `⇄` 图标正常、`反相` 浮字与镜面色描边可见；已运行 `.scratch/screens.mjs` 刷新截图。
+
+### 下一步
+
+- v0.9.0 已开始（当前 A11 相位镜）；继续收集新迭代，例如围绕相位镜的专门试炼或新模块 / 体验打磨，再视规模发布 v0.9.0；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞。
+
 ## 2026-12-27 · 发布 v0.8.0 — 种子分享链接、提示安全与交互打磨
 
 ### 做了什么

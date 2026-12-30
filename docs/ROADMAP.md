@@ -4,6 +4,47 @@
 > 单个条目应能在一次 20–40 分钟的会话内完成；大功能先拆成小步再逐日推进。
 > 状态：`[x]` 已完成 · `[ ]` 待做 · `[~]` 进行中（若标记进行中，请在 DEVLOG 写明剩余步骤）。
 
+## v0.9.0 — 相位镜、第七张试炼与体验打磨（2026-12-30 发布）
+
+- [x] **C12** 清层 / 模块弹层焦点陷阱与 `aria-modal` 一致性（2026-12-30 完成）
+  - `App.handleOverlayTab` 监听 document `keydown`：当处于游戏页、`#clear-overlay` 可见且无顶层 `<dialog>` 打开时，拦截 `Tab` / `Shift+Tab`，在当前可见弹层（`#clear-panel` 或 `#module-panel`）的可聚焦控件间循环（清层单按钮保持焦点；模块三选一在 3 个选项间循环；焦点丢失在弹层外时拉回首个 / 末个）；`openModulePicker` 仍默认聚焦首个选项。
+  - `game.clear.keyResult` / `game.clear.keyModule` / `game.module.keyhint` 中英文补充「Tab 循环焦点 · Esc 退出本局」说明，`index.html` 静态回退文本同步；Esc 仍打开退出确认且弹层保持在下方。
+  - 体积预算显式上调：JS 168/56 → 176/60 KB、单文件 272/78 → 280/80 KB（C12 后 JS 95% / 86%、单文件 96% / 92%）。
+  - 验收：E2E 新增「traps Tab focus inside the clear and module dialogs」（清层单按钮 Tab/Shift+Tab 保持、焦点丢失后 Tab 拉回、模块三选一 Tab 0→1→2→0 与 Shift+Tab 反向、Esc 打开退出确认后取消仍留在模块弹层；E2E 29 项）；单元测试 245 项；浏览器实测 1280×800 与 390×844 中英文提示完整位于弹层内、无横向溢出、控制台零报错；`play.html` 270.0 KB（体积预算 3/3 通过）；未刷新截图。
+
+- [x] **A12** 提示与模块效果同步：超频线圈与缓冲核心（2026-12-29 完成）
+  - `core/solver.ts` 新增 `SolveOptions.bonusFlipsPerCharge`（可选）：`bonusFlipsPerCharge > 0` 时收集未消耗电容格并用电容位掩码（上限 `BALANCE.solver.maxCapacitors = 8`）跟踪一次性充能，移动 / 原地翻转落入同号电容时增加额外翻转，`flipStates` 上限为 `startFlips + bonus * 未消耗电容数`；未传选项时状态空间与旧行为完全一致，生成器预算不受影响。
+  - `core/hint.ts` 的 `staticBudget(state)` 把未消耗的缓冲核心剩余吸收数计入静态失血预算（`integrity - 1 + max(0, buffer 数量 - bufferUsed)`），并调用 `solveForState(state)` 将 `overclockFlipsFor(modules)` 传给求解器；首选与备选路径都使用模块感知求解。
+  - 验收：`tests/hint.test.ts` 新增「counts Overclock Coil flips earned by charging capacitors」（`#S..d1aE#` 0 翻转：无模块无提示，超频线圈提示向右并逐步跟随 7 步清层）与「counts remaining Buffer Core absorbs as survivable static damage」（1 点完整度 + 缓冲核心提示向右并清层、叠加缓冲已消耗 / 剩余区分），`tests/solver.test.ts` 新增超频线圈求解与真实规则回放用例；单元测试 244 项、E2E 27 项；浏览器实测预置超频快照提示「向右移动」、充能后翻转 0→1、提示「原地翻转」、7 步清层；缓冲核心 1 完整度提示「向右移动」并 5 步清层，无模块同图提示「没有找到安全的下一步」，控制台零报错；`play.html` 267.6 KB（体积预算 3/3 通过：JS 98% / 91%）；无界面变化未刷新截图。
+
+- [x] **D11** 续玩快照校验补强：每日目标层数、楼层记录与模块 / 求解器边界（2026-12-29 完成）
+  - `normalizeRunState`：每日 `targetFloors` 固定为 `BALANCE.dailyFloors`（6）；试炼校验 `seed === trialById(trialId).seed` 且 `floorNumber === 1`；`floorLog.length` 必须等于 `phase === 'floorClear' ? floorNumber : floorNumber - 1` 且每条 `floor` 从 1 连续递增；`bufferUsed ≤ buffer 模块数量`；`exitOpen === false` 且至少 1 枚校验位全部收集时拒绝（真实规则在最后一枚校验位拾取后立即开出口）；移除 `player.flips` 与 `maxIntegrity` 的 99 硬上限（超频线圈 / 稳压器可叠加，改用安全非负整数边界）；`gate` / `static` / `capacitor` 必须携带 `parity`；校验位数量 ≤ `BALANCE.solver.maxShards`（16）、压力板不同 `linkId` ≤ `maxPlateLinks`（8）。
+  - `BALANCE.solver` 新增 `maxShards / maxPlateLinks / maxStates`（16 / 8 / 4,000,000）；`core/solver.ts` 在 `1 << n` 位掩码与 `Int32Array(totalStates)` 分配前做上限检查，超限（含 31+ 校验位或超大 `flips` 导致状态爆炸）直接返回 `{ solved: false, minHpLoss: null, path: [] }`，不再抛错或位掩码回绕。
+  - 验收：`tests/resume.test.ts` 新增「enforces daily target floors, trial seed/floor, floor log sequencing and exit invariants」「requires parity on parity tiles and caps shard / plate bitmasks」并修正 `floorLog` / 旧布尔缓冲夹具；`tests/solver.test.ts` 新增超大校验位与翻转数的优雅拒绝用例；单元测试 241 项、E2E 27 项；浏览器实测合法每日 / 高翻转（150）快照显示继续卡片并可进入，`targetFloors: 3` / 锁定出口但全校验位已收集 / `floorLog` 长度不符的快照被拒，控制台零报错、无横向溢出；`play.html` 266.9 KB（体积预算 3/3 通过：JS 98% / 91%）；无界面变化未刷新截图。
+
+- [x] **C10** 交互细节修复：提示持续显示、语言同步与回放滑块快捷键（2026-12-29 完成）
+  - `#btn-hint` 的下一步提示此前复用临时信息条的 2 秒定时器，点击后 2 秒即消失，与 A9「行动后隐藏」的设计不符。`App.showHint(key, tone, sticky)` 改为接收 `StringKey` 并把当前提示存入 `hintBanner`：棋盘 `#board-hint` 仍短暂闪现 2 秒（阻塞 / 出口警告行为不变），侧栏「本局记录」按钮下方新增 `#hint-note`（`hidden` 默认隐藏，警示态危险色左边框 / 信息态蓝色左边框）持续显示提示直到下一次行动；`hideHint()` 同时清除两者，`clearTimers()` 改走 `hideHint()`。`renderHint()` 在 `refreshGameView()` 开头调用，切换语言或经帮助页往返后信息条与侧栏提示按新语言即时刷新。
+  - `ui/input.ts` 的 `isTypingTarget` 只把文本类输入（`INPUT` 中除 checkbox / radio / range / button / submit / reset / color / file 外、`TEXTAREA`、`SELECT`、`contenteditable`）视为输入目标，回放进度滑块 `#replay-scrub` 聚焦时 `Space` / `←` `→` / `Home` / `End` / `Esc` / `H` 仍按帮助页说明工作（此前全部被提前放行给浏览器）。
+  - 验收：E2E 扩展「suggests a safe next move from the hint button」（等待棋盘信息条淡出后侧栏提示仍可见、切换语言同步、行动后隐藏、再点重新显示）与无解残局提示的 `#hint-note` 断言；每日通关回放用例追加滑块聚焦时 `Home` / `Space` / `End` / `Esc` 断言（E2E 27 项）；单元测试 238 项、`npm run check` 全绿；`play.html` 266.3 KB（gzip 72.2 KB，预算 3/3 通过：JS 163.9 / 50.6 KB、CSS 48.4 / 9.3 KB、单文件 266.3 / 72.2 KB）；浏览器实测 1280×800 中 / 英文与 390×844 触屏提示淡出后仍可见、高对比样式正常、回放滑块聚焦快捷键有效、无横向溢出、控制台零报错；未刷新 `docs/screenshots/`（瞬态 / 局部提示不在既有截图取景内）。
+
+- [x] **A11** 相位镜（Phase Mirror）新图块（2026-12-28 完成）
+  - `TileType` 新增 `inverter`，ASCII 地图 DSL 新增 `i`；落入相位镜（或在其上原地翻转）时，先按行动后的形态完成落点结算，随后形态再翻转一次并产生 `inverted` 事件——因此踏上镜面的一步形态与行动前相同、在镜面上的原地翻转被抵消，敌人阶段使用翻转后的最终形态；`previewMove` 新增 `willInvert`。求解器在落点 / 原地翻转后同步更新形态位（不增加状态维度）；生成器第 3–6 层各放 1 面、第 7 层起 2 面（距起点 / 出口 ≥ 2、彼此间隔 ≥ 3，优先开放格 `wallNeighbors ≤ 1`）。
+  - 渲染：`render/theme.ts` 新增 `mirror` 色（`#f78be0`，高对比 `#ffb3e6`），`drawMirror` 绘制切角镜面 + 虚线镜轴 + 对向交换箭头；`preview.willInvert` 以镜面色描边下一步；`inverted` 事件触发扩散环、粒子与「反相 / Mirror」浮字，`audio/sfx.ts` 新增 `invert` 双音镜像音效。图例、帮助页（中英文）与 `game.next.ruleHtml` 新增相位镜说明，`styles.css` 新增 `--mirror` 与 `.glyph-mirror`（高对比同步）。
+  - 验收：`tests/rules.test.ts` 新增 3 项（落点取消翻转与预览 `willInvert` / 镜面原地翻转抵消但仍耗次数 / 敌人阶段按镜后形态结算）、`tests/solver.test.ts` 新增相位镜替代翻转通过闸门并用真实规则回放清层的用例、`tests/resume.test.ts` 新增相位镜快照往返与物品不可压镜面的用例、`tests/trials.test.ts` 全字符解析补 `i`、生成器 / 平衡模拟 / 楼层预览测试更新相位镜数量与统计，单元测试 237 项；E2E 27 项全部通过；浏览器实测 1280×800 与 390×844 中英文图例 / 帮助无溢出、走上相位镜后「当前」保持 0 且步数 +1、下一步通过闸门 1 后变为 1、`反相` 浮字与紫色描边正常、控制台零报错；`npm run report` 新基线：可解率 100%、兜底 0、失血样本 8.9%、平均步数 15.0→29.2、平均翻转 0.0→1.4、平均失血 0.00→0.23；`play.html` 263.2 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
+- [x] **E7** 标题页首屏主行动与源码入口静态预览回退（2026-12-28 完成）
+  - 标题页 hero 新增 `#btn-hero-daily`「开始今日回路」主 CTA（与 `#btn-daily` 共用 `startRun('daily')` 启动逻辑，文案由 `renderTitle` 同步为「再次挑战今日回路」），旁边实时镜像今日状态（`#hero-streak` 连续天数、`#hero-best` 今日最佳）；桌面 1280×800 首屏即可直接开局，≤600px 按钮全宽并单独显示状态行；规则 chip 收紧内边距后在 1280 宽度单行显示。
+  - 源码入口 `index.html` 的 `file-redirect` 增强：除 `file:` 外，在 DOMContentLoaded 检测到源码 `/src/main.ts` 脚本但缺少 Vite 的 `/@vite/client`（即被静态服务器 / 非 Vite 预览直接打开）时跳到同目录的单文件离线版 `play.html`，不再显示裸 HTML；Vite 开发服务器与生产 `dist/index.html` 不受影响。
+  - 验收：E2E 标题页用例新增 `#btn-hero-daily` / `#hero-streak` / `#hero-best` 断言并点击 hero CTA 进入每日回路（E2E 27 项）；单元测试 237 项；浏览器实测 dev（5173）保持不跳转、静态 HTTP 预览（4199）自动跳 `play.html` 且样式 / 画布 / hero CTA 正常，1280×800 与 390×844 无横向溢出、控制台零报错；`play.html` 264.8 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
+- [x] **E8** 第七张试炼「镜面回廊」（相位镜 + 交替闸门）（2026-12-28 完成）
+  - `TRIALS` 新增 `mirror`（镜面回廊 / Mirror Gallery，9×9，紫晶 VIOLET 主题，固定种子 7107），9×9 地图含 4 面相位镜（`i`）与 4 扇交替闸门（`0 / 1 / 0 / 1`）排成 S 形回廊，2 枚校验位分别在 (5,1)/(5,7)，另有 1 个电容格（右上画廊 (6,1)，可选 +20 分）、1 个数据核（左下壁龛 (1,7)，可选 +25 分）与 1 块干扰区（西侧画廊 (1,4)，从 F 侧误入按形态受击）。
+  - 最优解 16 步、0 原地翻转、0 失血、触发 4 次 `inverted`、得分 200：每面相位镜保持当前形态，使下一格落点恰好对准随后的闸门（否则必须以原地翻转补足）；右上画廊是 4 步保奇偶的诱饵（绕行仍以错误形态到达闸门 1 被挡），西侧画廊从 J 侧进入同样保奇偶。去掉全部 `i` 后静态求解不可解，验证相位镜为通关必需。
+  - 标题页试炼网格改为桌面 4 列（4 + 3 两行）、≤1099px 3 列、≤600px 2 列，3 列 / 2 列布局下奇数末张卡片 `grid-column: 1 / -1` 通栏；`title.trials.note` 与 `index.html` 静态说明改为 7 张；`trial-master` 成就描述随 `TRIALS.length` 自动更新为 7 张。
+  - 验收：`tests/trials.test.ts` 更新为 7 张并新增「features phase mirrors and alternating gates in the seventh trial」（4 面相位镜 / 4 扇闸门 / 无敌人 / 2 校验位 / 1 数据核 / 1 电容，去掉 `i` 后静态无解，`solveFloor(floor, 0)` 可解，真实规则规划 16 步 0 翻转 0 失血 4 次 `inverted` 通关 200 分），单元测试 238 项；E2E 试炼 / 偏好对比度用例更新为 7 张卡片并断言「镜面回廊」（E2E 27 项）；浏览器实测 1280×800（4 列）、900×800（3 列 + 末张通栏）、390×844（2 列 + 末张通栏）中英文无横向溢出，点击试炼 07 进入「试炼 07 · 镜面回廊」/「紫晶 · VIOLET」，踏上镜面后当前形态保持 0、16 步通关完整度 4/4 翻转 0、结算新纪录 16 步 / 0 翻转并写入存档、返回标题卡片已通关且显示最佳成绩，控制台零报错；`play.html` 265.4 KB（体积预算 3/3 通过）；刷新 `docs/screenshots/`。
+
+- [x] 单元测试 245 项、Playwright E2E 29 项、覆盖率门槛维持 90/85/90/90，`play.html` 约 270 KB（体积预算 3/3 通过：JS 176/60 KB、单文件 280/80 KB）
+
 ## v0.8.0 — 种子分享链接、提示安全与交互打磨（2026-12-27 发布）
 
 - [x] **B7** 种子分享链接（2026-12-27 完成）
@@ -227,7 +268,13 @@
 
 ### C. 体验与可访问性
 
-- [x] **C1 设置面板**（2026-12-21 完成）
+- [x] **C10 交互细节修复：提示持续显示、语言同步与回放滑块快捷键**（2026-12-29 完成）
+  - 提示按钮改为侧栏 `#hint-note` 持续显示直到下次行动（棋盘 `#board-hint` 仍闪现 2 秒），切换语言 / 帮助页往返同步刷新；`isTypingTarget` 不再把 `input[type=range]` / 复选框当成输入框，回放滑块聚焦时 `Space` / `←` `→` / `Home` / `End` / `Esc` / `H` 正常。E2E 27 项扩充断言、单元测试 238 项；`play.html` 266.3 KB（预算 3/3 通过）。
+- [x] **C11 英文单复数与帮助页 CTA 文案同步**（2026-12-30 完成）
+  - `content/strings.ts` 新增 `plural(lang, count, oneKey, manyKey)`（`count === 1` 取单数键，其余取复数键；中文单位不变）与单位键 `unit.day / unit.step / unit.flip / unit.sector`（及 `unit.*One` 单数变体）；英文模板改用占位符：`title.calendar.days`（`{count} {dayUnit} completed`）、`result.sub.dailyWin`（`streak {streak} {dayUnit}`）、`title.trials.best`（`Best {steps} {stepsUnit} · {flips} {flipsUnit}`）、`result.sub.trialWinBest / trialWin / trialLoss`、`result.sub.dailyLoss`（`{cleared} {sectorUnit} cleared`）与 `share.trialStatus`，数量为 1 时输出单数、0 与其他数量保持复数，中文模板不变。
+  - `ui/app.ts` 的 `renderTitle()` 按 `plural` 更新 `#hero-streak-unit` / `#daily-streak-unit`；日历摘要、试炼最佳成绩、结算副标题与 `ui/share.ts` 的 `buildShareText` 传入对应单位；帮助页 `#help-start-btn` 文案改为 `#help-start-label`，新增 `App.renderHelpCta()`（在 `applyLanguage()` 与 `renderTitle()` 调用），今日已通关时与标题页入口一致显示 `title.daily.again`（再次挑战今日回路 / Replay today's run）。
+  - 验收：`tests/strings.test.ts` 新增「uses singular English units for a count of one」、`tests/share.test.ts` 补单数翻转用例（单元测试 245 项）；E2E 新增「uses singular English counts and mirrors the daily CTA inside help」并强化英文试炼结算 / 复制战绩单数断言（E2E 28 项）；浏览器实测 1280×800 中英文与 390×844 英文的单数单位、帮助页 CTA 与语言切换同步、无横向溢出、控制台零报错；`play.html` 269.0 KB（体积预算 3/3 通过：JS 166.5 KB 99%）；未刷新截图。
+- [ ] **C1 设置面板**（2026-12-21 完成）
   - 顶栏「设置」打开原生 `<dialog>` 面板：音效、减少动态效果、高对比配色三项开关；即时生效并持久化到 `settings`（`sound` / `reducedMotion` / `highContrast`），`normalizeSave` 为旧存档补默认值并拒绝非布尔值；顶栏「音效 开 / 关」按钮与设置面板双向同步。
   - `AmbientBackground` 与 `Renderer` 支持运行时强制减少动态效果（与系统 `prefers-reduced-motion` 取或），开启后停止背景漂移、震屏与界面过渡；高对比通过 `body.high-contrast` 覆盖主题变量并增强棋盘对比度。
   - 验收：单元测试 132 项、E2E 14 项（新增设置面板持久化用例），桌面与 390px 宽移动端面板无溢出。
@@ -258,6 +305,7 @@
 
 ### D. 工程与质量
 
+- [ ] **D12 测试夹具与覆盖补强**：`tests/rating.test.ts` / `tests/share.test.ts` 仍用教学层之前的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 `parStepsFor(6, 15) === 165`）；生成器测试只断相位镜数量，未断言间距 / 位置不变量与 11–12 层；补「7 张试炼真实通关 → `applyRunResult` 解锁 `trial-master`」测试，并同步 `docs/ARCHITECTURE.md` / `README.md` 中分裂体阻挡格（含传送门与联动闸门）与哨兵视线（关闭联动闸门阻挡）的描述。
 - [x] **D1 自动化 E2E（Playwright）**（2026-12-19 完成）
   - `e2e/` 9 项测试：Node 侧基于核心规则离线规划整局 6 层动作序列，用真实键盘事件驱动生产构建通关；覆盖自由模式自定义种子、失败结算、帮助页、音效持久化、退出确认、移动端方向键/点按/滑动/翻转按钮与布局溢出检查。CI 的 `e2e` 为必需检查。
 - [x] **D2 平衡模拟报告**（2026-12-19 完成）
@@ -279,6 +327,7 @@
 
 ### E. 内容与氛围
 
+- [ ] **E9 自由模式种子链接闭环**：在自由模式结算页提供复用 `buildSeedLink` 的「复制种子链接」按钮（目前只能在标题页复制）；并考虑返回标题时保留通过 URL `?seed=` 带入的种子（当前 `showTitle` 会清空 `#seed-input`，用户想再开同种子需重新粘贴链接）。
 - [x] **E1 扇区主题变体**（2026-12-22 完成）
   - 每 3 层循环切换 4 组扇区主题：深空 SPACE（点阵）、紫晶 VIOLET（斜纹）、翡翠 EMERALD（菱形网格）、熔金 COPPER（同心环）；`core/sector-theme.ts` 定义强调色 / 墙面 / 地板 / 背板 / 边框色板与背景纹理，棋盘帧板、圆角角标、背板纹理与墙面 / 地板染色随主题变化，0 / 1 / 危险 / 出口语义色保持不变。
   - UI 联动：HUD 新增主题标签（`深空 · SPACE`）、进场横幅追加主题代码、`body[data-sector-theme]` 驱动页面氛围光 / 棋盘外框辉光 / 面板标题强调条；全页加入轻微 CRT 扫描线与暗角、标题页与自由模式卡片顶边饰线等视觉打磨。`tests/sector-theme.test.ts` 3 项，单元测试共 163 项。
@@ -303,8 +352,10 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.77.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
-2. **继续为下一版收集新迭代** —— v0.8.0 已发布（B7 种子分享链接、A10 提示安全性修复、C9 交互细节修复、D10 续玩快照校验补强），玩法 / 体验 / 工程方向均可；D6 解除阻塞后再安排升级 TypeScript
+1. **D12** 测试夹具与覆盖补强 —— 修正 `tests/rating.test.ts` / `tests/share.test.ts` 中过时的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 165，补真实 par 断言）；生成器补相位镜间距 / 位置不变量（≥2 / ≥3）与 11–12 层覆盖；补「7 张试炼真实通关 → `applyRunResult` 解锁 `trial-master`」测试；同步 `docs/ARCHITECTURE.md` / `README.md` 中分裂体阻挡格（含传送门与联动闸门）与哨兵视线（关闭联动闸门阻挡）描述
+2. **E9** 自由模式种子链接闭环 —— 在自由模式结算页提供复用 `buildSeedLink` 的「复制种子链接」按钮（目前只能在标题页复制），并考虑返回标题时保留通过 URL `?seed=` 带入的种子
+3. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
+4. **继续为 v0.10.0 收集新迭代** —— v0.9.0 已发布（A11 相位镜、E7 标题页主行动与静态预览回退、E8 第七张试炼「镜面回廊」、C10 提示持续与回放滑块快捷键、D11 续玩快照校验补强、A12 提示与模块效果同步、C11 英文单复数与帮助页 CTA、C12 清层 / 模块弹层焦点陷阱）；玩法 / 体验 / 工程方向均可，D6 解除阻塞后再安排升级 TypeScript
 
 ## 明确不做
 

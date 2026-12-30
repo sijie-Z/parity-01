@@ -14,8 +14,19 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <script id="file-redirect">
-      // Vite 开发入口不能通过 file:// 直接运行：本地双击时跳到单文件离线版 play.html。
-      if (location.protocol === 'file:') location.replace('./play.html');
+      // Vite 开发入口不能直接静态打开：file://，或没有 Vite 客户端却加载 /src/main.ts 的静态预览，
+      // 都跳到同目录的单文件离线版 play.html，避免出现没有样式的裸 HTML。
+      (function () {
+        if (location.protocol === 'file:') {
+          location.replace('./play.html');
+          return;
+        }
+        window.addEventListener('DOMContentLoaded', function () {
+          var sourceEntry = document.querySelector('script[src="/src/main.ts"]');
+          var viteClient = document.querySelector('script[src="/@vite/client"]');
+          if (sourceEntry && !viteClient) location.replace('./play.html');
+        });
+      })();
     </script>
   </head>
   <body data-screen="title">
@@ -66,6 +77,22 @@
                 你是主机深处一枚迷路的比特。每次行动都会在 <b class="z">0</b> 与 <b class="o">1</b> 之间翻转——
                 看准下一次形态，穿过闸门、避开干扰、击破故障体，带着校验位抵达出口。
               </p>
+              <div class="hero-actions">
+                <button id="btn-hero-daily" class="btn btn-primary hero-cta" type="button">
+                  <span id="btn-hero-daily-label">开始今日回路</span>
+                </button>
+                <p class="hero-today">
+                  <span
+                    ><span data-i18n="title.daily.streak">连续完成</span>
+                    <b
+                      ><span id="hero-streak">0</span>
+                      <span id="hero-streak-unit" data-i18n="unit.day">天</span></b
+                    ></span
+                  >
+                  <span class="hero-sep" aria-hidden="true">·</span>
+                  <span><span data-i18n="title.daily.best">今日最佳</span> <b id="hero-best">--</b></span>
+                </p>
+              </div>
               <ul class="rule-chips" aria-label="核心规则" data-i18n-aria="title.rulesAria">
                 <li><span data-i18n="title.rule1">行动即翻转</span></li>
                 <li><span data-i18n="title.rule2">落点按新形态结算</span></li>
@@ -121,7 +148,10 @@
                 <div class="mode-meta">
                   <div class="meta-item">
                     <span data-i18n="title.daily.streak">连续完成</span>
-                    <b><span id="daily-streak">0</span> <span data-i18n="title.daily.daysUnit">天</span></b>
+                    <b
+                      ><span id="daily-streak">0</span>
+                      <span id="daily-streak-unit" data-i18n="unit.day">天</span></b
+                    >
                   </div>
                   <div class="meta-item">
                     <span data-i18n="title.daily.best">今日最佳</span>
@@ -225,7 +255,7 @@
                   <h2 id="trials-title" data-i18n="title.trials.name">试炼模式</h2>
                 </div>
                 <p class="trials-note" data-i18n="title.trials.note">
-                  6 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转
+                  7 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转
                 </p>
               </div>
               <ol
@@ -237,7 +267,7 @@
             </section>
 
             <footer class="title-foot">
-              <span>v0.8.0 · MIT License</span>
+              <span>v0.9.0 · MIT License</span>
               <span class="sep">/</span>
               <span data-i18n="title.foot.hint">方向键或 WASD 移动 · 空格原地翻转 · 支持触屏滑动</span>
             </footer>
@@ -333,7 +363,7 @@
                     </p>
                     <div id="module-options" class="module-options"></div>
                     <p class="clear-keyhint" data-i18n="game.module.keyhint">
-                      ← → 切换 · Enter 确认 · 数字键 1–3 直接选择
+                      ← → 切换 · Enter 确认 · 数字键 1–3 · Tab 循环焦点 · Esc 退出本局
                     </p>
                   </div>
                 </div>
@@ -457,7 +487,7 @@
                 </div>
                 <p class="next-rule">
                   <span class="next-rule-text" data-i18n-html="game.next.ruleHtml"
-                    >闸门、干扰区、电容格、传送门、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算。</span
+                    >闸门、干扰区、电容格、传送门、故障体、哨兵、分裂体都按<b>下一次落点</b>的形态结算；落入相位镜后形态还会再翻转一次。</span
                   >
                   <span id="next-flips" class="next-flips">本扇区剩余翻转：3 次</span>
                 </p>
@@ -497,6 +527,7 @@
                 >
                   提示下一步
                 </button>
+                <p id="hint-note" class="hint-note" hidden></p>
               </section>
 
               <section class="panel-card legend-card">
@@ -553,6 +584,12 @@
                     </span>
                     <span data-i18n-html="game.legend.plateHtml"
                       ><b>压力板 / 联动闸门</b>：落入压力板即永久开启同编号闸门（数字 1 / 2 对应）</span
+                    >
+                  </li>
+                  <li>
+                    <span class="glyph glyph-mirror" aria-hidden="true">⇄</span>
+                    <span data-i18n-html="game.legend.mirrorHtml"
+                      ><b>相位镜</b>：落入后形态再翻转一次（本步形态不变）</span
                     >
                   </li>
                   <li>
@@ -823,6 +860,16 @@
                   </div>
                 </li>
                 <li>
+                  <span class="glyph glyph-mirror" aria-hidden="true">⇄</span>
+                  <div>
+                    <b data-i18n="help.board.mirror.title">相位镜</b
+                    ><span data-i18n="help.board.mirror.desc"
+                      >落入相位镜时，先按行动后的形态完成落点结算，随后形态再翻转一次——因此走到镜面上的这一步，形态与行动前相同；在镜面上原地翻转也会被抵消。借助它可以不消耗翻转次数，改变后续路线的形态节奏。第
+                      3 扇区起出现，第 7 扇区起 2 面。</span
+                    >
+                  </div>
+                </li>
+                <li>
                   <span class="glyph-pair" aria-hidden="true">
                     <span class="glyph glyph-glitch z">0</span>
                     <span class="glyph glyph-glitch o">1</span>
@@ -971,7 +1018,7 @@
               ← 返回
             </button>
             <button id="help-start-btn" class="btn btn-primary" type="button">
-              <span data-i18n="title.daily.start">开始今日回路</span>
+              <span id="help-start-label">开始今日回路</span>
               <span class="btn-arrow" aria-hidden="true">→</span>
             </button>
           </div>
