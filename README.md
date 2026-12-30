@@ -213,18 +213,18 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（244 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（245 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
 npm run build          # 类型检查 + 生产构建
 npm run size           # 构建体积预算检查（需先 build；可选 --budget <文件>）
-npm run test:e2e       # 27 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
+npm run test:e2e       # 29 项 Playwright E2E（需先 build；首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持 --seeds / --floors / --base-seed / --out）
 npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor / --raw）
 ```
 
-生产构建体积：常规资源 JS 约 165.3 KB（gzip 50.9 KB）+ CSS 约 48.4 KB（gzip 9.3 KB）；同一次构建内联出的单文件 `play.html` 约 267.6 KB（gzip 72.6 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
+生产构建体积：常规资源 JS 约 167.5 KB（gzip 51.5 KB）+ CSS 约 48.4 KB（gzip 9.3 KB）；同一次构建内联出的单文件 `play.html` 约 270.0 KB（gzip 73.2 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
 
 ### 平衡模拟报告
 
@@ -236,7 +236,7 @@ npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第
 
 ### 构建体积预算
 
-`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 168 KB / gzip 56 KB、CSS 56 KB / 12 KB、单文件 `play.html` 272 KB / 78 KB（当前分别约占 98% / 86% / 98% 与 91% / 78% / 93%；A9 提示下一步后上调）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
+`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 176 KB / gzip 60 KB、CSS 56 KB / 12 KB、单文件 `play.html` 280 KB / 80 KB（当前分别约占 95% / 86% / 96% 与 86% / 78% / 92%；A9 与 C12 后上调）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
 
 ## 项目结构
 

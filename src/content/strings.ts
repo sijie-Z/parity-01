@@ -324,12 +324,12 @@ const STRINGS = {
   'game.clear.viewResult': { zh: '查看结算', en: 'View results' },
   'game.clear.chooseModule': { zh: '选择强化模块', en: 'Choose a module' },
   'game.clear.keyResult': {
-    zh: '按 Enter / 空格查看结算',
-    en: 'Press Enter / Space to view results',
+    zh: '按 Enter / 空格查看结算 · Tab 循环焦点 · Esc 退出本局',
+    en: 'Enter / Space for results · Tab cycles focus · Esc exits the run',
   },
   'game.clear.keyModule': {
-    zh: '按 Enter / 空格选择模块',
-    en: 'Press Enter / Space to choose a module',
+    zh: '按 Enter / 空格选择模块 · Tab 循环焦点 · Esc 退出本局',
+    en: 'Enter / Space to choose a module · Tab cycles focus · Esc exits the run',
   },
 
   'game.module.title': { zh: '装配一个强化模块', en: 'Equip a module' },
@@ -338,8 +338,8 @@ const STRINGS = {
     en: 'Pick one of three, lasts the whole run · press 1 / 2 / 3 or ← →',
   },
   'game.module.keyhint': {
-    zh: '← → 切换 · Enter 确认 · 数字键 1–3 直接选择',
-    en: '← → to move · Enter to confirm · 1–3 to pick directly',
+    zh: '← → 切换 · Enter 确认 · 数字键 1–3 · Tab 循环焦点 · Esc 退出本局',
+    en: '← → to move · Enter to confirm · 1–3 to pick · Tab cycles focus · Esc exits the run',
   },
   'game.module.optionAria': {
     zh: '模块 {index}：{name}，{description}',
