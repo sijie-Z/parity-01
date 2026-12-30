@@ -2,6 +2,29 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-30 · 发布 v0.9.0 — 相位镜、第七张试炼与体验打磨
+
+### 做了什么
+
+- **版本与发布分支**：从 `develop`（C12 合并提交 `7baa872`）切 `release/v0.9.0`，`npm version 0.9.0 --no-git-tag-version` 升级 `package.json` / `package-lock.json`；`CHANGELOG.md` 将 `[Unreleased]` 内容归入 `## [0.9.0] - 2026-12-30`（新增：E8 第七张试炼「镜面回廊」、E7 标题页主行动与静态预览回退；修复：C12 清层 / 模块弹层焦点陷阱、C11 英文单复数与帮助页 CTA、A12 提示与模块效果同步、D11 续玩快照校验补强、C10 提示持续与回放滑块快捷键、E7 静态预览回退、A11 相位镜）；同步 `index.html` 页脚 `v0.9.0 · MIT License`、`docs/ARCHITECTURE.md` 适用版本、`CLAUDE.md` 版本行与 `docs/ROADMAP.md` 的 v0.9.0 标题与汇总行，推荐顺序改为继续为 v0.10.0 收集 D12 / E9 / D6；重新生成根目录 `play.html`（内嵌 v0.9.0 页脚）与 `dist/sw.js`。
+- **本版涵盖迭代**：A11 相位镜新图块、E7 标题页主行动 CTA 与静态预览回退、E8 第七张试炼「镜面回廊」（4 列 / 3 列 / 2 列网格与通栏）、C10 提示持续显示与回放滑块快捷键、D11 续玩快照校验与求解器上限、A12 提示计入超频线圈 / 缓冲核心、C11 英文单复数与帮助页 CTA、C12 清层 / 模块弹层焦点陷阱与体积预算上调。
+- **文档**：`CHANGELOG.md`、`docs/ROADMAP.md`、`docs/DEVLOG.md`、`docs/ARCHITECTURE.md`、`CLAUDE.md`、`index.html`、`package.json`、`package-lock.json`、`play.html`。
+
+### 为什么这样做
+
+- 自 v0.8.0 以来已积累 8 个已完成迭代（含 1 个新图块、1 张新试炼、多项可访问性与校验加固），按 Git Flow 从 `release/v0.9.0` → `main` 发稳定版并打 `v0.9.0` 标签，触发 Release 附件与 GitHub Pages 部署；`develop` 保持集成分支不直接推送。
+
+### 验证记录
+
+- `npm run format && npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **245 项**单元测试全绿；覆盖率语句 94.66%、分支 90.74%、函数 97.06%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 270.0 KB（gzip 73.2 KB）；`dist/sw.js` 8 项预缓存（hash `24860400cf`）；体积预算 3/3 通过——JS 167.5 / 51.5 KB（95% / 86%）、CSS 48.4 / 9.3 KB（86% / 78%）、单文件 270.0 / 73.2 KB（96% / 92%），累计 gzip 134.0 KB。
+- `npm run test:e2e`：**29 项**全部通过（1.1m）。
+- 核对 `play.html` 内嵌页脚为 `v0.9.0 · MIT License`；合并后在 `main` 打 `v0.9.0` 标签并核对 Release 附件与线上 Pages 页脚 / manifest / `sw.js`。
+
+### 下一步
+
+- 从 `main` 回合并到 `develop` 并同步；下一轮候选：D12 测试夹具与覆盖补强、E9 自由模式种子链接闭环、D6 升级 TypeScript（待 typescript-eslint 解除阻塞）。
+
 ## 2026-12-30 · C12 清层 / 模块弹层焦点陷阱 — Tab 循环、Esc 说明与预算上调
 
 ### 做了什么
