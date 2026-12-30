@@ -4,6 +4,7 @@ import {
   htmlLang,
   localized,
   nextLanguage,
+  plural,
   resolveLanguage,
   t,
   type Language,
@@ -404,6 +405,16 @@ export class App {
     this.renderer.setLanguage(lang);
     this.previewRenderer.setLanguage(lang);
     this.updateSoundButton();
+    this.renderHelpCta();
+  }
+
+  /** Keeps the help screen's daily CTA in step with whether today's run is already complete. */
+  private renderHelpCta(): void {
+    const doneToday = this.save.progress.lastDailyDay === localDayKey();
+    byId('help-start-label').textContent = t(
+      this.language,
+      doneToday ? 'title.daily.again' : 'title.daily.start',
+    );
   }
 
   private toggleSound(): void {
@@ -542,8 +553,11 @@ export class App {
     byId('daily-date-month').textContent = badge.month;
     byId('daily-date-day').textContent = badge.day;
     const streak = activeStreak(progress.lastDailyDay, today, progress.dailyStreak);
+    const streakUnit = plural(lang, streak, 'unit.dayOne', 'unit.day');
     byId('daily-streak').textContent = String(streak);
     byId('hero-streak').textContent = String(streak);
+    byId('daily-streak-unit').textContent = streakUnit;
+    byId('hero-streak-unit').textContent = streakUnit;
 
     const todayBest = progress.dailyBest[today];
     const bestText = todayBest !== undefined ? formatScore(todayBest) : '--';
@@ -555,6 +569,7 @@ export class App {
     const dailyLabel = t(lang, doneToday ? 'title.daily.again' : 'title.daily.start');
     byId('btn-daily-label').textContent = dailyLabel;
     byId('btn-hero-daily-label').textContent = dailyLabel;
+    this.renderHelpCta();
 
     byId('free-best').textContent = formatScore(progress.bestFree);
     byId('total-runs').textContent = String(progress.totalRuns);
@@ -616,7 +631,12 @@ export class App {
         const best = document.createElement('p');
         best.className = record ? 'trial-best' : 'trial-best is-empty';
         best.textContent = record
-          ? t(lang, 'title.trials.best', { steps: record.bestSteps, flips: record.bestFlips })
+          ? t(lang, 'title.trials.best', {
+              steps: record.bestSteps,
+              flips: record.bestFlips,
+              stepsUnit: plural(lang, record.bestSteps, 'unit.stepOne', 'unit.step'),
+              flipsUnit: plural(lang, record.bestFlips, 'unit.flipOne', 'unit.flip'),
+            })
           : t(lang, 'title.trials.empty');
         best.title = record
           ? t(lang, 'title.trials.bestTitle', { steps: record.bestSteps, flips: record.bestFlips })
@@ -643,7 +663,10 @@ export class App {
     const completedCount = cells.filter((cell) => cell.completed).length;
     this.dailyCalendarMeta.textContent =
       completedCount > 0
-        ? t(lang, 'title.calendar.days', { count: completedCount })
+        ? t(lang, 'title.calendar.days', {
+            count: completedCount,
+            dayUnit: plural(lang, completedCount, 'unit.dayOne', 'unit.day'),
+          })
         : t(lang, 'title.calendar.none');
     this.dailyCalendarGrid.replaceChildren(
       ...cells.map((cell) => {
@@ -1235,6 +1258,8 @@ export class App {
     let subtitle: string;
     if (trial) {
       const flips = trialFlipsUsed(state);
+      const stepsUnit = plural(lang, state.steps, 'unit.stepOne', 'unit.step');
+      const flipsUnit = plural(lang, flips, 'unit.flipOne', 'unit.flip');
       if (won) {
         const record = progress.trials[trial.id];
         subtitle = record
@@ -1244,22 +1269,37 @@ export class App {
               flips,
               bestSteps: record.bestSteps,
               bestFlips: record.bestFlips,
+              stepsUnit,
+              flipsUnit,
+              bestStepsUnit: plural(lang, record.bestSteps, 'unit.stepOne', 'unit.step'),
+              bestFlipsUnit: plural(lang, record.bestFlips, 'unit.flipOne', 'unit.flip'),
             })
-          : t(lang, 'result.sub.trialWin', { index: pad2(trial.index), steps: state.steps, flips });
+          : t(lang, 'result.sub.trialWin', {
+              index: pad2(trial.index),
+              steps: state.steps,
+              flips,
+              stepsUnit,
+              flipsUnit,
+            });
       } else {
-        subtitle = t(lang, 'result.sub.trialLoss', { steps: state.steps, flips });
+        subtitle = t(lang, 'result.sub.trialLoss', { steps: state.steps, flips, stepsUnit, flipsUnit });
       }
     } else if (daily && won) {
       const best = progress.dailyBest[state.dayKey ?? ''] ?? state.score;
       subtitle = t(lang, 'result.sub.dailyWin', {
         streak: progress.dailyStreak,
         best: formatScore(best),
+        dayUnit: plural(lang, progress.dailyStreak, 'unit.dayOne', 'unit.day'),
       });
     } else if (daily) {
       const alreadyDone = state.dayKey !== null && progress.lastDailyDay === state.dayKey;
       subtitle = alreadyDone
         ? t(lang, 'result.sub.dailyDone', { floor: pad2(state.floorNumber) })
-        : t(lang, 'result.sub.dailyLoss', { floor: pad2(state.floorNumber), cleared });
+        : t(lang, 'result.sub.dailyLoss', {
+            floor: pad2(state.floorNumber),
+            cleared,
+            sectorUnit: plural(lang, cleared, 'unit.sectorOne', 'unit.sector'),
+          });
     } else {
       subtitle = this.resultNewBest
         ? t(lang, 'result.sub.freeBest', { floor: pad2(state.floorNumber), cleared })

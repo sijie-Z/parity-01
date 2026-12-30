@@ -262,7 +262,10 @@
 
 - [x] **C10 交互细节修复：提示持续显示、语言同步与回放滑块快捷键**（2026-12-29 完成）
   - 提示按钮改为侧栏 `#hint-note` 持续显示直到下次行动（棋盘 `#board-hint` 仍闪现 2 秒），切换语言 / 帮助页往返同步刷新；`isTypingTarget` 不再把 `input[type=range]` / 复选框当成输入框，回放滑块聚焦时 `Space` / `←` `→` / `Home` / `End` / `Esc` / `H` 正常。E2E 27 项扩充断言、单元测试 238 项；`play.html` 266.3 KB（预算 3/3 通过）。
-- [ ] **C11 英文单复数与帮助页 CTA 文案同步**：`title.daily.daysUnit` / `title.calendar.days` / `result.sub.dailyWin` / `title.trials.best` 等英文文案在数量为 1 时仍输出复数（`Streak 1 days`、`1 days completed`、`Best 1 steps`）；`#help-start-btn` 在今日已通关时仍显示「开始今日回路」而不是「再次挑战今日回路」。补单数变体（或 `Intl.PluralRules`）并在 `renderTitle` / `applyLanguage` 同步帮助页 CTA 文案，同步 `tests/strings.test.ts` 与英文 E2E。
+- [x] **C11 英文单复数与帮助页 CTA 文案同步**（2026-12-30 完成）
+  - `content/strings.ts` 新增 `plural(lang, count, oneKey, manyKey)`（`count === 1` 取单数键，其余取复数键；中文单位不变）与单位键 `unit.day / unit.step / unit.flip / unit.sector`（及 `unit.*One` 单数变体）；英文模板改用占位符：`title.calendar.days`（`{count} {dayUnit} completed`）、`result.sub.dailyWin`（`streak {streak} {dayUnit}`）、`title.trials.best`（`Best {steps} {stepsUnit} · {flips} {flipsUnit}`）、`result.sub.trialWinBest / trialWin / trialLoss`、`result.sub.dailyLoss`（`{cleared} {sectorUnit} cleared`）与 `share.trialStatus`，数量为 1 时输出单数、0 与其他数量保持复数，中文模板不变。
+  - `ui/app.ts` 的 `renderTitle()` 按 `plural` 更新 `#hero-streak-unit` / `#daily-streak-unit`；日历摘要、试炼最佳成绩、结算副标题与 `ui/share.ts` 的 `buildShareText` 传入对应单位；帮助页 `#help-start-btn` 文案改为 `#help-start-label`，新增 `App.renderHelpCta()`（在 `applyLanguage()` 与 `renderTitle()` 调用），今日已通关时与标题页入口一致显示 `title.daily.again`（再次挑战今日回路 / Replay today's run）。
+  - 验收：`tests/strings.test.ts` 新增「uses singular English units for a count of one」、`tests/share.test.ts` 补单数翻转用例（单元测试 245 项）；E2E 新增「uses singular English counts and mirrors the daily CTA inside help」并强化英文试炼结算 / 复制战绩单数断言（E2E 28 项）；浏览器实测 1280×800 中英文与 390×844 英文的单数单位、帮助页 CTA 与语言切换同步、无横向溢出、控制台零报错；`play.html` 269.0 KB（体积预算 3/3 通过：JS 166.5 KB 99%）；未刷新截图。
 - [ ] **C12 清层 / 模块弹层焦点陷阱与 `aria-modal`**：`.clear-card` / `.module-panel` 标记 `role="dialog" aria-modal="true"`，但覆盖层只盖住棋盘，Tab 可逃到仍可点击的顶栏；为弹层加 Tab 焦点陷阱与 `Escape` 行为说明，或暂时去掉 `aria-modal` 与描述保持一致，并补 E2E 键盘循环用例。
 - [ ] **C1 设置面板**（2026-12-21 完成）
   - 顶栏「设置」打开原生 `<dialog>` 面板：音效、减少动态效果、高对比配色三项开关；即时生效并持久化到 `settings`（`sound` / `reducedMotion` / `highContrast`），`normalizeSave` 为旧存档补默认值并拒绝非布尔值；顶栏「音效 开 / 关」按钮与设置面板双向同步。
@@ -342,11 +345,11 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **C11** 英文单复数与帮助页 CTA 文案同步 —— `Streak 1 days` / `1 days completed` / `Best 1 steps` 增加单数变体（或 `Intl.PluralRules`）；`#help-start-btn` 在今日已通关时与 `#btn-daily-label` 一致显示「再次挑战今日回路 / Replay today's run」，在 `renderTitle` / `applyLanguage` 同步
-2. **E9** 清层 / 模块弹层焦点与 `aria-modal` 一致性 —— 为 `.clear-card` / `.module-panel` 加 Tab 焦点陷阱（或在过渡期间暂时移除 `aria-modal="true"`，避免 AT 与真实可交互顶栏不一致）
-3. **D12** 测试夹具与覆盖补强 —— 修正 `tests/rating.test.ts` / `tests/share.test.ts` 中过时的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 165，补真实 par 断言）；生成器补相位镜间距 / 位置不变量（≥2 / ≥3）与 11–12 层覆盖；补「7 张试炼真实通关 → `applyRunResult` 解锁 `trial-master`」测试；同步 `docs/ARCHITECTURE.md` / `README.md` 中分裂体阻挡格（含传送门与联动闸门）与哨兵视线（关闭联动闸门阻挡）描述
+1. **C12** 清层 / 模块弹层焦点陷阱与 `aria-modal` 一致性 —— 为 `.clear-card` / `.module-panel` 加 Tab 焦点陷阱（或在过渡期间暂时移除 `aria-modal="true"`，避免 AT 与真实可交互顶栏不一致），并补 E2E 键盘循环用例（原推荐顺序中此条误标为 E9，已更正）
+2. **D12** 测试夹具与覆盖补强 —— 修正 `tests/rating.test.ts` / `tests/share.test.ts` 中过时的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 165，补真实 par 断言）；生成器补相位镜间距 / 位置不变量（≥2 / ≥3）与 11–12 层覆盖；补「7 张试炼真实通关 → `applyRunResult` 解锁 `trial-master`」测试；同步 `docs/ARCHITECTURE.md` / `README.md` 中分裂体阻挡格（含传送门与联动闸门）与哨兵视线（关闭联动闸门阻挡）描述
+3. **E9** 自由模式种子链接闭环 —— 在自由模式结算页提供复用 `buildSeedLink` 的「复制种子链接」按钮（目前只能在标题页复制），并考虑返回标题时保留通过 URL `?seed=` 带入的种子
 4. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
-5. **按发布流程发布 v0.9.0** —— 已积累 A11 相位镜、E7 标题页主行动 CTA、E8 第七张试炼「镜面回廊」、C10 交互细节修复、D11 续玩快照校验补强、A12 提示与模块效果同步；可在上述小迭代后从 `develop` 切 `release/v0.9.0` 走发布流程
+5. **按发布流程发布 v0.9.0** —— 已积累 A11 相位镜、E7 标题页主行动 CTA、E8 第七张试炼「镜面回廊」、C10 交互细节修复、D11 续玩快照校验补强、A12 提示与模块效果同步、C11 英文单复数与帮助页 CTA；可在上述小迭代后从 `develop` 切 `release/v0.9.0` 走发布流程
 
 ## 明确不做
 
