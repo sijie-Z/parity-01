@@ -178,6 +178,59 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#replay-bar')).toBeHidden();
   });
 
+  test('traps Tab focus inside the clear and module dialogs', async ({ page }) => {
+    const plan = buildDailyPlan(FIXED_DAY_KEY);
+    await page.goto('/');
+    await page.click('#btn-daily');
+    await pressActions(page, plan.floors[0]!);
+
+    await expect(page.locator('#clear-overlay')).toBeVisible();
+    const nextButton = page.locator('#btn-next-floor');
+    const clearHint = page.locator('#clear-keyhint');
+    await expect(nextButton).toBeFocused();
+    await expect(clearHint).toContainText('Tab');
+    await expect(clearHint).toContainText('Esc');
+    await page.keyboard.press('Tab');
+    await expect(nextButton).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(nextButton).toBeFocused();
+    // Even if focus is lost outside the panel, the next Tab returns it to the dialog.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Tab');
+    await expect(nextButton).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    const clearPanel = page.locator('#clear-panel');
+    const modulePanel = page.locator('#module-panel');
+    const options = page.locator('#module-options .module-option');
+    await expect(clearPanel).toBeHidden();
+    await expect(modulePanel).toBeVisible();
+    await expect(options).toHaveCount(3);
+    await expect(options.nth(0)).toBeFocused();
+    const moduleHint = modulePanel.locator('.clear-keyhint');
+    await expect(moduleHint).toContainText('Tab');
+    await expect(moduleHint).toContainText('Esc');
+
+    await page.keyboard.press('Tab');
+    await expect(options.nth(1)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(options.nth(2)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(options.nth(0)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(options.nth(2)).toBeFocused();
+
+    // Escape opens the exit confirmation while the module dialog stays underneath.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#confirm-dialog')).toBeVisible();
+    await expect(modulePanel).toBeVisible();
+    await page.click('#confirm-cancel');
+    await expect(page.locator('#confirm-dialog')).toBeHidden();
+    await expect(modulePanel).toBeVisible();
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.classList.contains('module-option'))).toBe(true);
+  });
+
   test('clears the full daily run via real keyboard input and persists the streak', async ({ page }) => {
     const pickIndices = [1, 2, 0, 0, 1];
     const plan = buildDailyPlan(FIXED_DAY_KEY, pickIndices);

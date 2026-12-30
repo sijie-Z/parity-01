@@ -249,6 +249,7 @@ export class App {
       if (id) this.chooseModule(id);
     });
     this.moduleOptions.addEventListener('keydown', (event) => this.handleModuleKeys(event));
+    document.addEventListener('keydown', (event) => this.handleOverlayTab(event));
 
     byId<HTMLButtonElement>('btn-replay').addEventListener('click', () => this.handleReplay());
     byId<HTMLButtonElement>('btn-watch-replay').addEventListener('click', () => this.startReplay());
@@ -1003,6 +1004,38 @@ export class App {
     this.clearPanel.hidden = true;
     this.modulePanel.hidden = false;
     this.moduleOptions.querySelector<HTMLButtonElement>('.module-option')?.focus({ preventScroll: true });
+  }
+
+  private handleOverlayTab(event: KeyboardEvent): void {
+    if (event.key !== 'Tab' || event.defaultPrevented) return;
+    if (this.confirmDialog.open || this.settingsDialog.open) return;
+    if (this.screen !== 'game' || this.clearOverlay.hidden) return;
+    const panel = !this.clearPanel.hidden
+      ? this.clearPanel
+      : !this.modulePanel.hidden
+        ? this.modulePanel
+        : null;
+    if (!panel) return;
+    const focusables = Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    if (focusables.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const index = active ? focusables.indexOf(active) : -1;
+    const nextIndex = event.shiftKey
+      ? index <= 0
+        ? focusables.length - 1
+        : index - 1
+      : index === -1 || index === focusables.length - 1
+        ? 0
+        : index + 1;
+    event.preventDefault();
+    focusables[nextIndex]!.focus({ preventScroll: true });
   }
 
   private handleModuleKeys(event: KeyboardEvent): void {

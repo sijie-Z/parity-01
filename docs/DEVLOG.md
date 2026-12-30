@@ -2,6 +2,32 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-30 · C12 清层 / 模块弹层焦点陷阱 — Tab 循环、Esc 说明与预算上调
+
+### 做了什么
+
+- **焦点陷阱（`src/ui/app.ts`）**：新增 `handleOverlayTab(event)` 并在 `bindEvents()` 注册 document `keydown`。当 `screen === 'game'`、`#clear-overlay` 可见且没有顶层 `<dialog>` 打开时，对 `Tab` / `Shift+Tab` 调用 `preventDefault()`，在当前可见弹层（`#clear-panel` 或 `#module-panel`）内查询可聚焦控件：清层面板只有 `#btn-next-floor`，Tab / Shift+Tab 都保持焦点；模块面板的 3 个 `.module-option` 按 0→1→2→0 循环、Shift+Tab 反向；焦点丢失在弹层外时 Tab 拉回首个（Shift+Tab 拉回末个）。原生确认弹窗 / 设置弹窗打开时不拦截。
+- **Esc 行为说明（`src/content/strings.ts` / `index.html`）**：`game.clear.keyResult`、`game.clear.keyModule`、`game.module.keyhint` 中英文补充「Tab 循环焦点 · Esc 退出本局 / Tab cycles focus · Esc exits the run」，并同步 `index.html` 静态回退文本；Esc 仍按既有逻辑打开退出确认，弹层保持在下方。
+- **体积预算显式上调（`scripts/size-budget.json`）**：C12 后 JS 达 167.5 KB（原预算 168 KB 的 100%），显式上调至 JS 176/60 KB、单文件 280/80 KB（CSS 56/12 KB 不变），并在 CHANGELOG / README / ARCHITECTURE 记录原因。
+- **测试（`e2e/game.desktop.spec.ts`）**：新增「traps Tab focus inside the clear and module dialogs」——通关每日第 1 扇区后验证清层面板提示含 Tab / Esc、Tab 与 Shift+Tab 保持焦点、主动 blur 后 Tab 回到 `#btn-next-floor`；Enter 进入模块弹层后验证提示含 Tab / Esc、Tab 0→1→2→0 与 Shift+Tab 反向、Esc 打开 `#confirm-dialog` 且取消后仍留在模块弹层、再次 Tab 聚焦仍为 `.module-option`。E2E 28 → 29 项。
+- **文档**：同步 `CHANGELOG.md`、`docs/ROADMAP.md`（C12 完成，推荐顺序更新）、`docs/ARCHITECTURE.md`、`README.md`、`CLAUDE.md`。
+
+### 为什么这样做
+
+- `.clear-card` / `.module-panel` 声明了 `role="dialog" aria-modal="true"`，但覆盖层只覆盖棋盘，键盘 Tab 原本可以跑到仍可点击的顶栏 / 辅助面板，与模态语义不一致；C12 用最小改动在 document 层捕获 Tab，让焦点留在当前弹层内，同时保留 pointer 交互与既有 Enter / Space / 数字键 / 方向键操作。
+- Esc 在弹层中不直接关闭（清层 / 模块选择是必经过渡），仍打开退出确认并保持弹层；在弹层 keyhint 中写明 Tab 与 Esc 行为，避免玩家误以为 Esc 会取消已清层结果。C12 添加的焦点逻辑与说明让 JS 触达旧预算上限，因此显式上调预算并在文档记录，避免后续迭代无预警超限。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **245 项**单元测试全绿；覆盖率语句 94.66%、分支 90.74%、函数 97.06%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 270.0 KB（gzip 73.2 KB）；`dist/sw.js` 8 项预缓存（hash `28ed9cdfbf`）；体积预算 3/3 通过——JS 167.5 / 51.5 KB（95% / 86%）、CSS 48.4 / 9.3 KB（86% / 78%）、单文件 270.0 / 73.2 KB（96% / 92%），累计 gzip 134.0 KB。
+- `npm run test:e2e`：**29 项**全部通过（1.1m）。
+- 浏览器实测（生产预览 4173，Playwright 脚本断言全部通过、控制台零报错）：1280×800 与 390×844 中英文清层 / 模块弹层的 Tab / Esc 提示均完整位于弹层内（手机端英文换行为 2 行）、模块三选一连续 3 次 Tab 回到首个选项，页面横向溢出差值 0。未刷新截图（属于焦点 / 提示文案变化，既有截图不展示弹层；可后续发布时统一刷新）。
+
+### 下一步
+
+- v0.9.0 已积累 A11、E7、E8、C10、D11、A12、C11、C12；推荐继续 D12（测试夹具与覆盖补强）或 E9（自由模式种子链接闭环），随后发布 v0.9.0。
+
 ## 2026-12-30 · C11 英文单复数与帮助页 CTA 文案同步
 
 ### 做了什么

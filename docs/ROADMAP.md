@@ -6,6 +6,12 @@
 
 ## v0.9.0 — 迭代中（未发布）
 
+- [x] **C12** 清层 / 模块弹层焦点陷阱与 `aria-modal` 一致性（2026-12-30 完成）
+  - `App.handleOverlayTab` 监听 document `keydown`：当处于游戏页、`#clear-overlay` 可见且无顶层 `<dialog>` 打开时，拦截 `Tab` / `Shift+Tab`，在当前可见弹层（`#clear-panel` 或 `#module-panel`）的可聚焦控件间循环（清层单按钮保持焦点；模块三选一在 3 个选项间循环；焦点丢失在弹层外时拉回首个 / 末个）；`openModulePicker` 仍默认聚焦首个选项。
+  - `game.clear.keyResult` / `game.clear.keyModule` / `game.module.keyhint` 中英文补充「Tab 循环焦点 · Esc 退出本局」说明，`index.html` 静态回退文本同步；Esc 仍打开退出确认且弹层保持在下方。
+  - 体积预算显式上调：JS 168/56 → 176/60 KB、单文件 272/78 → 280/80 KB（C12 后 JS 95% / 86%、单文件 96% / 92%）。
+  - 验收：E2E 新增「traps Tab focus inside the clear and module dialogs」（清层单按钮 Tab/Shift+Tab 保持、焦点丢失后 Tab 拉回、模块三选一 Tab 0→1→2→0 与 Shift+Tab 反向、Esc 打开退出确认后取消仍留在模块弹层；E2E 29 项）；单元测试 245 项；浏览器实测 1280×800 与 390×844 中英文提示完整位于弹层内、无横向溢出、控制台零报错；`play.html` 270.0 KB（体积预算 3/3 通过）；未刷新截图。
+
 - [x] **A12** 提示与模块效果同步：超频线圈与缓冲核心（2026-12-29 完成）
   - `core/solver.ts` 新增 `SolveOptions.bonusFlipsPerCharge`（可选）：`bonusFlipsPerCharge > 0` 时收集未消耗电容格并用电容位掩码（上限 `BALANCE.solver.maxCapacitors = 8`）跟踪一次性充能，移动 / 原地翻转落入同号电容时增加额外翻转，`flipStates` 上限为 `startFlips + bonus * 未消耗电容数`；未传选项时状态空间与旧行为完全一致，生成器预算不受影响。
   - `core/hint.ts` 的 `staticBudget(state)` 把未消耗的缓冲核心剩余吸收数计入静态失血预算（`integrity - 1 + max(0, buffer 数量 - bufferUsed)`），并调用 `solveForState(state)` 将 `overclockFlipsFor(modules)` 传给求解器；首选与备选路径都使用模块感知求解。
@@ -266,7 +272,6 @@
   - `content/strings.ts` 新增 `plural(lang, count, oneKey, manyKey)`（`count === 1` 取单数键，其余取复数键；中文单位不变）与单位键 `unit.day / unit.step / unit.flip / unit.sector`（及 `unit.*One` 单数变体）；英文模板改用占位符：`title.calendar.days`（`{count} {dayUnit} completed`）、`result.sub.dailyWin`（`streak {streak} {dayUnit}`）、`title.trials.best`（`Best {steps} {stepsUnit} · {flips} {flipsUnit}`）、`result.sub.trialWinBest / trialWin / trialLoss`、`result.sub.dailyLoss`（`{cleared} {sectorUnit} cleared`）与 `share.trialStatus`，数量为 1 时输出单数、0 与其他数量保持复数，中文模板不变。
   - `ui/app.ts` 的 `renderTitle()` 按 `plural` 更新 `#hero-streak-unit` / `#daily-streak-unit`；日历摘要、试炼最佳成绩、结算副标题与 `ui/share.ts` 的 `buildShareText` 传入对应单位；帮助页 `#help-start-btn` 文案改为 `#help-start-label`，新增 `App.renderHelpCta()`（在 `applyLanguage()` 与 `renderTitle()` 调用），今日已通关时与标题页入口一致显示 `title.daily.again`（再次挑战今日回路 / Replay today's run）。
   - 验收：`tests/strings.test.ts` 新增「uses singular English units for a count of one」、`tests/share.test.ts` 补单数翻转用例（单元测试 245 项）；E2E 新增「uses singular English counts and mirrors the daily CTA inside help」并强化英文试炼结算 / 复制战绩单数断言（E2E 28 项）；浏览器实测 1280×800 中英文与 390×844 英文的单数单位、帮助页 CTA 与语言切换同步、无横向溢出、控制台零报错；`play.html` 269.0 KB（体积预算 3/3 通过：JS 166.5 KB 99%）；未刷新截图。
-- [ ] **C12 清层 / 模块弹层焦点陷阱与 `aria-modal`**：`.clear-card` / `.module-panel` 标记 `role="dialog" aria-modal="true"`，但覆盖层只盖住棋盘，Tab 可逃到仍可点击的顶栏；为弹层加 Tab 焦点陷阱与 `Escape` 行为说明，或暂时去掉 `aria-modal` 与描述保持一致，并补 E2E 键盘循环用例。
 - [ ] **C1 设置面板**（2026-12-21 完成）
   - 顶栏「设置」打开原生 `<dialog>` 面板：音效、减少动态效果、高对比配色三项开关；即时生效并持久化到 `settings`（`sound` / `reducedMotion` / `highContrast`），`normalizeSave` 为旧存档补默认值并拒绝非布尔值；顶栏「音效 开 / 关」按钮与设置面板双向同步。
   - `AmbientBackground` 与 `Renderer` 支持运行时强制减少动态效果（与系统 `prefers-reduced-motion` 取或），开启后停止背景漂移、震屏与界面过渡；高对比通过 `body.high-contrast` 覆盖主题变量并增强棋盘对比度。
@@ -345,11 +350,10 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **C12** 清层 / 模块弹层焦点陷阱与 `aria-modal` 一致性 —— 为 `.clear-card` / `.module-panel` 加 Tab 焦点陷阱（或在过渡期间暂时移除 `aria-modal="true"`，避免 AT 与真实可交互顶栏不一致），并补 E2E 键盘循环用例（原推荐顺序中此条误标为 E9，已更正）
-2. **D12** 测试夹具与覆盖补强 —— 修正 `tests/rating.test.ts` / `tests/share.test.ts` 中过时的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 165，补真实 par 断言）；生成器补相位镜间距 / 位置不变量（≥2 / ≥3）与 11–12 层覆盖；补「7 张试炼真实通关 → `applyRunResult` 解锁 `trial-master`」测试；同步 `docs/ARCHITECTURE.md` / `README.md` 中分裂体阻挡格（含传送门与联动闸门）与哨兵视线（关闭联动闸门阻挡）描述
-3. **E9** 自由模式种子链接闭环 —— 在自由模式结算页提供复用 `buildSeedLink` 的「复制种子链接」按钮（目前只能在标题页复制），并考虑返回标题时保留通过 URL `?seed=` 带入的种子
-4. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
-5. **按发布流程发布 v0.9.0** —— 已积累 A11 相位镜、E7 标题页主行动 CTA、E8 第七张试炼「镜面回廊」、C10 交互细节修复、D11 续玩快照校验补强、A12 提示与模块效果同步、C11 英文单复数与帮助页 CTA；可在上述小迭代后从 `develop` 切 `release/v0.9.0` 走发布流程
+1. **D12** 测试夹具与覆盖补强 —— 修正 `tests/rating.test.ts` / `tests/share.test.ts` 中过时的 14 校验位 / 33 数据核夹具（真实每日为 15 / 29、步数预算 165，补真实 par 断言）；生成器补相位镜间距 / 位置不变量（≥2 / ≥3）与 11–12 层覆盖；补「7 张试炼真实通关 → `applyRunResult` 解锁 `trial-master`」测试；同步 `docs/ARCHITECTURE.md` / `README.md` 中分裂体阻挡格（含传送门与联动闸门）与哨兵视线（关闭联动闸门阻挡）描述
+2. **E9** 自由模式种子链接闭环 —— 在自由模式结算页提供复用 `buildSeedLink` 的「复制种子链接」按钮（目前只能在标题页复制），并考虑返回标题时保留通过 URL `?seed=` 带入的种子
+3. **D6** 升级 TypeScript 7 —— 仍被 `typescript-eslint` 阻塞（当前 8.76.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2）
+4. **按发布流程发布 v0.9.0** —— 已积累 A11 相位镜、E7 标题页主行动 CTA、E8 第七张试炼「镜面回廊」、C10 交互细节修复、D11 续玩快照校验补强、A12 提示与模块效果同步、C11 英文单复数与帮助页 CTA、C12 清层 / 模块弹层焦点陷阱；可在上述小迭代后从 `develop` 切 `release/v0.9.0` 走发布流程
 
 ## 明确不做
 
