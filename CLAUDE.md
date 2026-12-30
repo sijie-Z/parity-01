@@ -40,10 +40,10 @@ npm run check          # format:check + lint + typecheck + test:coverage
 npm run format         # Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run typecheck      # tsc --noEmit
-npm test               # 仅单元测试（244 项）
+npm test               # 仅单元测试（245 项）
 npm run test:coverage  # 单元测试 + 覆盖率门槛（语句/函数/行 ≥90%，分支 ≥85%）
 npm run build          # 类型检查 + 生产构建（dist/）
-npm run test:e2e       # Playwright E2E（27 项；需先 build，首次 npx playwright install chromium）
+npm run test:e2e       # Playwright E2E（28 项；需先 build，首次 npx playwright install chromium）
 npm run report         # 平衡模拟报告（30 种子 × 6 层；支持 --seeds/--floors/--base-seed/--out）
 npm run floor          # 楼层 ASCII 预览与可解性（支持 --seed/--floor/--raw 或 --help）
 npm run size           # 构建体积预算检查（先 build；支持 --budget <文件> 或 --help）
@@ -134,3 +134,4 @@ npm run preview        # 预览生产构建（http://127.0.0.1:4173）
 - 2026-12-29：C10 交互细节修复 —— `#btn-hint` 提示改为 `hintBanner` 状态 + 侧栏 `#hint-note` 持续显示直到下次行动（棋盘 `#board-hint` 仍闪现 2 秒），阻塞 / 出口警告仍 2 秒自动清除，`refreshGameView()` 经 `renderHint()` 在切换语言 / 帮助页往返后同步刷新中英文与警示样式；`ui/input.ts` 的 `isTypingTarget` 只把文本类输入视为输入目标，`#replay-scrub`（range）聚焦时 `Space` / `←` `→` / `Home` / `End` / `Esc` / `H` 恢复正常；E2E 扩展提示用例与每日回放用例断言（27 项）、单元测试 238 项；浏览器实测 1280×800 中英文与 390×844 触屏无溢出零报错、高对比样式正常、回放滑块聚焦快捷键有效；`play.html` 266.3 KB（预算 3/3 通过：JS 163.9 KB 98%）；未刷新截图；ROADMAP 登记后续候选 A12 / C11 / C12 / D11 / D12 / E9。
 - 2026-12-29：D11 续玩快照校验补强 —— `normalizeRunState` 固定每日 `targetFloors === 6`、试炼 `seed === trialById(trialId).seed` 且 `floorNumber === 1`，校验 `floorLog.length`（playing = floorNumber-1 / floorClear = floorNumber）与楼层号连续、`bufferUsed ≤ buffer 模块数量`、锁定出口但全校验位已收集拒绝、`gate/static/capacitor` 必带 `parity`、校验位 ≤16 / 不同压力板 linkId ≤8，并移除 `flips` / `maxIntegrity` 的 99 硬上限；`BALANCE.solver` 新增 `maxShards / maxPlateLinks / maxStates`，`solveFloor` 在位移位与分配前做上限检查并优雅返回无解；`tests/resume.test.ts` 新增 2 项、`tests/solver.test.ts` 新增优雅拒绝用例（单元测试 241 项）、E2E 27 项；浏览器实测合法每日 / 高翻转快照可续玩、三类篡改快照被拒、控制台零报错；`play.html` 266.9 KB（预算 3/3 通过）；无界面变化未刷新截图。
 - 2026-12-29：A12 提示与模块效果同步 —— `solveFloor` 新增可选 `SolveOptions.bonusFlipsPerCharge`（未消耗电容位掩码、上限 `BALANCE.solver.maxCapacitors = 8`，移动 / 原地翻转落入同号电容时加翻转；未传选项时状态空间不变）；`hint.ts` 把未消耗缓冲核心剩余吸收计入静态预算（`integrity - 1 + remainingBuffers`）并传入 `overclockFlipsFor(modules)`；`tests/hint.test.ts` 新增超频线圈 / 缓冲核心用例 2 项、`tests/solver.test.ts` 新增 1 项（单元测试 244 项）、E2E 27 项；浏览器实测超频 0 翻转提示向右 → 充能翻转 0→1 → 原地翻转 → 7 步清层，缓冲核心 1 完整度提示向右并 5 步清层且保持 1/4，无模块同图提示无安全下一步，控制台零报错；`play.html` 267.6 KB（预算 3/3 通过：JS 98%）；无界面变化未刷新截图。
+- 2026-12-30：C11 英文单复数与帮助页 CTA 文案同步 —— `strings.ts` 新增 `plural(lang, count, oneKey, manyKey)` 与单位键 `unit.day / unit.step / unit.flip / unit.sector`（及 `unit.*One`），英文模板改为 `{dayUnit}` / `{stepsUnit}` / `{flipsUnit}` / `{sectorUnit}` 占位符（连续天数、日历摘要、试炼最佳、结算副标题、分享文本在数量 1 时单数，0 与其余复数，中文不变）；`renderTitle()` 更新 `#hero-streak-unit` / `#daily-streak-unit`；帮助页 `#help-start-btn` 文案改为 `#help-start-label`，新增 `App.renderHelpCta()` 在 `applyLanguage()` / `renderTitle()` 按今日是否已通关同步 `title.daily.start / again`；`tests/strings.test.ts` 新增单复数用例、`tests/share.test.ts` 补单数翻转用例（单元测试 245 项）、E2E 新增英文单数与帮助页 CTA 用例并强化英文试炼结算 / 复制战绩单数断言（28 项）；浏览器实测 1280×800 中英文与 390×844 英文单数、帮助页 CTA 切换、零溢出零报错；`play.html` 269.0 KB（预算 3/3 通过：JS 99%）；未刷新截图。

@@ -61,7 +61,6 @@ const STRINGS = {
     en: 'One seed per day, six sectors — everyone plays the same map.',
   },
   'title.daily.streak': { zh: '连续完成', en: 'Streak' },
-  'title.daily.daysUnit': { zh: '天', en: 'days' },
   'title.daily.best': { zh: '今日最佳', en: "Today's best" },
   'title.daily.done': {
     zh: '今日回路已稳定 · 可再次挑战刷新分数',
@@ -75,7 +74,7 @@ const STRINGS = {
     en: 'Daily run history for the last 14 days',
   },
   'title.calendar.none': { zh: '尚无记录', en: 'No runs yet' },
-  'title.calendar.days': { zh: '完成 {count} 天', en: '{count} days completed' },
+  'title.calendar.days': { zh: '完成 {count} 天', en: '{count} {dayUnit} completed' },
   'title.calendar.pending': { zh: '待挑战', en: 'Pending' },
   'title.calendar.score': { zh: '{score} 分', en: '{score} pts' },
   'title.calendar.todayPending': { zh: '今日待挑战', en: 'Today: pending' },
@@ -126,7 +125,7 @@ const STRINGS = {
   'title.trials.aria': { zh: '试炼关卡', en: 'Trial maps' },
   'title.trials.best': {
     zh: '最少步数 {steps} · 最少翻转 {flips}',
-    en: 'Best {steps} steps · flips {flips}',
+    en: 'Best {steps} {stepsUnit} · {flips} {flipsUnit}',
   },
   'title.trials.empty': { zh: '尚未通过 · 暂无记录', en: 'Not cleared · no record yet' },
   'title.trials.bestTitle': {
@@ -517,19 +516,19 @@ const STRINGS = {
   'result.title.loss': { zh: '信号中断', en: 'Signal lost' },
   'result.sub.trialWinBest': {
     zh: '试炼 {index} 完成 · 本次 {steps} 步 · {flips} 次翻转 · 最少步数 {bestSteps} · 最少翻转 {bestFlips}',
-    en: 'Trial {index} cleared · {steps} steps · {flips} flips · best {bestSteps} steps · {bestFlips} flips',
+    en: 'Trial {index} cleared · {steps} {stepsUnit} · {flips} {flipsUnit} · best {bestSteps} {bestStepsUnit} · {bestFlips} {bestFlipsUnit}',
   },
   'result.sub.trialWin': {
     zh: '试炼 {index} 完成 · 本次 {steps} 步 · {flips} 次翻转',
-    en: 'Trial {index} cleared · {steps} steps · {flips} flips',
+    en: 'Trial {index} cleared · {steps} {stepsUnit} · {flips} {flipsUnit}',
   },
   'result.sub.trialLoss': {
     zh: '试炼中断 · 本次 {steps} 步 · {flips} 次翻转 · 可再次挑战',
-    en: 'Trial aborted · {steps} steps · {flips} flips · try again anytime',
+    en: 'Trial aborted · {steps} {stepsUnit} · {flips} {flipsUnit} · try again anytime',
   },
   'result.sub.dailyWin': {
     zh: '今日回路已完成 · 连续完成 {streak} 天 · 今日最佳 {best}',
-    en: "Daily Run complete · streak {streak} days · today's best {best}",
+    en: "Daily Run complete · streak {streak} {dayUnit} · today's best {best}",
   },
   'result.sub.dailyDone': {
     zh: '今日已完成过结算 · 本次止步于扇区 {floor}',
@@ -537,7 +536,7 @@ const STRINGS = {
   },
   'result.sub.dailyLoss': {
     zh: '止步于扇区 {floor} · 清除 {cleared} 个扇区 · 今日回路仍可重试',
-    en: 'Stopped at sector {floor} · {cleared} sectors cleared · Daily Run can be retried',
+    en: 'Stopped at sector {floor} · {cleared} {sectorUnit} cleared · Daily Run can be retried',
   },
   'result.sub.freeBest': {
     zh: '止步于扇区 {floor} · 清除 {cleared} 层 · 新纪录！',
@@ -645,12 +644,21 @@ const STRINGS = {
   'share.modules': { zh: '模块：{modules}', en: 'Modules: {modules}' },
   'share.trialStatus': {
     zh: '{outcome} · 步数 {steps} · 原地翻转 {flips}',
-    en: '{outcome} · {steps} steps · {flips} flips',
+    en: '{outcome} · {steps} {stepsUnit} · {flips} {flipsUnit}',
   },
   'share.trialStats': {
     zh: '校验位 {shards}/{shardsTotal} · 数据核 {motes}/{motesTotal} · 完整度 {integrity}/{max}',
     en: 'Shards {shards}/{shardsTotal} · Motes {motes}/{motesTotal} · Integrity {integrity}/{max}',
   },
+
+  'unit.day': { zh: '天', en: 'days' },
+  'unit.dayOne': { zh: '天', en: 'day' },
+  'unit.step': { zh: '步', en: 'steps' },
+  'unit.stepOne': { zh: '步', en: 'step' },
+  'unit.flip': { zh: '次翻转', en: 'flips' },
+  'unit.flipOne': { zh: '次翻转', en: 'flip' },
+  'unit.sector': { zh: '个扇区', en: 'sectors' },
+  'unit.sectorOne': { zh: '个扇区', en: 'sector' },
 
   'fx.teleport': { zh: '传送', en: 'Warp' },
   'fx.linked': { zh: '联动开启', en: 'Open' },
@@ -689,6 +697,11 @@ export function resolveLanguage(preference: LanguagePreference, languages: reado
 
 export function localized(lang: Language, zh: string, en: string): string {
   return lang === 'zh' ? zh : en;
+}
+
+/** Picks the singular form for a count of one and the plural form otherwise (zh units are invariant). */
+export function plural(lang: Language, count: number, oneKey: StringKey, manyKey: StringKey): string {
+  return t(lang, count === 1 ? oneKey : manyKey);
 }
 
 /** Looks up a UI string and fills {name} placeholders from vars. */

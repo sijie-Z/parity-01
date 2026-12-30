@@ -1,4 +1,4 @@
-import { localized, t, type Language } from '../content/strings';
+import { localized, plural, t, type Language } from '../content/strings';
 import { BALANCE } from '../core/balance';
 import { formatModuleList } from '../core/modules';
 import { dailyRating, floorRatings } from '../core/rating';
@@ -42,6 +42,8 @@ export function buildShareText(state: RunState, lang: Language = 'zh'): string {
         outcome: t(lang, state.phase === 'won' ? 'result.title.trialWin' : 'result.title.trialLoss'),
         steps: state.steps,
         flips: flipsUsed,
+        stepsUnit: plural(lang, state.steps, 'unit.stepOne', 'unit.step'),
+        flipsUnit: plural(lang, flipsUsed, 'unit.flipOne', 'unit.flip'),
       }),
       t(lang, 'share.trialStats', {
         shards: state.shardsCollected,

@@ -85,7 +85,8 @@
                   <span
                     ><span data-i18n="title.daily.streak">连续完成</span>
                     <b
-                      ><span id="hero-streak">0</span> <span data-i18n="title.daily.daysUnit">天</span></b
+                      ><span id="hero-streak">0</span>
+                      <span id="hero-streak-unit" data-i18n="unit.day">天</span></b
                     ></span
                   >
                   <span class="hero-sep" aria-hidden="true">·</span>
@@ -147,7 +148,10 @@
                 <div class="mode-meta">
                   <div class="meta-item">
                     <span data-i18n="title.daily.streak">连续完成</span>
-                    <b><span id="daily-streak">0</span> <span data-i18n="title.daily.daysUnit">天</span></b>
+                    <b
+                      ><span id="daily-streak">0</span>
+                      <span id="daily-streak-unit" data-i18n="unit.day">天</span></b
+                    >
                   </div>
                   <div class="meta-item">
                     <span data-i18n="title.daily.best">今日最佳</span>
@@ -1014,7 +1018,7 @@
               ← 返回
             </button>
             <button id="help-start-btn" class="btn btn-primary" type="button">
-              <span data-i18n="title.daily.start">开始今日回路</span>
+              <span id="help-start-label">开始今日回路</span>
               <span class="btn-arrow" aria-hidden="true">→</span>
             </button>
           </div>

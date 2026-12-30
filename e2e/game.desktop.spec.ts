@@ -34,6 +34,7 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#btn-hero-daily')).toBeVisible();
     await expect(page.locator('#btn-hero-daily-label')).toHaveText('开始今日回路');
     await expect(page.locator('#hero-streak')).toHaveText('0');
+    await expect(page.locator('#hero-streak-unit')).toHaveText('天');
     await expect(page.locator('#hero-best')).toHaveText('--');
     await expect(page.locator('#seed-input')).toHaveValue('');
     await expect(page.locator('#screen-game')).toBeHidden();
@@ -986,6 +987,7 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('#help-btn')).toHaveText('How to play');
     await expect(page.locator('.achievements-title')).toHaveText('Achievements');
     await expect(page.locator('#achievements-meta')).toHaveText(`0 / ${ACHIEVEMENTS.length} unlocked`);
+    await expect(page.locator('#hero-streak-unit')).toHaveText('days');
     await expect(page.locator('.trial-card[data-trial="gates"] b')).toHaveText('Twin Gates');
     await expect(page.locator('#seed-input')).toHaveAttribute('placeholder', 'Custom seed (optional)');
     await expect(page.locator('#daily-calendar-meta')).toHaveText('No runs yet');
@@ -1031,6 +1033,56 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('.daily-card h2')).toHaveText('Daily Run');
   });
 
+  test('uses singular English counts and mirrors the daily CTA inside help', async ({ page }) => {
+    await page.clock.setFixedTime(FIXED_TIME);
+    await page.addInitScript((day) => {
+      window.localStorage.setItem(
+        'parity01.save.v1',
+        JSON.stringify({
+          version: 1,
+          settings: { sound: true },
+          progress: {
+            bestFree: 0,
+            dailyStreak: 1,
+            lastDailyDay: day,
+            dailyBest: { [day]: 1200 },
+            totalRuns: 1,
+            totalWins: 1,
+            trials: {
+              gates: { bestSteps: 1, bestFlips: 0 },
+              hazards: { bestSteps: 9, bestFlips: 1 },
+            },
+          },
+        }),
+      );
+    }, FIXED_DAY_KEY);
+    await page.goto('/');
+
+    await expect(page.locator('#hero-streak')).toHaveText('1');
+    await expect(page.locator('#hero-streak-unit')).toHaveText('day');
+    await expect(page.locator('#daily-streak')).toHaveText('1');
+    await expect(page.locator('#daily-streak-unit')).toHaveText('day');
+    await expect(page.locator('#daily-calendar-meta')).toHaveText('1 day completed');
+    await expect(page.locator('#btn-daily-label')).toHaveText("Replay today's run");
+    await expect(page.locator('#btn-hero-daily-label')).toHaveText("Replay today's run");
+    await expect(page.locator('.trial-card[data-trial="gates"] .trial-best')).toHaveText(
+      'Best 1 step · 0 flips',
+    );
+    await expect(page.locator('.trial-card[data-trial="hazards"] .trial-best')).toHaveText(
+      'Best 9 steps · 1 flip',
+    );
+
+    await page.click('#help-btn');
+    await expect(page.locator('#help-start-btn')).toContainText("Replay today's run");
+    await page.click('#lang-btn');
+    await expect(page.locator('#help-start-label')).toHaveText('再次挑战今日回路');
+    await page.click('#lang-btn');
+    await expect(page.locator('#help-start-label')).toHaveText("Replay today's run");
+    await page.click('#help-back-btn');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#hero-streak-unit')).toHaveText('day');
+  });
+
   test('shows English result, share copy and replay controls for a trial', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/');
@@ -1048,8 +1100,9 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('#screen-result')).toBeVisible();
     await expect(page.locator('#result-kicker')).toHaveText('TRIAL 01 · Twin Gates');
     await expect(page.locator('#result-title')).toHaveText('Trial cleared');
-    await expect(page.locator('#result-sub')).toContainText('Trial 01 cleared · 9 steps');
-    await expect(page.locator('#result-sub')).toContainText('best 9 steps');
+    await expect(page.locator('#result-sub')).toHaveText(
+      'Trial 01 cleared · 9 steps · 1 flip · best 9 steps · 1 flip',
+    );
     await expect(page.locator('#trial-steps')).toHaveText('9');
     await expect(page.locator('#trial-best-steps')).toHaveText('9');
     await expect(page.locator('#trial-best-steps-new')).toHaveText('New best');
@@ -1067,7 +1120,7 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('#btn-copy')).toHaveText('Copied');
     const clip = await page.evaluate(() => navigator.clipboard.readText());
     expect(clip).toContain('PARITY//01 · Trial 01 · Twin Gates');
-    expect(clip).toContain('Trial cleared · 9 steps');
+    expect(clip).toContain('Trial cleared · 9 steps · 1 flip');
     await expect(page.locator('#btn-copy')).toHaveText('Copy result', { timeout: 3500 });
 
     await page.click('#btn-watch-replay');

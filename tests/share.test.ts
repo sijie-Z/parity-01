@@ -176,9 +176,21 @@ describe('share helpers', () => {
     });
     const trialText = buildShareText(trial, 'en');
     expect(trialText).toContain('PARITY//01 · Trial 01 · Twin Gates');
-    expect(trialText).toContain('Trial cleared · 9 steps');
+    expect(trialText).toContain('Trial cleared · 9 steps · 0 flips');
     expect(trialText).toContain('Shards 1/1 · Motes 1/1 · Integrity 4/4');
     expect(buildShareText({ ...trial, phase: 'gameOver' }, 'en')).toContain('Trial aborted');
+
+    const oneFlipTrial = makeRun(makeFloor(['#SaE#'], { index: 3, flips: 2 }), {
+      mode: 'trial',
+      trialId: 'gates',
+      floorNumber: 1,
+      targetFloors: 1,
+      phase: 'won',
+      steps: 9,
+    });
+    expect(buildShareText(oneFlipTrial, 'en')).toContain('Trial cleared · 9 steps · 1 flip');
+    expect(buildShareText(oneFlipTrial, 'en')).not.toContain('1 flips');
+    expect(buildShareText(oneFlipTrial)).toContain('步数 9 · 原地翻转 1');
 
     const free = makeRun(localFloor, {
       mode: 'free',

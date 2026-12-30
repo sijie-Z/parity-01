@@ -2,6 +2,33 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-30 · C11 英文单复数与帮助页 CTA 文案同步
+
+### 做了什么
+
+- **文案层（`src/content/strings.ts`）**：新增 `plural(lang, count, oneKey, manyKey)`（`count === 1` 取单数键，其余取复数键；中文单位不变）与单位键 `unit.day / unit.dayOne / unit.step / unit.stepOne / unit.flip / unit.flipOne / unit.sector / unit.sectorOne`，移除仅作静态回退的 `title.daily.daysUnit`。英文模板改用占位符：`title.calendar.days`（`{count} {dayUnit} completed`）、`result.sub.dailyWin`（`streak {streak} {dayUnit}`）、`title.trials.best`（`Best {steps} {stepsUnit} · {flips} {flipsUnit}`）、`result.sub.trialWinBest / trialWin / trialLoss`、`result.sub.dailyLoss`（`{cleared} {sectorUnit} cleared`）与 `share.trialStatus`；中文模板保持原样（`t()` 只替换模板里出现的占位符）。
+- **应用层（`src/ui/app.ts` / `src/ui/share.ts` / `index.html`）**：`renderTitle()` 按 `plural(lang, streak, 'unit.dayOne', 'unit.day')` 更新 `#hero-streak-unit` / `#daily-streak-unit`（0 / 2 → `days`，1 → `day`；中文恒为「天」）；`renderDailyCalendar`、`renderTrials`、`showResult` 与 `buildShareText` 传入对应单位。帮助页 `#help-start-btn` 内的静态 `data-i18n` 文案改为 `<span id="help-start-label">`，新增 `App.renderHelpCta()` 按 `progress.lastDailyDay === localDayKey()` 与当前语言设置 `title.daily.start / again`，在 `applyLanguage()` 与 `renderTitle()` 中调用，因此今日已通关时帮助页 CTA 与标题页 `#btn-daily-label` / `#btn-hero-daily-label` 一致显示「再次挑战今日回路 / Replay today's run」，在帮助页内切换语言也即时更新。
+- **测试**：`tests/strings.test.ts` 新增「uses singular English units for a count of one」（`plural` 单复数选择、日历摘要 `1 day completed`、每日结算 `streak 1 day`、试炼最佳 `Best 1 step · 0 flips` / `Best 9 steps · 1 flip`、试炼结算副标题与失败 `1 sector cleared`，并保留中文断言）；`tests/share.test.ts` 英文试炼分享断言改为 `Trial cleared · 9 steps · 0 flips` 并新增 1 次翻转单数 `1 flip` 用例；`e2e/game.desktop.spec.ts` 新增「uses singular English counts and mirrors the daily CTA inside help」（预置今日已通关、`dailyStreak = 1`、试炼记录 `gates { 1, 0 }` / `hazards { 9, 1 }` 的存档，核对标题页单数文案、日历摘要、试炼最佳、帮助页 CTA 及切换语言同步），英文试炼结算 / 复制战绩用例强化为完整副标题 `Trial 01 cleared · 9 steps · 1 flip · best 9 steps · 1 flip` 与 `Trial cleared · 9 steps · 1 flip`；中文标题页与英文默认用例补 `#hero-streak-unit` 断言（单元测试 244 → 245 项、E2E 27 → 28 项）。
+- **文档**：同步 `CHANGELOG.md`、`docs/ROADMAP.md`（C11 标为完成，更正推荐顺序中把 C12 误标为 E9 的条目）、`README.md`、`docs/ARCHITECTURE.md`、`CLAUDE.md`。
+
+### 为什么这样做
+
+- C11 是路线图推荐顺序第一项：英文界面在数量为 1 时仍输出复数（`Streak 1 days`、`1 days completed`、`Best 1 steps`、`1 flips`、`1 sectors cleared`），对英文玩家是明显的文案缺陷；帮助页 `#help-start-btn` 写死「开始今日回路 / Start today's run」，今日已通关时与标题页「再次挑战今日回路 / Replay today's run」不一致。
+- 采用「单位键 + `plural()` + 模板占位符」而不是整句复制两份，改动集中在字典与几处调用，中文模板零改动；没有引入 `Intl.PluralRules`（zh / en 只有 `count === 1` 一档，纯函数更小且确定性更好，也避免体积继续膨胀——JS 已到预算 99%）。
+- 帮助页 CTA 由 `renderHelpCta()` 统一设置，在 `applyLanguage()` 与 `renderTitle()` 都调用，保证在帮助页内切换语言、完成每日回路返回标题后立即同步，不再依赖静态 `data-i18n`。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **245 项**单元测试全绿；覆盖率语句 94.66%、分支 90.74%、函数 97.06%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 269.0 KB（gzip 72.9 KB）；`dist/sw.js` 8 项预缓存（hash `d495c906af`）；体积预算 3/3 通过——JS 166.5 / 51.2 KB（99% / 91%）、CSS 48.4 / 9.3 KB（86% / 78%）、单文件 269.0 / 72.9 KB（99% / 93%），累计 gzip 133.5 KB。
+- `npm run test:e2e`：**28 项**全部通过（1.3m）。
+- 浏览器实测（生产预览 4173，脚本 `.scratch/verify-c11.ts`，控制台零报错）：1280×800 英文预置存档（今日已通关、连续 1 天、试炼 `gates 1/0` 与 `hazards 9/1`）标题页显示 `Streak 1 day · Today's best 1,200`、`1 day completed`、`Replay today's run`（主 CTA 与 `#btn-daily-label` 一致）、`Best 1 step · 0 flips`、`Best 9 steps · 1 flip`；打开帮助页 CTA 为 `Replay today's run`，切换语言后变为「再次挑战今日回路」，返回标题后中文显示「连续完成 1 天」「最少步数 1 · 最少翻转 0」。1280×800 中文新存档显示「连续完成 0 天」与帮助页「开始今日回路」。390×844 英文预置存档显示 `Streak 1 day`、`1 day completed`、`Best 1 step · 0 flips`，帮助页 CTA 为 `Replay today's run`；标题页与帮助页横向溢出均为 0。截图见 `.scratch/c11-title-desktop-en.png` / `c11-help-desktop-en.png` / `c11-title-mobile-en.png` / `c11-help-mobile-en.png`（单复数与局部 CTA 文案不在既有 `docs/screenshots/` 取景内，未刷新截图）。
+
+### 下一步
+
+- v0.9.0 已积累 A11、E7、E8、C10、D11、A12、C11；按修正后的推荐顺序继续 C12（清层 / 模块弹层焦点陷阱与 `aria-modal` 一致性）或 D12（测试夹具与覆盖补强），随后发布 v0.9.0。
+- 注意体积预算中 JS 原始体积已达 99%（166.5 / 168 KB），后续新增内容前需评估是否收紧文案键或显式上调预算。
+
 ## 2026-12-29 · A12 提示与模块效果同步 — 超频线圈充能与缓冲核心吸收
 
 ### 做了什么
