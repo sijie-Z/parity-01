@@ -2,6 +2,31 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2027-01-03 · B8 成就进度显示 — 累计型成就带进度条与当前 / 目标计数
+
+### 做了什么
+
+- **核心（`src/core/achievements.ts`）**：新增纯函数 `achievementProgress(id, progress): { current, target } | null`，只对 4 项累计型成就返回进度：`hunter-20`（累计击破 / 20）、`streak-7`（连续完成天数 / 7）、`deep-free`（自由模式最高扇区 / 7）、`trial-master`（已通关试炼数 / 8）；超出阈值的计数钳制到目标值，已解锁的成就无论当前计数如何都返回满格；单局型成就（初次稳定 / 一尘不染 / 零翻转 / S 级回路 / 钢铁回路 / 电容专家）返回 `null`。
+- **界面（`src/ui/app.ts` / `src/styles.css` / `src/content/strings.ts`）**：`renderAchievements` 对返回进度的成就追加 `.achievement-meter`（`.achievement-meter-track` 轨 + `.achievement-meter-fill` 填充宽度百分比 + `.achievement-meter-count` 等宽 `current / target`），未解锁为蓝色填充、已解锁为出口绿；每项的 `aria-label` 与 `title` 追加「进度 current / target」。新增文案键 `title.achievements.progress` 与 `title.achievements.progressAria`（中英文）。
+- **测试**：`tests/achievements.test.ts` 新增「reports numeric progress for threshold achievements and null for binary ones」（初始 0、部分进度、超出阈值钳制、已解锁恒满格、单局成就返回 `null`），单元测试 249 → **250 项**；`e2e/game.desktop.spec.ts` 每日通关后的成就卡片用例追加断言：`streak-7` 进度 `1 / 7` 且填充 `14%`、`hunter-20` 与 `expectedProgress.totalKills` 一致、`first-stable` 无 `.achievement-meter`（E2E 30 项不变）。
+- **文档**：`README.md` 成就段落、`docs/ARCHITECTURE.md`（成就系统与测试说明、单元测试数 250、覆盖率）、`CHANGELOG.md` `[Unreleased]`、`docs/ROADMAP.md`（B8 勾选、推荐顺序更新）、`CLAUDE.md`。
+
+### 为什么这样做
+
+- 路线图推荐为 v0.10.0 继续挑选新迭代。10 项成就里有 4 项是累计阈值（击破数 / 连签 / 最深层 / 试炼数），此前标题页只显示「未解锁」文字，玩家不知道自己离目标还有多远；进度条与 `当前 / 目标` 计数把长期目标变得可量化，也复用现有 `Progress` 字段，不需要改存档结构。
+- 只对累计型成就显示进度：单局型成就（一尘不染、S 级回路等）没有有意义的「进度」可言，硬造一个 0 / 1 只会增加噪音。已解锁的成就恒为满格，避免计数回落（如连签中断后 `dailyStreak` 归零）出现「已解锁但进度条空」的矛盾显示。
+
+### 验证记录
+
+- `npm run format && npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **250 项**单元测试全绿；覆盖率语句 94.74%、分支 90.89%、函数 97.12%、行 97.28%。
+- `npm run build && npm run size`：`play.html` 274.1 KB（gzip 74.3 KB）；`dist/sw.js` 8 项预缓存（hash `bb0c9196fa`）；体积预算 3/3 通过——JS 170.4 / 52.3 KB（97% / 87%）、CSS 48.9 / 9.4 KB（87% / 78%）、单文件 274.1 / 74.3 KB（98% / 93%），累计 gzip 136.0 KB。JS 原始已达预算 97%，下次再加功能前需留意体积。
+- `npm run test:e2e`：**30 项**全部通过（1.1m），含新增的成就进度条断言。
+- 浏览器实测（生产预览，脚本 `.scratch/verify-b8.ts`，控制台零报错）：预置存档（`totalKills 12`、`dailyStreak 3`、`bestFreeFloor 5`、3 张试炼、`first-stable` 已解锁）打开标题页展开「成就」，`1 / 10 已解锁`，`hunter-20` 显示 `12 / 20`（60%）、`streak-7` `3 / 7`（43%）、`deep-free` `5 / 7`（71%）、`trial-master` `3 / 8`（38%），6 项单局成就无进度条；`aria-label` 形如「未解锁：故障克星 — 累计击破 20 个敌人 · 进度 12 / 20」；切换英文后 `Locked: Glitch Hunter — Destroy 20 enemies in total · Progress 12 / 20`；1280×800 两列与 390×844 单列布局的进度条显示正常，横向溢出 0。截图见 `.scratch/b8-achievements-desktop-zh.png`、`.scratch/b8-achievements-desktop-en.png`、`.scratch/b8-achievements-mobile-zh.png`（成就卡片不在 `docs/screenshots/` 既有取景内，未刷新截图）。
+
+### 下一步
+
+- v0.10.0 已积累 D12、E9、A13、E10、B8 五项，下一步可按 `docs/GIT_FLOW.md` 从 `release/v0.10.0` 发布；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；Dependabot 的 3 个升级 PR 处于 BEHIND 状态，可择机 rebase 合并。
+
 ## 2027-01-02 · E10 第八张试炼「棱镜回廊」— 三线镜像回廊 × 交替闸门
 
 ### 做了什么

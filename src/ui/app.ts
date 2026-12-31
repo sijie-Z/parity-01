@@ -10,7 +10,7 @@ import {
   type Language,
   type StringKey,
 } from '../content/strings';
-import { ACHIEVEMENTS, achievementById, type AchievementId } from '../core/achievements';
+import { ACHIEVEMENTS, achievementById, achievementProgress, type AchievementId } from '../core/achievements';
 import { BALANCE } from '../core/balance';
 import { activeStreak, dailyCalendar, formatDayLabel, formatMonthDay, localDayKey } from '../core/daily';
 import { hintForState } from '../core/hint';
@@ -738,8 +738,12 @@ export class App {
           name: nameText,
           description: descText,
         });
-        item.setAttribute('aria-label', label);
-        item.title = label;
+        const meter = achievementProgress(achievement.id, progress);
+        const progressLabel = meter
+          ? t(lang, 'title.achievements.progressAria', { current: meter.current, target: meter.target })
+          : '';
+        item.setAttribute('aria-label', meter ? `${label} · ${progressLabel}` : label);
+        item.title = meter ? `${label} · ${progressLabel}` : label;
         const glyph = document.createElement('span');
         glyph.className = 'achievement-glyph';
         glyph.setAttribute('aria-hidden', 'true');
@@ -751,6 +755,25 @@ export class App {
         const desc = document.createElement('small');
         desc.textContent = descText;
         text.append(name, desc);
+        if (meter) {
+          const meterRow = document.createElement('span');
+          meterRow.className = 'achievement-meter';
+          const track = document.createElement('span');
+          track.className = 'achievement-meter-track';
+          track.setAttribute('aria-hidden', 'true');
+          const fill = document.createElement('i');
+          fill.className = 'achievement-meter-fill';
+          fill.style.width = `${Math.round((meter.current / meter.target) * 100)}%`;
+          track.append(fill);
+          const count = document.createElement('span');
+          count.className = 'achievement-meter-count';
+          count.textContent = t(lang, 'title.achievements.progress', {
+            current: meter.current,
+            target: meter.target,
+          });
+          meterRow.append(track, count);
+          text.append(meterRow);
+        }
         item.append(glyph, text);
         return item;
       }),

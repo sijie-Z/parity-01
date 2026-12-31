@@ -451,6 +451,18 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('.achievement-item[data-achievement="streak-7"]')).not.toHaveClass(
       /is-unlocked/,
     );
+    // Numeric achievements show a live meter; the daily win just earned a 1 / 7 streak step.
+    const streakRow = page.locator('.achievement-item[data-achievement="streak-7"]');
+    await expect(streakRow.locator('.achievement-meter-count')).toHaveText('1 / 7');
+    await expect(streakRow.locator('.achievement-meter-fill')).toHaveAttribute('style', /width: 14%/);
+    const hunterRow = page.locator('.achievement-item[data-achievement="hunter-20"]');
+    await expect(hunterRow.locator('.achievement-meter-count')).toHaveText(
+      `${expectedProgress.totalKills} / 20`,
+    );
+    // Single-run feats stay text-only.
+    await expect(
+      page.locator('.achievement-item[data-achievement="first-stable"] .achievement-meter'),
+    ).toHaveCount(0);
   });
 
   test('suggests a safe next move from the hint button', async ({ page }) => {

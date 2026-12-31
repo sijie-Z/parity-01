@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ACHIEVEMENTS, achievementById, earnedAchievements, isAchievementId } from '../src/core/achievements';
+import {
+  ACHIEVEMENTS,
+  achievementById,
+  achievementProgress,
+  earnedAchievements,
+  isAchievementId,
+} from '../src/core/achievements';
 import { BALANCE } from '../src/core/balance';
 import { applyRunResult, defaultSave, type Progress } from '../src/core/progress';
 import { TRIALS } from '../src/core/trials';
@@ -229,5 +235,69 @@ describe('achievements', () => {
     }
     expect(save.progress.dailyStreak).toBe(7);
     expect(save.progress.achievements).toContain('streak-7');
+  });
+
+  it('reports numeric progress for threshold achievements and null for binary ones', () => {
+    const base = progress();
+    expect(achievementProgress('hunter-20', base)).toEqual({
+      current: 0,
+      target: BALANCE.achievements.hunterKills,
+    });
+    expect(achievementProgress('streak-7', base)).toEqual({
+      current: 0,
+      target: BALANCE.achievements.streakDays,
+    });
+    expect(achievementProgress('deep-free', base)).toEqual({
+      current: 0,
+      target: BALANCE.achievements.deepFreeFloor,
+    });
+    expect(achievementProgress('trial-master', base)).toEqual({ current: 0, target: TRIALS.length });
+
+    const partial = progress({
+      totalKills: 12,
+      dailyStreak: 3,
+      bestFreeFloor: 5,
+      trials: Object.fromEntries(
+        TRIALS.slice(0, 3).map((trial) => [trial.id, { bestSteps: 10, bestFlips: 0 }]),
+      ),
+    });
+    expect(achievementProgress('hunter-20', partial)).toEqual({ current: 12, target: 20 });
+    expect(achievementProgress('streak-7', partial)).toEqual({ current: 3, target: 7 });
+    expect(achievementProgress('deep-free', partial)).toEqual({ current: 5, target: 7 });
+    expect(achievementProgress('trial-master', partial)).toEqual({ current: 3, target: TRIALS.length });
+
+    // Values beyond the threshold are clamped until the achievement is actually unlocked.
+    const over = progress({ totalKills: 99, dailyStreak: 30, bestFreeFloor: 40 });
+    expect(achievementProgress('hunter-20', over)).toEqual({ current: 20, target: 20 });
+    expect(achievementProgress('streak-7', over)).toEqual({ current: 7, target: 7 });
+    expect(achievementProgress('deep-free', over)).toEqual({ current: 7, target: 7 });
+
+    // Unlocked achievements always show a full meter, even if the underlying counter dropped.
+    const unlocked = progress({
+      totalKills: 0,
+      dailyStreak: 0,
+      bestFreeFloor: 0,
+      trials: {},
+      achievements: ['hunter-20', 'streak-7', 'deep-free', 'trial-master'],
+    });
+    expect(achievementProgress('hunter-20', unlocked)).toEqual({ current: 20, target: 20 });
+    expect(achievementProgress('streak-7', unlocked)).toEqual({ current: 7, target: 7 });
+    expect(achievementProgress('deep-free', unlocked)).toEqual({ current: 7, target: 7 });
+    expect(achievementProgress('trial-master', unlocked)).toEqual({
+      current: TRIALS.length,
+      target: TRIALS.length,
+    });
+
+    // Single-run feats have no numeric tracker.
+    for (const id of [
+      'first-stable',
+      'flawless-floor',
+      'zero-flip-floor',
+      'grade-s',
+      'iron-run',
+      'capacitor-6',
+    ] as const) {
+      expect(achievementProgress(id, partial)).toBeNull();
+    }
   });
 });
