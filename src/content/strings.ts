@@ -116,6 +116,11 @@ const STRINGS = {
     zh: '{state}：{name} — {description}',
     en: '{state}: {name} — {description}',
   },
+  'title.achievements.progress': { zh: '{current} / {target}', en: '{current} / {target}' },
+  'title.achievements.progressAria': {
+    zh: '进度 {current} / {target}',
+    en: 'Progress {current} / {target}',
+  },
 
   'title.trials.name': { zh: '试炼模式', en: 'Trials' },
   'title.trials.note': {
