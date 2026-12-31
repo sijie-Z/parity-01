@@ -496,6 +496,37 @@ describe('inter-floor modules', () => {
     expect(revisit.state.floor.player.flips).toBe(BALANCE.startFlips + 2);
   });
 
+  it('converts unused flips into bonus points on floor clear with salvage cell', () => {
+    const floor = makeFloor(['#####', '#SaE#', '#####']);
+    const plain = play(makeRun(floor), ['right', 'right']);
+    expect(plain.state.phase).toBe('floorClear');
+    expect(plain.state.score).toBe(BALANCE.score.shard + BALANCE.score.floorClearPerFloor);
+
+    const salvaged = play(makeRun(floor, { modules: ['salvage'] }), ['right', 'right']);
+    expect(salvaged.state.floor.player.flips).toBe(BALANCE.startFlips);
+    expect(salvaged.state.score).toBe(
+      BALANCE.score.shard + BALANCE.score.floorClearPerFloor + BALANCE.startFlips * 30,
+    );
+    expect(salvaged.events.at(-1)).toEqual({
+      type: 'floorClear',
+      floor: 1,
+      bonus: BALANCE.score.floorClearPerFloor + BALANCE.startFlips * 30,
+    });
+
+    const spent = play(makeRun(floor, { modules: ['salvage'] }), ['wait', 'right', 'right']);
+    expect(spent.state.floor.player.flips).toBe(BALANCE.startFlips - 1);
+    expect(spent.state.score).toBe(
+      BALANCE.score.shard + BALANCE.score.floorClearPerFloor + (BALANCE.startFlips - 1) * 30,
+    );
+
+    const stacked = play(makeRun(floor, { modules: ['salvage', 'salvage'] }), ['right', 'right']);
+    expect(stacked.state.score).toBe(
+      BALANCE.score.shard +
+        BALANCE.score.floorClearPerFloor +
+        BALANCE.startFlips * 2 * BALANCE.modules.salvageFlipBonus,
+    );
+  });
+
   it('absorbs the first static hit of a floor with buffer core, then takes damage normally', () => {
     const floor = makeFloor(['######', '#Sy.E#', '######']);
     const first = applyAction(makeRun(floor, { modules: ['buffer'] }), 'right');

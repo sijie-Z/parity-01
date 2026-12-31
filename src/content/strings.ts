@@ -269,6 +269,11 @@ const STRINGS = {
     zh: '每充能一个电容格，本扇区翻转次数 +1。',
     en: 'Each capacitor charged grants +1 flip this sector.',
   },
+  'help.modules.salvage.title': { zh: '余能回收', en: 'Salvage Cell' },
+  'help.modules.salvage.desc': {
+    zh: '清层时每点未使用的翻转 +30 分。',
+    en: '+30 points per unused flip when a sector is cleared.',
+  },
 
   'help.controls.title': { zh: '操作', en: 'Controls' },
   'help.controls.keysHtml': {

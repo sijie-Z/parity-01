@@ -14,7 +14,7 @@ import { ACHIEVEMENTS, achievementById, type AchievementId } from '../core/achie
 import { BALANCE } from '../core/balance';
 import { activeStreak, dailyCalendar, formatDayLabel, formatMonthDay, localDayKey } from '../core/daily';
 import { hintForState } from '../core/hint';
-import { formatModuleList, MODULES, rollModuleChoices } from '../core/modules';
+import { floorClearBonusFor, formatModuleList, MODULES, rollModuleChoices } from '../core/modules';
 import { applyRunResult, type Progress, type SaveData, type Settings } from '../core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../core/rating';
 import { formatReplayFrame, replayRun, type ReplayFrame } from '../core/replay';
@@ -391,7 +391,10 @@ export class App {
       this.floorBanner.textContent = this.floorBannerText(state);
     }
     if (state.phase === 'floorClear') {
-      this.updateClearOverlayText(state, BALANCE.score.floorClearPerFloor * state.floorNumber);
+      this.updateClearOverlayText(
+        state,
+        floorClearBonusFor(state.modules, state.floorNumber, state.floor.player.flips),
+      );
       if (this.choosingModule) this.openModulePicker();
     }
   }
@@ -778,7 +781,10 @@ export class App {
     this.updateGameUi();
     this.blurActive();
     if (saved.phase === 'floorClear') {
-      this.showClearOverlay(saved, BALANCE.score.floorClearPerFloor * saved.floorNumber);
+      this.showClearOverlay(
+        saved,
+        floorClearBonusFor(saved.modules, saved.floorNumber, saved.floor.player.flips),
+      );
     } else {
       this.showFloorBanner();
     }

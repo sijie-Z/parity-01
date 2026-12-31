@@ -2,6 +2,32 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2027-01-01 · A13 新模块「余能回收」— 清层时把未使用的翻转换成分数
+
+### 做了什么
+
+- **模块与数值（`src/core/types.ts` / `balance.ts` / `modules.ts`）**：`ModuleId` 新增 `'salvage'`，`MODULE_IDS` 末尾加入 `'salvage'`，`MODULES.salvage` 定义「余能回收 / Salvage Cell」、字形 `◇`、中英文描述「清层时每点未使用的翻转 +30 分 / +30 points per unused flip when a sector is cleared」；`BALANCE.modules.salvageFlipBonus = 30`；新增纯函数 `salvageBonusFor(modules, unusedFlips) = max(0, unusedFlips) × 数量 × salvageFlipBonus` 与 `floorClearBonusFor(modules, floorNumber, unusedFlips) = 100 × floorNumber + salvageBonusFor(...)`，同类模块可叠加。
+- **规则（`src/core/rules.ts`）**：清层分支改用 `floorClearBonusFor(next.modules, next.floorNumber, player.flips)` 作为 `bonus`，`next.score += bonus` 且 `floorClear` 事件的 `bonus` 为该合计——清层浮层 `#clear-bonus` 显示的就是真实入账分数（例如第 2 扇区、余能回收 1 枚、剩 2 次翻转时为 `+260` = 200 + 60）。求解器 / 生成器仍按基础数值校验可解性，`RunState` 结构不变。
+- **界面（`src/ui/app.ts` / `index.html` / `src/content/strings.ts`）**：`refreshGameView` 与 `resumeRun` 的清层浮层分数从 `floorClearPerFloor × 层号` 改为 `floorClearBonusFor(state.modules, state.floorNumber, state.floor.player.flips)`，实时清层（`floorClear` 事件 `bonus`）、续玩恢复清层快照、切换语言 / 刷新三处显示一致；帮助页「强化模块」列表新增第 7 项（`◇` 余能回收 + 说明），`strings.ts` 新增 `help.modules.salvage.title / desc` 中英文，`index.html` 静态回退文本同步。
+- **测试**：`tests/modules.test.ts` 模块名册加「余能回收」、`salvageBonusFor`（无模块 / 0 翻转 / 负翻转钳制为 0）与 `floorClearBonusFor` 断言、叠加与中英文格式断言；`tests/rules.test.ts` 新增「converts unused flips into bonus points on floor clear with salvage cell」（无模块基线、余能 1 枚 0 翻转 +90 且 `floorClear` 事件 `bonus` 为 100+90、用掉 1 次翻转 +60、叠加 2 枚 +180）；`tests/replay.test.ts` 的 `ALL_MODULES` 补入 `'salvage'`；`e2e/game.desktop.spec.ts` 帮助页用例断言 `.glyph-module` 为 7 并核对余能回收标题 / 说明（E2E 30 项）。单元测试 247 → **248 项**。
+- **文档**：`README.md` 模块表与计分表；`docs/ARCHITECTURE.md`（`ModuleId`、模块效果段、模块测试与规则测试说明、单元 / 覆盖率与 E2E 描述）；`CHANGELOG.md` `[Unreleased]`；`docs/ROADMAP.md`（A13 勾选、推荐顺序更新）；`CLAUDE.md`。
+
+### 为什么这样做
+
+- 路线图推荐为 v0.10.0 挑选一个新的玩法 / 体验迭代（D12、E9 已完成）。现有模块里「脉冲电容（每层 +1 翻转）」「超频线圈（充能电容 +1 翻转）」都在增加翻转供给，但没有任何模块让「省着不用的翻转」本身有价值——玩家清层时剩余翻转直接作废。余能回收把翻转从「只用于过闸门 / 绕路」变成可兑现的分数资源，与脉冲电容、超频线圈形成「多拿翻转换更大余能」的组合，但与只走最短路线、不用翻转的清层方式也有取舍：清层前原地翻转一次就少 30 分。
+- 不改 `RunState` 与求解器：清层加分只在出口结算时计算，续玩快照、回放与分享全部自动兼容。清层浮层的 `bonus` 采用合计值，避免界面显示的基础分与实际入账不一致（最初实现只显示基础分，浏览器实测发现 `+200` 与得分 625 对不上后改为合计）。
+
+### 验证记录
+
+- `npm run format && npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **248 项**单元测试全绿；覆盖率语句 94.71%、分支 90.81%、函数 97.09%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 271.8 KB（gzip 73.7 KB）；`dist/sw.js` 8 项预缓存（hash `432707ab28`）；体积预算 3/3 通过——JS 168.4 / 51.8 KB（96% / 86%）、CSS 48.5 / 9.4 KB（87% / 78%）、单文件 271.8 / 73.7 KB（97% / 92%），累计 gzip 134.8 KB。
+- `npm run test:e2e`：**30 项**全部通过（1.1m）。
+- 浏览器实测（生产预览，脚本 `.scratch/verify-a13.ts` 与 `.scratch/shot-a13-modules.ts`，控制台零报错）：1280×800 与 390×844 中英文帮助页「强化模块」7 项完整显示（末项 `◇ 余能回收 清层时每点未使用的翻转 +30 分 / Salvage Cell +30 points per unused flip when a sector is cleared`），横向溢出 0；自由回路种子 1 第 1 扇区三选一为 `salvage / pulse / greedy`，按 `1` 选到余能回收后 HUD 模块行显示「余能回收」、第 2 扇区开局翻转 3；清第 2 扇区时剩余 2 次翻转，得分 225 → 625（清层奖励 200 + 余能 2 × 30 = 60，另含第 2 扇区途中拾取与击破得分），清层浮层显示 `+260`，切换英文后仍为 `+260` 且提示文本本地化。截图见 `.scratch/a13-help-modules-desktop-zh.png`、`.scratch/a13-help-modules-mobile-zh.png`、`.scratch/a13-clear-desktop-zh.png`（帮助页模块区不在既有 `docs/screenshots/` 取景内，未刷新截图）。
+
+### 下一步
+
+- v0.10.0 已积累 D12、E9、A13；可继续为 v0.10.0 挑选新迭代，或在收集 1–2 项后按 `docs/GIT_FLOW.md` 从 `release/v0.10.0` 发版；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞。
+
 ## 2026-12-31 · E9 自由模式种子链接闭环 — 结算页复制种子链接与返回标题保留 `?seed=` 种子
 
 ### 做了什么
