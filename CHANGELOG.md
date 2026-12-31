@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **自由模式种子链接闭环（路线图 E9）**：自由模式结算页新增 `#btn-result-seed-link`「复制种子链接 / Copy seed link」按钮（复用标题页 `title.free.shareSeed` 文案与 `buildSeedLink`，放在种子行 `.result-seed-row` 右侧；仅自由模式结算显示，每日 / 试炼结算隐藏），点击复制带当前对局 7 位种子码的页面链接并提示 `toast.seedLinkCopied` / `toast.copyFailed`；`App.handleSeedLink` 与 `handleResultSeedLink` 共用 `copySeedLink(code)`。通过 URL `?seed=` 打开页面时 `applySharedSeed()` 记录 `sharedSeed`，此后 `showTitle()` 未带 `preserveSeed` 时把 `#seed-input` 恢复为该种子（而非清空），返回标题即可再开同一局；没有 `?seed=` 时仍按原逻辑清空。E2E 新增「copies a seed link from the free-run result and keeps the shared seed on return」（校验自由模式结算按钮可见与复制链接、切换语言就地更新文案、返回标题保留 `000003F`），并在每日 / 试炼结算用例断言按钮隐藏、自由模式失败结算用例断言按钮可见（E2E 29 → **30 项**）；单元测试 247 项不变；`play.html` 270.9 KB（体积预算 3/3 通过：JS 167.9 / 51.6 KB 95% / 86%、CSS 48.5 / 9.4 KB 87% / 78%、单文件 270.9 / 73.4 KB 97% / 92%）。
+
 ### Changed
 
 - **测试夹具与覆盖补强（路线图 D12）**：`tests/rating.test.ts` / `tests/share.test.ts` 的每日夹具从教学层之前的 14 校验位 / 33 数据核更新为真实每日配置 15 校验位 / 29 数据核（逐层 2/2、2/1、2/5、3/6、3/7、3/8），步数预算改为 `parStepsFor(6, 15) === 165`；评级测试新增按 3 个日期核对真实每日总数与 par 的用例，边界改为 18 枚数据核 / 165 步保持 S、17 枚 / 166 步降为 A，拆解文本同步为 `≤165 步 / steps`；分享夹具逐层合计与总数字段一致。`tests/generator.test.ts` 结构检查 8 → 12 层，新增相位镜不变量（距起点步数 ≥ 2、与起点 / 出口曼哈顿距离 ≥ 2、彼此间隔 ≥ 3、无 `parity`），深层分裂体 / 相位镜数量与可解性覆盖延伸到 11–12 层并断言其参数。`tests/trials.test.ts` 新增 7 张试炼逐张真实规则通关并 `applyRunResult` 后解锁 `trial-master` 的集成测试。`docs/ARCHITECTURE.md` / `README.md` 同步分裂体阻挡格（含传送门与联动闸门）与哨兵视线（关闭的联动闸门阻挡、开启的联动闸门不阻挡）描述。单元测试 245 → **247 项**；无运行时代码变化，`play.html` 270.0 KB 不变（体积预算 3/3 通过）。
