@@ -20,7 +20,7 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 
 ## 直接游玩（免安装）
 
-- **本地离线**：直接双击仓库根目录的 **`play.html`**；或下载 [最新 Release](https://github.com/sijie-Z/parity-01/releases/latest) 的 zip 解压后双击 `index.html`（或 `play.html`）。它是自包含的单文件构建（JS、CSS、图标全部内联，约 266 KB），不联网也能完整游玩，进度保存在浏览器 `localStorage`。
+- **本地离线**：直接双击仓库根目录的 **`play.html`**；或下载 [最新 Release](https://github.com/sijie-Z/parity-01/releases/latest) 的 zip 解压后双击 `index.html`（或 `play.html`）。它是自包含的单文件构建（JS、CSS、图标全部内联，约 272 KB），不联网也能完整游玩，进度保存在浏览器 `localStorage`。
 - **在线**：打开 <https://sijie-z.github.io/parity-01/>。
 - **进入一局**：标题页首屏提供「开始今日回路」主按钮与今日状态（连续天数 / 今日最佳），右侧实时演示试炼 01；下方还可选择自由回路（自定义种子 / 复制种子链接）、7 张手作试炼与成就。
 - **安装到桌面 / 断网可用（PWA）**：线上构建提供 `manifest.webmanifest` 与 Service Worker（`sw.js`）。浏览器菜单或地址栏可「安装应用 / 添加到主屏幕」，以独立窗口运行；首次在线打开后会预缓存页面、清单与图标，之后断网刷新仍可打开并继续游玩。单文件 `play.html` 本身即可完全离线，不依赖 Service Worker。
@@ -95,19 +95,20 @@ Vite + TypeScript + Canvas 2D，零运行时依赖，浏览器即开即玩。
 | 猎手协议 `◎` | 击破敌人额外 +20 分                                      |
 | 缓冲核心 `⬡` | 每扇区首次受到的伤害 −1（最低 0）；叠加时每层多吸收 1 次 |
 | 超频线圈 `◉` | 每充能一个电容格，本扇区翻转次数 +1；同类可叠加          |
+| 余能回收 `◇` | 清除扇区时每点未使用的翻转次数 +30 分；同类可叠加        |
 
 ### 计分
 
-| 来源                   | 分数              |
-| ---------------------- | ----------------- |
-| 校验位                 | +50               |
-| 数据核                 | +25               |
-| 电容格（一次性）       | +20               |
-| 击破故障体             | +40               |
-| 击破哨兵               | +50               |
-| 击破分裂体             | +60               |
-| 清除第 N 扇区          | +100 × N          |
-| 每日回路通关完整度奖励 | +100 × 剩余完整度 |
+| 来源                   | 分数                                                  |
+| ---------------------- | ----------------------------------------------------- |
+| 校验位                 | +50                                                   |
+| 数据核                 | +25                                                   |
+| 电容格（一次性）       | +20                                                   |
+| 击破故障体             | +40                                                   |
+| 击破哨兵               | +50                                                   |
+| 击破分裂体             | +60                                                   |
+| 清除第 N 扇区          | +100 × N（装配余能回收时另加 未使用翻转 × 30 × 数量） |
+| 每日回路通关完整度奖励 | +100 × 剩余完整度                                     |
 
 ### 每日评级
 
@@ -213,7 +214,7 @@ npm run preview   # 本地预览生产构建
 质量检查（CI 在 PR 上强制要求 `lint / unit / build / e2e` 四个检查全部通过）：
 
 ```bash
-npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（247 项）
+npm run check          # Prettier 检查 + ESLint + tsc + 覆盖率单测（248 项）
 npm run format         # 用 Prettier 自动格式化
 npm run lint           # ESLint（--max-warnings=0）
 npm run test:coverage  # 覆盖率门槛：语句/函数/行 ≥ 90%，分支 ≥ 85%
@@ -224,7 +225,7 @@ npm run report         # 平衡模拟报告（默认 30 种子 × 6 层；支持
 npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第 1 层；支持 --seed / --floor / --raw）
 ```
 
-生产构建体积：常规资源 JS 约 167.5 KB（gzip 51.5 KB）+ CSS 约 48.4 KB（gzip 9.3 KB）；同一次构建内联出的单文件 `play.html` 约 270.0 KB（gzip 73.2 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
+生产构建体积：常规资源 JS 约 168.4 KB（gzip 51.8 KB）+ CSS 48.5 KB（gzip 9.4 KB）；同一次构建内联出的单文件 `play.html` 约 271.8 KB（gzip 73.7 KB）。三项均受 `npm run size` 体积预算保护（见下）。无运行时依赖、无外部字体或图片请求。
 
 ### 平衡模拟报告
 
@@ -236,7 +237,7 @@ npm run floor          # 楼层 ASCII 预览与可解性（默认 1 号种子第
 
 ### 构建体积预算
 
-`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 176 KB / gzip 60 KB、CSS 56 KB / 12 KB、单文件 `play.html` 280 KB / 80 KB（当前分别约占 95% / 86% / 96% 与 86% / 78% / 92%；A9 与 C12 后上调）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
+`npm run size` 读取 `dist/assets/*.js`、`dist/assets/*.css` 与 `dist/play.html`，按 `scripts/size-budget.json` 检查原始大小与 gzip 大小，逐项显示占预算的百分比；超出时列出差值并以退出码 1 结束。CI 的 `build` 检查会在 `npm run build` 之后自动运行它，预算超限会直接阻断合并。当前预算：JS 原始 176 KB / gzip 60 KB、CSS 56 KB / 12 KB、单文件 `play.html` 280 KB / 80 KB（当前分别约占 96% / 86% / 97% 与 87% / 78% / 92%；A9 与 C12 后上调）。可用 `--budget <文件>` 临时套用另一份预算 JSON；调整基线时请显式修改 `scripts/size-budget.json` 并在 PR 中说明原因。
 
 ## 项目结构
 

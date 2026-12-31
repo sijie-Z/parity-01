@@ -6,6 +6,11 @@
 
 ## v0.10.0 — 开发中
 
+- [x] **A13 新模块「余能回收」**（2027-01-01 完成）
+  - 新增第七种强化模块 `salvage`（余能回收 / Salvage Cell，`◇`）：清除扇区时每点未使用的翻转次数 +30 分（`BALANCE.modules.salvageFlipBonus = 30`），同类可叠加；新增 `salvageBonusFor(modules, unusedFlips)` 与 `floorClearBonusFor(modules, floorNumber, unusedFlips)`（基础清层分 + 余能），规则层 `floorClear` 事件 `bonus` 与清层浮层（实时 / 续玩恢复 / 切换语言）统一显示合计。
+  - `MODULE_IDS` / `MODULES` 与三选一（7 选 3）自动包含，旧存档 / 续玩 / 回放兼容，求解器与生成器仍按基础数值校验可解性；帮助页模块列表与 `help.modules.salvage.*` 中英文新增第 7 项。
+  - 验收：`tests/modules.test.ts` / `tests/rules.test.ts` 新增用例、`tests/replay.test.ts` 模块清单补全（单元测试 248 项）、E2E 帮助页断言 7 个模块与余能回收文案（30 项）；浏览器实测 1280×800 与 390×844 中英文帮助页 7 项无溢出、自由回路选到余能回收后清层浮层 `+260`（200 基础 + 2 剩余翻转 × 30）、控制台零报错；`play.html` 271.8 KB（体积预算 3/3 通过：JS 96% / 86%、单文件 97% / 92%）；未刷新截图。
+
 - [x] **E9 自由模式种子链接闭环**（2026-12-31 完成）
   - 自由模式结算页新增 `#btn-result-seed-link`「复制种子链接 / Copy seed link」按钮（`.result-seed-row` 种子行右侧，复用 `title.free.shareSeed` 文案、`.seed-link-btn` 样式与 `buildSeedLink`）：仅 `state.mode === 'free'` 显示（每日 / 试炼结算隐藏），`showResult()` 按当前语言同步文案；点击经新增的 `App.copySeedLink(code)` 复制带本局 7 位种子码的页面链接并提示 `toast.seedLinkCopied` / `toast.copyFailed`，标题页 `handleSeedLink()` 共用该方法。
   - `App` 新增 `sharedSeed`：`applySharedSeed()` 解析 URL `?seed=` 成功时记录规范 7 位码；`showTitle()` 未带 `preserveSeed` 时把 `#seed-input` 恢复为该种子（没有 `?seed=` 时仍清空），通过分享链接进入的玩家返回标题后可立即再开同一局。
@@ -368,9 +373,9 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **为 v0.10.0 挑选新的玩法 / 体验迭代** —— 种子链接闭环（E9）与测试补强（D12）均已完成，可新增一个规模合适的内聚条目（例如新模块 / 新图块 / 可访问性或交互细节打磨），并在实现前登记到下方候选列表
+1. **为 v0.10.0 挑选新的玩法 / 体验迭代** —— D12、E9、A13（余能回收模块）已完成；可继续新增规模合适的内聚条目（例如新图块 / 可访问性或交互细节打磨），并在实现前登记到下方候选列表
 2. **D6 升级 TypeScript 7** —— 仍被 `typescript-eslint` 阻塞（当前 8.76.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2），解除阻塞后再安排升级
-3. **评估发布 v0.10.0** —— v0.10.0 已积累 D12（测试夹具与覆盖补强）与 E9（自由模式种子链接闭环）；可继续收集 1–2 个迭代后按 `docs/GIT_FLOW.md` 从 `release/v0.10.0` 发版
+3. **评估发布 v0.10.0** —— v0.10.0 已积累 D12（测试夹具与覆盖补强）、E9（自由模式种子链接闭环）与 A13（余能回收模块）；可继续收集 1–2 个迭代后按 `docs/GIT_FLOW.md` 从 `release/v0.10.0` 发版
 
 ## 明确不做
 

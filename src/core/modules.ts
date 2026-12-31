@@ -19,6 +19,7 @@ export const MODULE_IDS: readonly ModuleId[] = [
   'hunter',
   'buffer',
   'overclock',
+  'salvage',
 ];
 
 export const MODULES: Record<ModuleId, ModuleDef> = {
@@ -70,6 +71,14 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     description: '每充能一个电容格，本扇区翻转次数 +1',
     descriptionEn: 'Each capacitor charged grants +1 flip this sector',
   },
+  salvage: {
+    id: 'salvage',
+    name: '余能回收',
+    nameEn: 'Salvage Cell',
+    glyph: '◇',
+    description: '清层时每点未使用的翻转 +30 分',
+    descriptionEn: '+30 points per unused flip when a sector is cleared',
+  },
 };
 
 /** Deterministic three-way offer for the reward shown after clearing `floorNumber`. */
@@ -112,6 +121,20 @@ export function splitterKillValueFor(modules: readonly ModuleId[]): number {
 
 export function overclockFlipsFor(modules: readonly ModuleId[]): number {
   return countModule(modules, 'overclock') * BALANCE.modules.overclockFlipBonus;
+}
+
+/** Unused in-place flips carried into the floor-clear bonus by each Salvage Cell. */
+export function salvageBonusFor(modules: readonly ModuleId[], unusedFlips: number): number {
+  return Math.max(0, unusedFlips) * countModule(modules, 'salvage') * BALANCE.modules.salvageFlipBonus;
+}
+
+/** Total points awarded when a floor is cleared: floor bonus plus any Salvage Cell payout. */
+export function floorClearBonusFor(
+  modules: readonly ModuleId[],
+  floorNumber: number,
+  unusedFlips: number,
+): number {
+  return BALANCE.score.floorClearPerFloor * floorNumber + salvageBonusFor(modules, unusedFlips);
 }
 
 export function formatModuleList(modules: readonly ModuleId[], lang: Language = 'zh'): string {

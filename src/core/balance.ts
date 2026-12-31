@@ -24,6 +24,7 @@ export const BALANCE = {
     hunterKillBonus: 20,
     bufferDamageReduction: 1,
     overclockFlipBonus: 1,
+    salvageFlipBonus: 30,
   },
   rating: {
     baseStepsPerFloor: 20,
