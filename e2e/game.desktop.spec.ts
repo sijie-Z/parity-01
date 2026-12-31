@@ -102,6 +102,7 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#trial-best-steps-new')).toBeVisible();
     await expect(page.locator('#trial-best-flips-new')).toBeVisible();
     await expect(page.locator('#result-seed')).toBeHidden();
+    await expect(page.locator('#btn-result-seed-link')).toBeHidden();
     await expect(page.locator('#result-modules')).toBeHidden();
     await expect(page.locator('#btn-replay')).toHaveText('再试一次');
 
@@ -315,6 +316,7 @@ test.describe('PARITY//01 desktop flows', () => {
     );
     await expect(page.locator('#result-sub')).toContainText('连续完成 1 天');
     await expect(page.locator('#btn-replay')).toHaveText('再次挑战今日回路');
+    await expect(page.locator('#btn-result-seed-link')).toBeHidden();
 
     const rating = dailyRating(finalState);
     expect(rating).not.toBeNull();
@@ -568,6 +570,43 @@ test.describe('PARITY//01 desktop flows', () => {
     await page.fill('#seed-input', '?!');
     await page.click('#btn-seed-link');
     await expect(page.locator('#toast')).toContainText('种子需为 1–7 位字母或数字');
+  });
+
+  test('copies a seed link from the free-run result and keeps the shared seed on return', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const seed = parseSeedCode('000003F')!;
+    const actions = planGameOver(createRun({ mode: 'free', seed }));
+    expect(actions).not.toBeNull();
+
+    await page.goto('/?seed=000003f');
+    await expect(page.locator('#seed-input')).toHaveValue('000003F');
+    await page.click('#btn-free');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await pressActions(page, actions!);
+    await expect(page.locator('#screen-result')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('#result-kicker')).toHaveText('FREE RUN · 000003F');
+    await expect(page.locator('#result-seed')).toHaveText('种子 · 000003F');
+
+    const seedLink = page.locator('#btn-result-seed-link');
+    await expect(seedLink).toBeVisible();
+    await expect(seedLink).toHaveText('复制种子链接');
+    await page.click('#btn-result-seed-link');
+    await expect(page.locator('#toast')).toContainText('种子链接已复制');
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clip).toContain('?seed=000003F');
+
+    // Switching language re-labels the button in place.
+    await page.click('#lang-btn');
+    await expect(seedLink).toHaveText('Copy seed link');
+    await page.click('#lang-btn');
+    await expect(seedLink).toHaveText('复制种子链接');
+
+    await page.click('#btn-back');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#seed-input')).toHaveValue('000003F');
   });
 
   test('honours prefers-contrast preferences and keeps helper text readable', async ({ page }) => {
@@ -868,6 +907,8 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#result-sub')).toContainText('新纪录');
     await expect(page.locator('#result-rating')).toBeHidden();
     await expect(page.locator('#btn-replay')).toHaveText('再来一局');
+    await expect(page.locator('#btn-result-seed-link')).toBeVisible();
+    await expect(page.locator('#btn-result-seed-link')).toHaveText('复制种子链接');
 
     const save = await readSave(page);
     expect(save?.progress.bestFree).toBeGreaterThan(0);

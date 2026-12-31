@@ -162,6 +162,7 @@ export class App {
   private previewIndex = 0;
   private previewActive = false;
   private choosingModule = false;
+  private sharedSeed: string | null = null;
 
   constructor() {
     this.save = loadSave();
@@ -260,6 +261,9 @@ export class App {
     this.replayScrub.addEventListener('input', () => this.scrubReplay(Number(this.replayScrub.value)));
     byId<HTMLButtonElement>('btn-copy').addEventListener('click', () => {
       void this.handleCopy();
+    });
+    byId<HTMLButtonElement>('btn-result-seed-link').addEventListener('click', () => {
+      void this.handleResultSeedLink();
     });
     byId<HTMLButtonElement>('btn-back').addEventListener('click', () => this.showTitle());
 
@@ -790,8 +794,14 @@ export class App {
   private applySharedSeed(): void {
     const code = sharedSeedFromSearch(window.location.search);
     if (!code) return;
+    this.sharedSeed = code;
     byId<HTMLInputElement>('seed-input').value = code;
     this.showToast(t(this.language, 'toast.seedLoaded'));
+  }
+
+  private async copySeedLink(code: string): Promise<void> {
+    const ok = await copyText(buildSeedLink(window.location.href, code));
+    this.showToast(t(this.language, ok ? 'toast.seedLinkCopied' : 'toast.copyFailed'));
   }
 
   private async handleSeedLink(): Promise<void> {
@@ -811,8 +821,13 @@ export class App {
       code = seedToCode(seed);
       input.value = code;
     }
-    const ok = await copyText(buildSeedLink(window.location.href, code));
-    this.showToast(t(this.language, ok ? 'toast.seedLinkCopied' : 'toast.copyFailed'));
+    await this.copySeedLink(code);
+  }
+
+  private async handleResultSeedLink(): Promise<void> {
+    const state = this.state;
+    if (!state || state.mode !== 'free') return;
+    await this.copySeedLink(seedToCode(state.seed));
   }
 
   private handleFreeSubmit(): void {
@@ -1440,6 +1455,9 @@ export class App {
     seedCode.textContent = seedToCode(state.seed);
     resultSeed.replaceChildren(`${t(lang, 'result.seed')} · `, seedCode);
     resultSeed.hidden = trial !== null;
+    const resultSeedLink = byId<HTMLButtonElement>('btn-result-seed-link');
+    resultSeedLink.hidden = state.mode !== 'free';
+    resultSeedLink.textContent = t(lang, 'title.free.shareSeed');
     const resultModules = byId('result-modules');
     const moduleName = document.createElement('b');
     moduleName.textContent = formatModuleList(state.modules, lang);
@@ -1721,7 +1739,7 @@ export class App {
     this.hideClearOverlay();
     this.hideHint();
     this.clearHurt();
-    if (!options.preserveSeed) byId<HTMLInputElement>('seed-input').value = '';
+    if (!options.preserveSeed) byId<HTMLInputElement>('seed-input').value = this.sharedSeed ?? '';
     this.renderTitle();
     this.showScreen('title');
     this.startPreview();

@@ -2739,6 +2739,19 @@ kbd {
   font-size: var(--text-xs);
 }
 
+.result-seed-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-top: 14px;
+}
+
+.result-seed-row .result-seed {
+  margin: 0;
+}
+
 .result-seed b {
   color: var(--ink);
   font-family: var(--font-mono);

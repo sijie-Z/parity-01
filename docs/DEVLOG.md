@@ -2,6 +2,32 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2026-12-31 · E9 自由模式种子链接闭环 — 结算页复制种子链接与返回标题保留 `?seed=` 种子
+
+### 做了什么
+
+- **结算页复制种子链接（`index.html` / `src/styles.css` / `src/ui/app.ts`）**：`#result-card` 的种子行包进 `.result-seed-row`（flex，两端对齐、可换行，`gap: 4px 10px`），种子文本右侧新增幽灵按钮 `#btn-result-seed-link`（复用 `.seed-link-btn` 样式与 `title.free.shareSeed` 文案「复制种子链接 / Copy seed link」，`data-i18n` 同步静态回退文本，默认 `hidden`）。`showResult()` 中 `resultSeedLink.hidden = state.mode !== 'free'`、`resultSeedLink.textContent = t(lang, 'title.free.shareSeed')`，因此仅自由模式结算显示（每日 / 试炼隐藏），在结算页切换语言或退出回放时重新渲染就地更新文案。
+- **复制逻辑复用（`src/ui/app.ts`）**：新增 `App.copySeedLink(code)`，以 `buildSeedLink(window.location.href, code)` 生成保留其他 query 参数、清除 hash 的链接交给 `copyText` 并提示 `toast.seedLinkCopied` / `toast.copyFailed`；标题页 `handleSeedLink()` 与新增的 `handleResultSeedLink()` 共用它（后者仅接受 `state.mode === 'free'`，使用 `seedToCode(state.seed)`）。
+- **返回标题保留 URL 种子（`src/ui/app.ts`）**：`App` 新增 `sharedSeed: string | null`，`applySharedSeed()` 解析 `?seed=` 成功时记录规范 7 位种子码（仍填入 `#seed-input` 并提示 `toast.seedLoaded`）；`showTitle()` 在 `!options.preserveSeed` 时把 `#seed-input` 重置为 `this.sharedSeed ?? ''`，因此通过 `?seed=` 链接进入的玩家打完 / 退出后返回标题仍预填同一颗种子，可立即再开或继续分享；没有 `?seed=` 时保持原有的清空行为（从标题页帮助返回仍走 `preserveSeed: true` 保留手动输入）。
+- **测试（`e2e/game.desktop.spec.ts`）**：新增「copies a seed link from the free-run result and keeps the shared seed on return」——打开 `/?seed=000003f` → 开始自由回路 → 用规划器走到完整度归零进入自由模式结算，核对 `FREE RUN · 000003F` 与 `种子 · 000003F`、`#btn-result-seed-link` 可见且文案为「复制种子链接」、点击后 toast「种子链接已复制」且剪贴板含 `?seed=000003F`、切换语言按钮变为 `Copy seed link` 再切回中文、点击「返回标题」后 `#seed-input` 保留 `000003F`；每日通关结算与试炼结算用例补充 `#btn-result-seed-link` 隐藏断言，自由模式失败结算用例补充按钮可见断言（E2E 29 → **30 项**）。
+- **文档**：同步 `CHANGELOG.md`、`docs/ROADMAP.md`（E9 标为完成并更新推荐顺序）、`docs/ARCHITECTURE.md`（种子链接 / 结算 / 帮助段落与 E2E 用例说明）、`README.md`（自由回路种子链接说明与 E2E 数量）、`CLAUDE.md`。
+
+### 为什么这样做
+
+- E9 是路线图推荐顺序第一项：此前只能在标题页复制种子链接，自由模式结算页只展示 7 位种子码，玩家想把自己刚打完的这一局分享出去必须返回标题重新输入种子；而通过好友的 `?seed=` 链接进入后打完 / 退出，`showTitle()` 会清空输入框，想再开同一局又得重新打开或粘贴链接，种子链接的传播闭环断在两头。
+- 结算按钮放在种子行右侧而不是塞进已有 4 个按钮的 `.result-actions`（390px 下按钮已逐个全宽堆叠），复用标题页同一文案键与 `.seed-link-btn` 样式，不新增文案键；`copySeedLink` 合并两处复制逻辑避免重复。返回标题只在「页面本就带 `?seed=`」时预填，不改变无链接进入时的重置语义，也不引入新的持久化字段。
+
+### 验证记录
+
+- `npm run format && npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **247 项**单元测试全绿；覆盖率语句 94.71%、分支 90.81%、函数 97.06%、行 97.26%（无 core 逻辑改动，未新增单测）。
+- `npm run build && npm run size`：`play.html` 270.9 KB（gzip 73.4 KB）；`dist/sw.js` 8 项预缓存（hash `8b7f518a6a`）；体积预算 3/3 通过——JS 167.9 / 51.6 KB（95% / 86%）、CSS 48.5 / 9.4 KB（87% / 78%）、单文件 270.9 / 73.4 KB（97% / 92%），累计 gzip 134.3 KB。
+- `npm run test:e2e`：**30 项**全部通过（1.6m），含新增种子链接闭环用例与每日 / 试炼 / 自由结算按钮可见性断言。
+- 浏览器实测（生产预览 4188，脚本 `.scratch/verify-e9.ts`，控制台零报错）：1280×800 中文 `/?seed=000003f` → 自由模式结算显示 `种子 · 000003F` 与行内右侧「复制种子链接」（按钮右缘 968 ≤ 卡片右缘 1010，且在模块行上方不重叠）；点击后 toast「种子链接已复制」、剪贴板 `http://127.0.0.1:4188/?seed=000003F`；切英文按钮变 `Copy seed link`、种子行 `Seed · 000003F`、横向溢出 0，切回中文恢复；返回标题 `#seed-input` 为 `000003F`、溢出 0。390×844 中英文按钮与种子行同行显示（按钮 84×32、右缘 348 ≤ 卡片右缘 374）、不压模块行、横向溢出 0，返回标题输入框保留 `000003F`。截图见 `.scratch/e9-result-desktop-zh.png`、`e9-result-desktop-en.png`、`e9-result-mobile-zh.png`、`e9-result-mobile-en.png`（结算页按钮不在既有 `docs/screenshots/` 取景内，未刷新截图）。
+
+### 下一步
+
+- v0.10.0 已积累 D12、E9；D6（升级 TypeScript 7）仍待 `typescript-eslint` 解除阻塞，可继续为 v0.10.0 挑选新的玩法 / 体验迭代（例如新的模块、图块或可访问性打磨），或在合适时机按 Git Flow 发布 v0.10.0。
+
 ## 2026-12-31 · D12 测试夹具与覆盖补强 — 真实每日夹具、相位镜不变量与试炼大师集成测试
 
 ### 做了什么
