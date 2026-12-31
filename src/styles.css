@@ -1181,10 +1181,6 @@ body.is-scrolled .topbar {
   .trials-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-
-  .trial-card:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
 }
 
 .trial-card {
@@ -1260,10 +1256,6 @@ body.is-scrolled .topbar {
   .trials-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-  }
-
-  .trial-card:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
   }
 
   .trial-card {

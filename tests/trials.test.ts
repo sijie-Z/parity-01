@@ -38,13 +38,13 @@ function wonTrial(trial: TrialDef): RunState {
 }
 
 describe('trial definitions and floors', () => {
-  it('exposes seven distinct handcrafted trials with lookup helpers', () => {
-    expect(TRIALS).toHaveLength(7);
-    expect(TRIALS.map((trial) => trial.index)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    expect(new Set(TRIALS.map((trial) => trial.id)).size).toBe(7);
-    expect(new Set(TRIALS.map((trial) => trial.name)).size).toBe(7);
-    expect(new Set(TRIALS.map((trial) => trial.nameEn)).size).toBe(7);
-    expect(new Set(TRIALS.map((trial) => trial.seed)).size).toBe(7);
+  it('exposes eight distinct handcrafted trials with lookup helpers', () => {
+    expect(TRIALS).toHaveLength(8);
+    expect(TRIALS.map((trial) => trial.index)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(new Set(TRIALS.map((trial) => trial.id)).size).toBe(8);
+    expect(new Set(TRIALS.map((trial) => trial.name)).size).toBe(8);
+    expect(new Set(TRIALS.map((trial) => trial.nameEn)).size).toBe(8);
+    expect(new Set(TRIALS.map((trial) => trial.seed)).size).toBe(8);
     for (const trial of TRIALS) {
       expect(trial.name.length).toBeGreaterThan(0);
       expect(trial.brief.length).toBeGreaterThan(0);
@@ -160,6 +160,49 @@ describe('trial definitions and floors', () => {
     expect(trialFlipsUsed(state)).toBe(0);
     expect(state.shardsCollected).toBe(2);
     expect(state.score).toBe(200);
+  });
+
+  it('features three mirrored lanes with alternating gates in the eighth trial', () => {
+    const prism = trialById('prism');
+    expect(prism.index).toBe(8);
+    expect(prism.nameEn).toBe('Prism Gallery');
+    expect(prism.theme).toBe('violet');
+    const floor = buildTrialFloor(prism);
+    expect([floor.width, floor.height]).toEqual([9, 9]);
+    expect(floor.tiles.filter((tile) => tile.type === 'inverter')).toHaveLength(6);
+    expect(floor.tiles.filter((tile) => tile.type === 'gate')).toHaveLength(7);
+    expect(floor.tiles.filter((tile) => tile.type === 'static')).toHaveLength(1);
+    expect(floor.enemies).toHaveLength(0);
+    expect(floor.shardsTotal).toBe(2);
+    expect(floor.motesTotal).toBe(1);
+    expect(floor.capacitorsTotal).toBe(2);
+
+    const stripped = { ...prism, map: prism.map.map((row) => row.replace(/i/g, '.')) };
+    expect(solveFloor(buildTrialFloor(stripped), BALANCE.generator.maxSolveHpLoss).solved).toBe(false);
+
+    const run = createRun({ mode: 'trial', trialId: 'prism' });
+    const solved = solveFloor(run.floor, 0);
+    expect(solved.solved).toBe(true);
+    expect(solved.minHpLoss).toBe(0);
+
+    const plan = planFloorClear(run);
+    expect(plan).not.toBeNull();
+    expect(plan).toHaveLength(25);
+    let state = run;
+    let inverted = 0;
+    for (const action of plan!) {
+      const next = applyAction(state, action);
+      inverted += next.events.filter((event) => event.type === 'inverted').length;
+      state = next.state;
+    }
+    expect(state.phase).toBe('floorClear');
+    expect(inverted).toBe(4);
+    expect(state.floor.integrityLost).toBe(0);
+    expect(trialFlipsUsed(state)).toBe(1);
+    expect(state.shardsCollected).toBe(2);
+    expect(state.motesCollected).toBe(1);
+    expect(state.capacitorsCharged).toBe(1);
+    expect(state.score).toBe(245);
   });
 
   it('parses every supported map glyph and rejects malformed maps', () => {
@@ -398,7 +441,7 @@ describe('trial progress, resume and achievements', () => {
     expect(earned).not.toContain('grade-s');
   });
 
-  it('unlocks trial-master after clearing all seven trials under real rules', () => {
+  it('unlocks trial-master after clearing all eight trials under real rules', () => {
     let save = defaultSave();
     TRIALS.forEach((trial, index) => {
       save = applyRunResult(save, wonTrial(trial));

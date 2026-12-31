@@ -70,9 +70,10 @@ test.describe('PARITY//01 desktop flows', () => {
 
     await page.goto('/');
     const cards = page.locator('#trials-list .trial-card');
-    await expect(cards).toHaveCount(7);
+    await expect(cards).toHaveCount(8);
     await expect(page.locator('.trial-card[data-trial="echo"] b')).toHaveText('回声哨廊');
     await expect(page.locator('.trial-card[data-trial="mirror"] b')).toHaveText('镜面回廊');
+    await expect(page.locator('.trial-card[data-trial="prism"] b')).toHaveText('棱镜回廊');
     const card = page.locator(`.trial-card[data-trial="${trial.id}"]`);
     await expect(card).toContainText('双闸初试');
     await expect(card).toContainText('尚未通过');
@@ -611,7 +612,7 @@ test.describe('PARITY//01 desktop flows', () => {
 
   test('honours prefers-contrast preferences and keeps helper text readable', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('#trials-list .trial-card')).toHaveCount(7);
+    await expect(page.locator('#trials-list .trial-card')).toHaveCount(8);
     await expect(page.locator('body')).not.toHaveClass(/high-contrast/);
 
     const ratios = await page.evaluate(() => {
