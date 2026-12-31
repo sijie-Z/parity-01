@@ -2,6 +2,34 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2027-01-02 · E10 第八张试炼「棱镜回廊」— 三线镜像回廊 × 交替闸门
+
+### 做了什么
+
+- **新试炼（`src/core/trials.ts`）**：`TrialId` 新增 `'prism'`，`TRIALS` 末尾追加第 8 张 9×9 手作试炼「棱镜回廊 / Prism Gallery」（紫晶 VIOLET 主题，固定种子 7108）：
+  - 地图：`#S0i1i0a#`（首行：起点 → 闸门 0 → 镜 → 闸门 1 → 镜 → 闸门 0 → 校验位），右侧第 7 列竖廊连通三行；中行 `#amc1i..#`（校验位 / 数据核 / 电容 / 闸门 1 / 镜），底行 `#.1i0idE#`（闸门 1 / 镜 / 闸门 0 / 镜 / 电容 1 / 出口）。
+  - 配置：6 面相位镜、7 扇闸门（0/1 交替）、1 块干扰区（中行左端）、无敌人、2 枚校验位、1 个数据核、2 个电容格。
+  - 最优解（真实规则 `planFloorClear`）：25 步、1 次原地翻转、0 失血、4 次 `inverted`、击破 0、245 分（2 校验位 100 + 1 数据核 25 + 1 电容 20 + 清层 100）；`solveFloor(floor, 0)` 可解（25 步 0 失血），去掉全部 `i` 后 `solveFloor(floor, 3)` 无解。
+- **界面（`src/content/strings.ts` / `index.html` / `src/styles.css`）**：`title.trials.note` 中英文与 `index.html` 静态文本改为 8 张；`trial-master` 成就描述基于 `TRIALS.length` 自动变为「通关全部 8 张试炼 / Clear all 8 trials」；去掉 `.trials-list` 在 ≤1099px 与 ≤600px 下的 `.trial-card:last-child:nth-child(odd) { grid-column: 1 / -1 }` 通栏规则——8 张卡片在桌面 4 列（4 × 2）、≤1099px 3 列（3 + 3 + 2）、≤600px 2 列（2 × 4）下都不再有孤立末张。
+- **测试**：`tests/trials.test.ts` 元数据断言改为 8 张（索引 1–8、id / 名称 / 英文名 / 种子各 8 个唯一），新增「features three mirrored lanes with alternating gates in the eighth trial」（9×9、6 镜 / 7 闸门 / 1 干扰区 / 无敌人 / 2 校验位 / 1 数据核 / 2 电容；去镜后 3 失血预算静态无解；`solveFloor(floor, 0)` 可解且 `minHpLoss === 0`；真实规则 25 步、4 次 `inverted`、0 失血、1 次翻转、2 校验位 / 1 数据核 / 1 电容、245 分）；`trial-master` 集成用例改为 8 张试炼逐张通关、前 7 张不解锁（单元测试 248 → **249 项**）。`e2e/game.desktop.spec.ts` 试炼用例卡片数 7 → 8 并断言「棱镜回廊」卡片（`data-trial="prism"`），对比度用例卡片数 7 → 8。
+- **文档**：`README.md`（试炼列表加入「棱镜回廊」、成就表「通关全部 8 张试炼」、项目结构「8 张手作试炼关卡」）；`docs/ARCHITECTURE.md`（`TRIALS` 8 张、标题页 8 张卡片与网格、`tests/trials.test.ts` 说明、单元测试数 249）；`CHANGELOG.md` `[Unreleased]`；`docs/ROADMAP.md`（E10 勾选、推荐顺序更新）；`CLAUDE.md`。
+
+### 为什么这样做
+
+- 路线图推荐为 v0.10.0 挑选新的玩法 / 体验迭代；第 7 张「镜面回廊」证明了相位镜 × 交替闸门很有解谜张力，但只有 16 步 4 镜 4 门的单一 S 形。棱镜回廊把同一套机制推到三线折返：每行都是一条「镜—闸门」交替节拍，玩家必须先在首行学会 0 翻转通过，再把节奏带到中行与底行，并决定是否绕路拿数据核 / 电容；去掉镜子后 3 点失血预算也无解，说明解谜完全依赖规则理解而不是翻转储备。
+- 顺带解决一个悬着的排版尾巴：7 张卡片时 3 列 / 2 列布局需要「奇数末张通栏」特殊规则，8 张后在所有断点都排满整行，规则可以删掉，代码与视觉都更干净。
+
+### 验证记录
+
+- `npm run format && npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **249 项**单元测试全绿；覆盖率语句 94.71%、分支 90.81%、函数 97.09%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 272.1 KB（gzip 73.8 KB）；`dist/sw.js` 8 项预缓存（hash `c8c13ea070`）；体积预算 3/3 通过——JS 168.9 / 51.9 KB（96% / 87%）、CSS 48.4 / 9.3 KB（86% / 78%）、单文件 272.1 / 73.8 KB（97% / 92%），累计 gzip 135.1 KB。
+- `npm run test:e2e`：**30 项**全部通过（56.1s），含试炼与对比度用例的 8 张卡片断言与新「棱镜回廊」卡片核对。
+- 浏览器实测（生产预览，脚本 `.scratch/verify-e10.ts`，控制台零报错）：1280×800 中文标题页 8 张试炼卡片排成 4 × 2 两整行、说明为「8 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转」，末张「TRIAL 08 棱镜回廊 / 三道镜像回廊层层换向，借镜光在交替闸门间保持形态，一次走通整条画廊。/ 尚未通过 · 暂无记录 / 开始试炼」；点击进入「试炼 08 · 棱镜回廊」（紫晶 VIOLET），按真实键盘输入 25 步通关：清层「试炼完成 · 步数 25 · 原地翻转 1」、结算「TRIAL 08 · 棱镜回廊 / 试炼通过 / 试炼 08 完成 · 本次 25 步 · 1 次翻转 · 最少步数 25 · 最少翻转 1」、245 分与「一尘不染」新成就；返回标题卡片显示「最少步数 25 · 最少翻转 1 / 再次挑战」；切换英文说明为 `8 handcrafted maps · no modules · tracks best steps and flips`、卡片 `Best 25 steps · 1 flip / Try again`。390×844 中英文 8 张卡片 2 列排布、横向溢出 0。截图见 `.scratch/e10-title-desktop-zh.png`、`.scratch/e10-card-desktop-zh.png`、`.scratch/e10-card-desktop-en.png`、`.scratch/e10-card-mobile-zh.png`、`.scratch/e10-card-mobile-en.png`、`.scratch/e10-clear-desktop-zh.png`、`.scratch/e10-result-desktop-zh.png`；标题页完整截图含 8 张卡片，但既有 `docs/screenshots/` 取景为 1280×800 首屏（不含试炼区），本次未刷新截图。
+
+### 下一步
+
+- v0.10.0 已积累 D12、E9、A13、E10；可继续挑选新迭代，或在收集 1–2 项后按 `docs/GIT_FLOW.md` 从 `release/v0.10.0` 发版；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞。
+
 ## 2027-01-01 · A13 新模块「余能回收」— 清层时把未使用的翻转换成分数
 
 ### 做了什么

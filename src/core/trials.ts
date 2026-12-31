@@ -3,7 +3,7 @@ import { buildFloorFromMap } from './floor-map';
 import { sectorThemeById, sectorThemeFor, type SectorTheme, type SectorThemeId } from './sector-theme';
 import type { FloorState, RunState } from './types';
 
-export type TrialId = 'gates' | 'hazards' | 'portal' | 'shutter' | 'final' | 'echo' | 'mirror';
+export type TrialId = 'gates' | 'hazards' | 'portal' | 'shutter' | 'final' | 'echo' | 'mirror' | 'prism';
 
 export interface TrialDef {
   id: TrialId;
@@ -133,6 +133,28 @@ export const TRIALS: readonly TrialDef[] = [
       '#...#####',
       '###0##..#',
       '#m..ia1E#',
+      '#########',
+    ],
+  },
+  {
+    id: 'prism',
+    index: 8,
+    name: '棱镜回廊',
+    nameEn: 'Prism Gallery',
+    brief: '三道镜像回廊层层换向，借镜光在交替闸门间保持形态，一次走通整条画廊。',
+    briefEn:
+      'Three mirrored galleries turn back on themselves — hold your parity across alternating gates and walk the whole gallery in one pass.',
+    theme: 'violet',
+    seed: 7108,
+    map: [
+      '#########',
+      '#S0i1i0a#',
+      '#######.#',
+      '#amc1i..#',
+      '#######.#',
+      '#y..0i..#',
+      '#######.#',
+      '#.1i0idE#',
       '#########',
     ],
   },
