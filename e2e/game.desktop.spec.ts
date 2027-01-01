@@ -70,9 +70,10 @@ test.describe('PARITY//01 desktop flows', () => {
 
     await page.goto('/');
     const cards = page.locator('#trials-list .trial-card');
-    await expect(cards).toHaveCount(7);
+    await expect(cards).toHaveCount(8);
     await expect(page.locator('.trial-card[data-trial="echo"] b')).toHaveText('回声哨廊');
     await expect(page.locator('.trial-card[data-trial="mirror"] b')).toHaveText('镜面回廊');
+    await expect(page.locator('.trial-card[data-trial="prism"] b')).toHaveText('棱镜回廊');
     const card = page.locator(`.trial-card[data-trial="${trial.id}"]`);
     await expect(card).toContainText('双闸初试');
     await expect(card).toContainText('尚未通过');
@@ -102,6 +103,7 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#trial-best-steps-new')).toBeVisible();
     await expect(page.locator('#trial-best-flips-new')).toBeVisible();
     await expect(page.locator('#result-seed')).toBeHidden();
+    await expect(page.locator('#btn-result-seed-link')).toBeHidden();
     await expect(page.locator('#result-modules')).toBeHidden();
     await expect(page.locator('#btn-replay')).toHaveText('再试一次');
 
@@ -315,6 +317,7 @@ test.describe('PARITY//01 desktop flows', () => {
     );
     await expect(page.locator('#result-sub')).toContainText('连续完成 1 天');
     await expect(page.locator('#btn-replay')).toHaveText('再次挑战今日回路');
+    await expect(page.locator('#btn-result-seed-link')).toBeHidden();
 
     const rating = dailyRating(finalState);
     expect(rating).not.toBeNull();
@@ -448,6 +451,18 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('.achievement-item[data-achievement="streak-7"]')).not.toHaveClass(
       /is-unlocked/,
     );
+    // Numeric achievements show a live meter; the daily win just earned a 1 / 7 streak step.
+    const streakRow = page.locator('.achievement-item[data-achievement="streak-7"]');
+    await expect(streakRow.locator('.achievement-meter-count')).toHaveText('1 / 7');
+    await expect(streakRow.locator('.achievement-meter-fill')).toHaveAttribute('style', /width: 14%/);
+    const hunterRow = page.locator('.achievement-item[data-achievement="hunter-20"]');
+    await expect(hunterRow.locator('.achievement-meter-count')).toHaveText(
+      `${expectedProgress.totalKills} / 20`,
+    );
+    // Single-run feats stay text-only.
+    await expect(
+      page.locator('.achievement-item[data-achievement="first-stable"] .achievement-meter'),
+    ).toHaveCount(0);
   });
 
   test('suggests a safe next move from the hint button', async ({ page }) => {
@@ -570,9 +585,46 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#toast')).toContainText('种子需为 1–7 位字母或数字');
   });
 
+  test('copies a seed link from the free-run result and keeps the shared seed on return', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const seed = parseSeedCode('000003F')!;
+    const actions = planGameOver(createRun({ mode: 'free', seed }));
+    expect(actions).not.toBeNull();
+
+    await page.goto('/?seed=000003f');
+    await expect(page.locator('#seed-input')).toHaveValue('000003F');
+    await page.click('#btn-free');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await pressActions(page, actions!);
+    await expect(page.locator('#screen-result')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('#result-kicker')).toHaveText('FREE RUN · 000003F');
+    await expect(page.locator('#result-seed')).toHaveText('种子 · 000003F');
+
+    const seedLink = page.locator('#btn-result-seed-link');
+    await expect(seedLink).toBeVisible();
+    await expect(seedLink).toHaveText('复制种子链接');
+    await page.click('#btn-result-seed-link');
+    await expect(page.locator('#toast')).toContainText('种子链接已复制');
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clip).toContain('?seed=000003F');
+
+    // Switching language re-labels the button in place.
+    await page.click('#lang-btn');
+    await expect(seedLink).toHaveText('Copy seed link');
+    await page.click('#lang-btn');
+    await expect(seedLink).toHaveText('复制种子链接');
+
+    await page.click('#btn-back');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#seed-input')).toHaveValue('000003F');
+  });
+
   test('honours prefers-contrast preferences and keeps helper text readable', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('#trials-list .trial-card')).toHaveCount(7);
+    await expect(page.locator('#trials-list .trial-card')).toHaveCount(8);
     await expect(page.locator('body')).not.toHaveClass(/high-contrast/);
 
     const ratios = await page.evaluate(() => {
@@ -868,6 +920,8 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#result-sub')).toContainText('新纪录');
     await expect(page.locator('#result-rating')).toBeHidden();
     await expect(page.locator('#btn-replay')).toHaveText('再来一局');
+    await expect(page.locator('#btn-result-seed-link')).toBeVisible();
+    await expect(page.locator('#btn-result-seed-link')).toHaveText('复制种子链接');
 
     const save = await readSave(page);
     expect(save?.progress.bestFree).toBeGreaterThan(0);
@@ -923,10 +977,14 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#screen-help')).toBeVisible();
     await expect(page.locator('#help-start-btn')).toBeVisible();
     await expect(page.locator('#help-btn')).toHaveText('关闭玩法');
-    await expect(page.locator('.glyph-module')).toHaveCount(6);
+    await expect(page.locator('.glyph-module')).toHaveCount(7);
     await expect(page.locator('[data-i18n="help.modules.overclock.title"]')).toHaveText('超频线圈');
     await expect(page.locator('[data-i18n="help.modules.overclock.desc"]')).toHaveText(
       '每充能一个电容格，本扇区翻转次数 +1。',
+    );
+    await expect(page.locator('[data-i18n="help.modules.salvage.title"]')).toHaveText('余能回收');
+    await expect(page.locator('[data-i18n="help.modules.salvage.desc"]')).toHaveText(
+      '清层时每点未使用的翻转 +30 分。',
     );
     await page.click('#help-back-btn');
     await expect(page.locator('#screen-title')).toBeVisible();

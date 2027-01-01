@@ -4,6 +4,7 @@ import { CARDINALS, DIR_VECTORS, idx, inBounds, portalExitCell } from './grid';
 import { generateFloor } from './generator';
 import {
   countModule,
+  floorClearBonusFor,
   killValueFor,
   maxIntegrityFor,
   moteValueFor,
@@ -526,7 +527,7 @@ export function applyAction(state: RunState, action: Action): Transition {
   // Exit.
   if (player.pos.x === floor.exit.x && player.pos.y === floor.exit.y) {
     if (floor.exitOpen) {
-      const bonus = BALANCE.score.floorClearPerFloor * next.floorNumber;
+      const bonus = floorClearBonusFor(next.modules, next.floorNumber, player.flips);
       next.score += bonus;
       next.phase = 'floorClear';
       let motesCollected = 0;

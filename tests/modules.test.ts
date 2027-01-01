@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../src/core/balance';
 import {
   countModule,
+  floorClearBonusFor,
   formatModuleList,
   killValueFor,
   maxIntegrityFor,
   sentinelKillValueFor,
+  salvageBonusFor,
   splitterKillValueFor,
   MODULE_IDS,
   MODULES,
@@ -57,6 +59,7 @@ describe('module metadata and effects', () => {
       '猎手协议',
       '缓冲核心',
       '超频线圈',
+      '余能回收',
     ]);
     for (const id of MODULE_IDS) {
       expect(MODULES[id].id).toBe(id);
@@ -75,6 +78,13 @@ describe('module metadata and effects', () => {
     expect(sentinelKillValueFor([])).toBe(BALANCE.score.sentinelKill);
     expect(splitterKillValueFor([])).toBe(BALANCE.score.splitterKill);
     expect(overclockFlipsFor([])).toBe(0);
+    expect(salvageBonusFor([], 3)).toBe(0);
+    expect(salvageBonusFor(['salvage'], 0)).toBe(0);
+    expect(salvageBonusFor(['salvage'], -2)).toBe(0);
+    expect(floorClearBonusFor([], 2, 3)).toBe(BALANCE.score.floorClearPerFloor * 2);
+    expect(floorClearBonusFor(['salvage'], 2, 3)).toBe(
+      BALANCE.score.floorClearPerFloor * 2 + 3 * BALANCE.modules.salvageFlipBonus,
+    );
   });
 
   it('stacks module effects', () => {
@@ -91,6 +101,8 @@ describe('module metadata and effects', () => {
       'hunter',
       'overclock',
       'overclock',
+      'salvage',
+      'salvage',
     ];
     expect(maxIntegrityFor(modules)).toBe(BALANCE.maxIntegrity + 2);
     expect(startFlipsFor(modules)).toBe(BALANCE.startFlips + 1);
@@ -99,6 +111,7 @@ describe('module metadata and effects', () => {
     expect(sentinelKillValueFor(modules)).toBe(BALANCE.score.sentinelKill + 40);
     expect(splitterKillValueFor(modules)).toBe(BALANCE.score.splitterKill + 40);
     expect(overclockFlipsFor(modules)).toBe(2);
+    expect(salvageBonusFor(modules, 2)).toBe(2 * 2 * BALANCE.modules.salvageFlipBonus);
   });
 
   it('formats owned modules for the UI and share text', () => {
@@ -112,5 +125,7 @@ describe('module metadata and effects', () => {
     expect(formatModuleList(['greedy', 'buffer', 'greedy'], 'en')).toBe('Data Greed ×2 · Buffer Core');
     expect(formatModuleList(['overclock', 'overclock'])).toBe('超频线圈 ×2');
     expect(formatModuleList(['overclock'], 'en')).toBe('Overclock Coil');
+    expect(formatModuleList(['salvage', 'salvage'])).toBe('余能回收 ×2');
+    expect(formatModuleList(['salvage'], 'en')).toBe('Salvage Cell');
   });
 });

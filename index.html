@@ -255,7 +255,7 @@
                   <h2 id="trials-title" data-i18n="title.trials.name">试炼模式</h2>
                 </div>
                 <p class="trials-note" data-i18n="title.trials.note">
-                  7 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转
+                  8 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转
                 </p>
               </div>
               <ol
@@ -267,7 +267,7 @@
             </section>
 
             <footer class="title-foot">
-              <span>v0.9.0 · MIT License</span>
+              <span>v0.10.0 · MIT License</span>
               <span class="sep">/</span>
               <span data-i18n="title.foot.hint">方向键或 WASD 移动 · 空格原地翻转 · 支持触屏滑动</span>
             </footer>
@@ -708,7 +708,18 @@
               </div>
             </dl>
 
-            <p id="result-seed" class="result-seed">种子 · <b>0000000</b></p>
+            <div class="result-seed-row">
+              <p id="result-seed" class="result-seed">种子 · <b>0000000</b></p>
+              <button
+                id="btn-result-seed-link"
+                class="btn btn-ghost seed-link-btn"
+                type="button"
+                data-i18n="title.free.shareSeed"
+                hidden
+              >
+                复制种子链接
+              </button>
+            </div>
             <p id="result-modules" class="result-modules">模块 · <b>未装配</b></p>
 
             <div class="result-actions">
@@ -987,6 +998,13 @@
                       ><span data-i18n="help.modules.overclock.desc"
                         >每充能一个电容格，本扇区翻转次数 +1。</span
                       >
+                    </div>
+                  </li>
+                  <li>
+                    <span class="glyph glyph-module" aria-hidden="true">◇</span>
+                    <div>
+                      <b data-i18n="help.modules.salvage.title">余能回收</b
+                      ><span data-i18n="help.modules.salvage.desc">清层时每点未使用的翻转 +30 分。</span>
                     </div>
                   </li>
                 </ul>

@@ -158,3 +158,49 @@ export function earnedAchievements(progress: Progress, state: RunState): Achieve
   if (state.capacitorsCharged >= BALANCE.achievements.capacitorCharges) earned.push('capacitor-6');
   return earned;
 }
+
+export interface AchievementProgress {
+  current: number;
+  target: number;
+}
+
+/**
+ * Numeric progress toward the threshold-based achievements, for the title-screen tracker.
+ * Binary achievements (a single-run feat) return null; unlocked achievements report a full bar.
+ */
+export function achievementProgress(id: AchievementId, progress: Progress): AchievementProgress | null {
+  const unlocked = new Set(progress.achievements);
+  const done = (target: number): AchievementProgress => ({ current: target, target });
+  switch (id) {
+    case 'hunter-20':
+      return unlocked.has(id)
+        ? done(BALANCE.achievements.hunterKills)
+        : {
+            current: Math.min(progress.totalKills, BALANCE.achievements.hunterKills),
+            target: BALANCE.achievements.hunterKills,
+          };
+    case 'streak-7':
+      return unlocked.has(id)
+        ? done(BALANCE.achievements.streakDays)
+        : {
+            current: Math.min(progress.dailyStreak, BALANCE.achievements.streakDays),
+            target: BALANCE.achievements.streakDays,
+          };
+    case 'deep-free':
+      return unlocked.has(id)
+        ? done(BALANCE.achievements.deepFreeFloor)
+        : {
+            current: Math.min(progress.bestFreeFloor, BALANCE.achievements.deepFreeFloor),
+            target: BALANCE.achievements.deepFreeFloor,
+          };
+    case 'trial-master':
+      return unlocked.has(id)
+        ? done(TRIALS.length)
+        : {
+            current: TRIALS.filter((trial) => Boolean(progress.trials[trial.id])).length,
+            target: TRIALS.length,
+          };
+    default:
+      return null;
+  }
+}

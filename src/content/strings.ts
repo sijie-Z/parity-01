@@ -116,11 +116,16 @@ const STRINGS = {
     zh: '{state}：{name} — {description}',
     en: '{state}: {name} — {description}',
   },
+  'title.achievements.progress': { zh: '{current} / {target}', en: '{current} / {target}' },
+  'title.achievements.progressAria': {
+    zh: '进度 {current} / {target}',
+    en: 'Progress {current} / {target}',
+  },
 
   'title.trials.name': { zh: '试炼模式', en: 'Trials' },
   'title.trials.note': {
-    zh: '7 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转',
-    en: '7 handcrafted maps · no modules · tracks best steps and flips',
+    zh: '8 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转',
+    en: '8 handcrafted maps · no modules · tracks best steps and flips',
   },
   'title.trials.aria': { zh: '试炼关卡', en: 'Trial maps' },
   'title.trials.best': {
@@ -268,6 +273,11 @@ const STRINGS = {
   'help.modules.overclock.desc': {
     zh: '每充能一个电容格，本扇区翻转次数 +1。',
     en: 'Each capacitor charged grants +1 flip this sector.',
+  },
+  'help.modules.salvage.title': { zh: '余能回收', en: 'Salvage Cell' },
+  'help.modules.salvage.desc': {
+    zh: '清层时每点未使用的翻转 +30 分。',
+    en: '+30 points per unused flip when a sector is cleared.',
   },
 
   'help.controls.title': { zh: '操作', en: 'Controls' },

@@ -4,7 +4,7 @@ import { createRun } from '../src/core/rules';
 import { floorParams, generateFloor } from '../src/core/generator';
 import { seedForDay } from '../src/core/daily';
 import { solveFloor } from '../src/core/solver';
-import { manhattan } from '../src/core/grid';
+import { CARDINALS, manhattan } from '../src/core/grid';
 import { tutorialFloorFor } from '../src/core/tutorial';
 
 const SEEDS = [1, 42, 20261219, 987654321, 0xdeadbeef];
@@ -43,6 +43,15 @@ describe('floor generator', () => {
     expect(floorParams(7).sentinels).toBe(2);
     expect(floorParams(7).splitters).toBe(1);
     expect(floorParams(10).splitters).toBe(2);
+    expect(floorParams(11).size).toBe(13);
+    expect(floorParams(12).size).toBe(13);
+    expect(floorParams(11).inverters).toBe(2);
+    expect(floorParams(11).plates).toBe(2);
+    expect(floorParams(11).portals).toBe(2);
+    expect(floorParams(11).sentinels).toBe(2);
+    expect(floorParams(11).splitters).toBe(2);
+    expect(floorParams(12).enemies).toBe(6);
+    expect(floorParams(12).shards).toBe(3);
   });
 
   it('is deterministic for the same seed and floor', () => {
@@ -55,7 +64,7 @@ describe('floor generator', () => {
 
   it('generates structurally valid, solvable floors', () => {
     for (const seed of SEEDS) {
-      for (let floorNumber = 1; floorNumber <= 8; floorNumber += 1) {
+      for (let floorNumber = 1; floorNumber <= 12; floorNumber += 1) {
         const floor = generateFloor(seed, floorNumber);
         const params = floorParams(floorNumber);
         const { width, height, tiles, player, exit } = floor;
@@ -139,6 +148,44 @@ describe('floor generator', () => {
           expect(shutters.filter((tile) => tile.linkId === linkId)).toHaveLength(2);
         }
 
+        const distances = new Int16Array(width * height).fill(-1);
+        const startCell = player.pos.y * width + player.pos.x;
+        distances[startCell] = 0;
+        const queue: number[] = [startCell];
+        for (let head = 0; head < queue.length; head += 1) {
+          const cur = queue[head]!;
+          const cx = cur % width;
+          const cy = Math.floor(cur / width);
+          for (const dir of CARDINALS) {
+            const nx = cx + dir.dx;
+            const ny = cy + dir.dy;
+            if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+            const ni = ny * width + nx;
+            const nextTile = tiles[ni]!;
+            if (distances[ni] !== -1 || nextTile.type === 'wall' || nextTile.type === 'void') continue;
+            distances[ni] = distances[cur]! + 1;
+            queue.push(ni);
+          }
+        }
+        const mirrors: { x: number; y: number }[] = [];
+        for (let cell = 0; cell < tiles.length; cell += 1) {
+          const tile = tiles[cell]!;
+          if (tile.type !== 'inverter') continue;
+          expect(tile.parity).toBeUndefined();
+          mirrors.push({ x: cell % width, y: Math.floor(cell / width) });
+        }
+        expect(mirrors).toHaveLength(params.inverters);
+        for (const mirror of mirrors) {
+          expect(distances[mirror.y * width + mirror.x]).toBeGreaterThanOrEqual(2);
+          expect(manhattan(mirror, player.pos)).toBeGreaterThanOrEqual(2);
+          expect(manhattan(mirror, exit)).toBeGreaterThanOrEqual(2);
+        }
+        for (let i = 0; i < mirrors.length; i += 1) {
+          for (let j = i + 1; j < mirrors.length; j += 1) {
+            expect(manhattan(mirrors[i]!, mirrors[j]!)).toBeGreaterThanOrEqual(3);
+          }
+        }
+
         const shards = floor.items.filter((item) => item.kind === 'shard');
         const motes = floor.items.filter((item) => item.kind === 'mote');
         expect(shards).toHaveLength(params.shards);
@@ -214,7 +261,7 @@ describe('floor generator', () => {
 
   it('places splitters on deep floors while keeping every floor solvable', () => {
     for (let seed = 1; seed <= 10; seed += 1) {
-      for (let floorNumber = 7; floorNumber <= 10; floorNumber += 1) {
+      for (let floorNumber = 7; floorNumber <= 12; floorNumber += 1) {
         const floor = generateFloor(seed * 7919, floorNumber);
         const params = floorParams(floorNumber);
         const count = (kind: string): number => floor.enemies.filter((enemy) => enemy.kind === kind).length;

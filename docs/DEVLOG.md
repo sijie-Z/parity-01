@@ -2,6 +2,158 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2027-01-03 · 发布 v0.10.0 — 成就进度、第八张试炼、余能回收与种子链接闭环
+
+### 做了什么
+
+- **版本与发布分支**：从 `origin/develop`（B8 合并提交 `792ca67`）切 `release/v0.10.0`（因另一会话在同一工作区进行 C13 未提交改动，发布在 `.scratch/wt-release-v0.10.0` 独立 worktree 完成），`npm version 0.10.0 --no-git-tag-version` 升级 `package.json` / `package-lock.json`；`CHANGELOG.md` 将 `[Unreleased]` 内容归入 `## [0.10.0] - 2027-01-03`（新增：B8 成就进度显示、E10 第八张试炼「棱镜回廊」、A13 新模块「余能回收」、E9 自由模式种子链接闭环；变更：D12 测试夹具与覆盖补强）；同步 `index.html` 页脚 `v0.10.0 · MIT License`、`docs/ARCHITECTURE.md` 适用版本、`CLAUDE.md` 版本行、`docs/ROADMAP.md` 的 v0.10.0 标题与汇总行、推荐顺序改为继续为 v0.11.0 收集；重新生成根目录 `play.html`（内嵌 v0.10.0 页脚）与 `dist/sw.js`。
+- **本版涵盖迭代**：D12 测试夹具与覆盖补强、E9 自由模式种子链接闭环、A13 新模块「余能回收」（清层未使用翻转 +30 分）、E10 第八张试炼「棱镜回廊」（跳签 25 步 / 6 相位镜 / 7 交替闸门）、B8 成就进度显示（4 项累计成就进度条）。
+- **文档**：`CHANGELOG.md`、`docs/ROADMAP.md`、`docs/DEVLOG.md`、`docs/ARCHITECTURE.md`、`CLAUDE.md`、`index.html`、`package.json`、`package-lock.json`、`play.html`。
+
+### 为什么这样做
+
+- v0.10.0 已积累五个已完成迭代（含新模块、新试炼、成就进度与测试补强），按 Git Flow 从 `release/v0.10.0` → `main` 发稳定版并打 `v0.10.0` 标签，触发 Release 附件与 GitHub Pages 部署；`develop` 保持集成分支不直接推送。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **250 项**单元测试全绿；覆盖率语句 94.74%、分支 90.89%、函数 97.12%、行 97.28%。
+- `npm run build && npm run size`：`play.html` 274.1 KB（gzip 74.3 KB）；`dist/sw.js` 8 项预缓存（hash `1778f35ebe`）；体积预算 3/3 通过——JS 170.4 / 52.3 KB（97% / 87%）、CSS 48.9 / 9.4 KB（87% / 78%）、单文件 274.1 / 74.3 KB（98% / 93%），累计 gzip 136.0 KB。
+- `npm run test:e2e`：**30 项**全部通过（1.5m）。
+- 核对 `play.html` 内嵌页脚为 `v0.10.0 · MIT License`；合并后在 `main` 打 `v0.10.0` 标签并核对 Release 附件与线上 Pages 页脚 / manifest / `sw.js`。
+
+### 下一步
+
+- 从 `main` 回合并到 `develop` 并同步；下一轮候选：D6 升级 TypeScript 7（仍被 `typescript-eslint` 阻塞）、Dependabot 升级 PR，以及新的玩法 / 体验迭代。
+
+## 2027-01-03 · B8 成就进度显示 — 累计型成就带进度条与当前 / 目标计数
+
+### 做了什么
+
+- **核心（`src/core/achievements.ts`）**：新增纯函数 `achievementProgress(id, progress): { current, target } | null`，只对 4 项累计型成就返回进度：`hunter-20`（累计击破 / 20）、`streak-7`（连续完成天数 / 7）、`deep-free`（自由模式最高扇区 / 7）、`trial-master`（已通关试炼数 / 8）；超出阈值的计数钳制到目标值，已解锁的成就无论当前计数如何都返回满格；单局型成就（初次稳定 / 一尘不染 / 零翻转 / S 级回路 / 钢铁回路 / 电容专家）返回 `null`。
+- **界面（`src/ui/app.ts` / `src/styles.css` / `src/content/strings.ts`）**：`renderAchievements` 对返回进度的成就追加 `.achievement-meter`（`.achievement-meter-track` 轨 + `.achievement-meter-fill` 填充宽度百分比 + `.achievement-meter-count` 等宽 `current / target`），未解锁为蓝色填充、已解锁为出口绿；每项的 `aria-label` 与 `title` 追加「进度 current / target」。新增文案键 `title.achievements.progress` 与 `title.achievements.progressAria`（中英文）。
+- **测试**：`tests/achievements.test.ts` 新增「reports numeric progress for threshold achievements and null for binary ones」（初始 0、部分进度、超出阈值钳制、已解锁恒满格、单局成就返回 `null`），单元测试 249 → **250 项**；`e2e/game.desktop.spec.ts` 每日通关后的成就卡片用例追加断言：`streak-7` 进度 `1 / 7` 且填充 `14%`、`hunter-20` 与 `expectedProgress.totalKills` 一致、`first-stable` 无 `.achievement-meter`（E2E 30 项不变）。
+- **文档**：`README.md` 成就段落、`docs/ARCHITECTURE.md`（成就系统与测试说明、单元测试数 250、覆盖率）、`CHANGELOG.md` `[Unreleased]`、`docs/ROADMAP.md`（B8 勾选、推荐顺序更新）、`CLAUDE.md`。
+
+### 为什么这样做
+
+- 路线图推荐为 v0.10.0 继续挑选新迭代。10 项成就里有 4 项是累计阈值（击破数 / 连签 / 最深层 / 试炼数），此前标题页只显示「未解锁」文字，玩家不知道自己离目标还有多远；进度条与 `当前 / 目标` 计数把长期目标变得可量化，也复用现有 `Progress` 字段，不需要改存档结构。
+- 只对累计型成就显示进度：单局型成就（一尘不染、S 级回路等）没有有意义的「进度」可言，硬造一个 0 / 1 只会增加噪音。已解锁的成就恒为满格，避免计数回落（如连签中断后 `dailyStreak` 归零）出现「已解锁但进度条空」的矛盾显示。
+
+### 验证记录
+
+- `npm run format && npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **250 项**单元测试全绿；覆盖率语句 94.74%、分支 90.89%、函数 97.12%、行 97.28%。
+- `npm run build && npm run size`：`play.html` 274.1 KB（gzip 74.3 KB）；`dist/sw.js` 8 项预缓存（hash `bb0c9196fa`）；体积预算 3/3 通过——JS 170.4 / 52.3 KB（97% / 87%）、CSS 48.9 / 9.4 KB（87% / 78%）、单文件 274.1 / 74.3 KB（98% / 93%），累计 gzip 136.0 KB。JS 原始已达预算 97%，下次再加功能前需留意体积。
+- `npm run test:e2e`：**30 项**全部通过（1.1m），含新增的成就进度条断言。
+- 浏览器实测（生产预览，脚本 `.scratch/verify-b8.ts`，控制台零报错）：预置存档（`totalKills 12`、`dailyStreak 3`、`bestFreeFloor 5`、3 张试炼、`first-stable` 已解锁）打开标题页展开「成就」，`1 / 10 已解锁`，`hunter-20` 显示 `12 / 20`（60%）、`streak-7` `3 / 7`（43%）、`deep-free` `5 / 7`（71%）、`trial-master` `3 / 8`（38%），6 项单局成就无进度条；`aria-label` 形如「未解锁：故障克星 — 累计击破 20 个敌人 · 进度 12 / 20」；切换英文后 `Locked: Glitch Hunter — Destroy 20 enemies in total · Progress 12 / 20`；1280×800 两列与 390×844 单列布局的进度条显示正常，横向溢出 0。截图见 `.scratch/b8-achievements-desktop-zh.png`、`.scratch/b8-achievements-desktop-en.png`、`.scratch/b8-achievements-mobile-zh.png`（成就卡片不在 `docs/screenshots/` 既有取景内，未刷新截图）。
+
+### 下一步
+
+- v0.10.0 已积累 D12、E9、A13、E10、B8 五项，下一步可按 `docs/GIT_FLOW.md` 从 `release/v0.10.0` 发布；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；Dependabot 的 3 个升级 PR 处于 BEHIND 状态，可择机 rebase 合并。
+
+## 2027-01-02 · E10 第八张试炼「棱镜回廊」— 三线镜像回廊 × 交替闸门
+
+### 做了什么
+
+- **新试炼（`src/core/trials.ts`）**：`TrialId` 新增 `'prism'`，`TRIALS` 末尾追加第 8 张 9×9 手作试炼「棱镜回廊 / Prism Gallery」（紫晶 VIOLET 主题，固定种子 7108）：
+  - 地图：`#S0i1i0a#`（首行：起点 → 闸门 0 → 镜 → 闸门 1 → 镜 → 闸门 0 → 校验位），右侧第 7 列竖廊连通三行；中行 `#amc1i..#`（校验位 / 数据核 / 电容 / 闸门 1 / 镜），底行 `#.1i0idE#`（闸门 1 / 镜 / 闸门 0 / 镜 / 电容 1 / 出口）。
+  - 配置：6 面相位镜、7 扇闸门（0/1 交替）、1 块干扰区（中行左端）、无敌人、2 枚校验位、1 个数据核、2 个电容格。
+  - 最优解（真实规则 `planFloorClear`）：25 步、1 次原地翻转、0 失血、4 次 `inverted`、击破 0、245 分（2 校验位 100 + 1 数据核 25 + 1 电容 20 + 清层 100）；`solveFloor(floor, 0)` 可解（25 步 0 失血），去掉全部 `i` 后 `solveFloor(floor, 3)` 无解。
+- **界面（`src/content/strings.ts` / `index.html` / `src/styles.css`）**：`title.trials.note` 中英文与 `index.html` 静态文本改为 8 张；`trial-master` 成就描述基于 `TRIALS.length` 自动变为「通关全部 8 张试炼 / Clear all 8 trials」；去掉 `.trials-list` 在 ≤1099px 与 ≤600px 下的 `.trial-card:last-child:nth-child(odd) { grid-column: 1 / -1 }` 通栏规则——8 张卡片在桌面 4 列（4 × 2）、≤1099px 3 列（3 + 3 + 2）、≤600px 2 列（2 × 4）下都不再有孤立末张。
+- **测试**：`tests/trials.test.ts` 元数据断言改为 8 张（索引 1–8、id / 名称 / 英文名 / 种子各 8 个唯一），新增「features three mirrored lanes with alternating gates in the eighth trial」（9×9、6 镜 / 7 闸门 / 1 干扰区 / 无敌人 / 2 校验位 / 1 数据核 / 2 电容；去镜后 3 失血预算静态无解；`solveFloor(floor, 0)` 可解且 `minHpLoss === 0`；真实规则 25 步、4 次 `inverted`、0 失血、1 次翻转、2 校验位 / 1 数据核 / 1 电容、245 分）；`trial-master` 集成用例改为 8 张试炼逐张通关、前 7 张不解锁（单元测试 248 → **249 项**）。`e2e/game.desktop.spec.ts` 试炼用例卡片数 7 → 8 并断言「棱镜回廊」卡片（`data-trial="prism"`），对比度用例卡片数 7 → 8。
+- **文档**：`README.md`（试炼列表加入「棱镜回廊」、成就表「通关全部 8 张试炼」、项目结构「8 张手作试炼关卡」）；`docs/ARCHITECTURE.md`（`TRIALS` 8 张、标题页 8 张卡片与网格、`tests/trials.test.ts` 说明、单元测试数 249）；`CHANGELOG.md` `[Unreleased]`；`docs/ROADMAP.md`（E10 勾选、推荐顺序更新）；`CLAUDE.md`。
+
+### 为什么这样做
+
+- 路线图推荐为 v0.10.0 挑选新的玩法 / 体验迭代；第 7 张「镜面回廊」证明了相位镜 × 交替闸门很有解谜张力，但只有 16 步 4 镜 4 门的单一 S 形。棱镜回廊把同一套机制推到三线折返：每行都是一条「镜—闸门」交替节拍，玩家必须先在首行学会 0 翻转通过，再把节奏带到中行与底行，并决定是否绕路拿数据核 / 电容；去掉镜子后 3 点失血预算也无解，说明解谜完全依赖规则理解而不是翻转储备。
+- 顺带解决一个悬着的排版尾巴：7 张卡片时 3 列 / 2 列布局需要「奇数末张通栏」特殊规则，8 张后在所有断点都排满整行，规则可以删掉，代码与视觉都更干净。
+
+### 验证记录
+
+- `npm run format && npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **249 项**单元测试全绿；覆盖率语句 94.71%、分支 90.81%、函数 97.09%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 272.1 KB（gzip 73.8 KB）；`dist/sw.js` 8 项预缓存（hash `c8c13ea070`）；体积预算 3/3 通过——JS 168.9 / 51.9 KB（96% / 87%）、CSS 48.4 / 9.3 KB（86% / 78%）、单文件 272.1 / 73.8 KB（97% / 92%），累计 gzip 135.1 KB。
+- `npm run test:e2e`：**30 项**全部通过（56.1s），含试炼与对比度用例的 8 张卡片断言与新「棱镜回廊」卡片核对。
+- 浏览器实测（生产预览，脚本 `.scratch/verify-e10.ts`，控制台零报错）：1280×800 中文标题页 8 张试炼卡片排成 4 × 2 两整行、说明为「8 张手作小地图 · 无强化模块 · 记录最少步数与最少翻转」，末张「TRIAL 08 棱镜回廊 / 三道镜像回廊层层换向，借镜光在交替闸门间保持形态，一次走通整条画廊。/ 尚未通过 · 暂无记录 / 开始试炼」；点击进入「试炼 08 · 棱镜回廊」（紫晶 VIOLET），按真实键盘输入 25 步通关：清层「试炼完成 · 步数 25 · 原地翻转 1」、结算「TRIAL 08 · 棱镜回廊 / 试炼通过 / 试炼 08 完成 · 本次 25 步 · 1 次翻转 · 最少步数 25 · 最少翻转 1」、245 分与「一尘不染」新成就；返回标题卡片显示「最少步数 25 · 最少翻转 1 / 再次挑战」；切换英文说明为 `8 handcrafted maps · no modules · tracks best steps and flips`、卡片 `Best 25 steps · 1 flip / Try again`。390×844 中英文 8 张卡片 2 列排布、横向溢出 0。截图见 `.scratch/e10-title-desktop-zh.png`、`.scratch/e10-card-desktop-zh.png`、`.scratch/e10-card-desktop-en.png`、`.scratch/e10-card-mobile-zh.png`、`.scratch/e10-card-mobile-en.png`、`.scratch/e10-clear-desktop-zh.png`、`.scratch/e10-result-desktop-zh.png`；标题页完整截图含 8 张卡片，但既有 `docs/screenshots/` 取景为 1280×800 首屏（不含试炼区），本次未刷新截图。
+
+### 下一步
+
+- v0.10.0 已积累 D12、E9、A13、E10；可继续挑选新迭代，或在收集 1–2 项后按 `docs/GIT_FLOW.md` 从 `release/v0.10.0` 发版；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞。
+
+## 2027-01-01 · A13 新模块「余能回收」— 清层时把未使用的翻转换成分数
+
+### 做了什么
+
+- **模块与数值（`src/core/types.ts` / `balance.ts` / `modules.ts`）**：`ModuleId` 新增 `'salvage'`，`MODULE_IDS` 末尾加入 `'salvage'`，`MODULES.salvage` 定义「余能回收 / Salvage Cell」、字形 `◇`、中英文描述「清层时每点未使用的翻转 +30 分 / +30 points per unused flip when a sector is cleared」；`BALANCE.modules.salvageFlipBonus = 30`；新增纯函数 `salvageBonusFor(modules, unusedFlips) = max(0, unusedFlips) × 数量 × salvageFlipBonus` 与 `floorClearBonusFor(modules, floorNumber, unusedFlips) = 100 × floorNumber + salvageBonusFor(...)`，同类模块可叠加。
+- **规则（`src/core/rules.ts`）**：清层分支改用 `floorClearBonusFor(next.modules, next.floorNumber, player.flips)` 作为 `bonus`，`next.score += bonus` 且 `floorClear` 事件的 `bonus` 为该合计——清层浮层 `#clear-bonus` 显示的就是真实入账分数（例如第 2 扇区、余能回收 1 枚、剩 2 次翻转时为 `+260` = 200 + 60）。求解器 / 生成器仍按基础数值校验可解性，`RunState` 结构不变。
+- **界面（`src/ui/app.ts` / `index.html` / `src/content/strings.ts`）**：`refreshGameView` 与 `resumeRun` 的清层浮层分数从 `floorClearPerFloor × 层号` 改为 `floorClearBonusFor(state.modules, state.floorNumber, state.floor.player.flips)`，实时清层（`floorClear` 事件 `bonus`）、续玩恢复清层快照、切换语言 / 刷新三处显示一致；帮助页「强化模块」列表新增第 7 项（`◇` 余能回收 + 说明），`strings.ts` 新增 `help.modules.salvage.title / desc` 中英文，`index.html` 静态回退文本同步。
+- **测试**：`tests/modules.test.ts` 模块名册加「余能回收」、`salvageBonusFor`（无模块 / 0 翻转 / 负翻转钳制为 0）与 `floorClearBonusFor` 断言、叠加与中英文格式断言；`tests/rules.test.ts` 新增「converts unused flips into bonus points on floor clear with salvage cell」（无模块基线、余能 1 枚 0 翻转 +90 且 `floorClear` 事件 `bonus` 为 100+90、用掉 1 次翻转 +60、叠加 2 枚 +180）；`tests/replay.test.ts` 的 `ALL_MODULES` 补入 `'salvage'`；`e2e/game.desktop.spec.ts` 帮助页用例断言 `.glyph-module` 为 7 并核对余能回收标题 / 说明（E2E 30 项）。单元测试 247 → **248 项**。
+- **文档**：`README.md` 模块表与计分表；`docs/ARCHITECTURE.md`（`ModuleId`、模块效果段、模块测试与规则测试说明、单元 / 覆盖率与 E2E 描述）；`CHANGELOG.md` `[Unreleased]`；`docs/ROADMAP.md`（A13 勾选、推荐顺序更新）；`CLAUDE.md`。
+
+### 为什么这样做
+
+- 路线图推荐为 v0.10.0 挑选一个新的玩法 / 体验迭代（D12、E9 已完成）。现有模块里「脉冲电容（每层 +1 翻转）」「超频线圈（充能电容 +1 翻转）」都在增加翻转供给，但没有任何模块让「省着不用的翻转」本身有价值——玩家清层时剩余翻转直接作废。余能回收把翻转从「只用于过闸门 / 绕路」变成可兑现的分数资源，与脉冲电容、超频线圈形成「多拿翻转换更大余能」的组合，但与只走最短路线、不用翻转的清层方式也有取舍：清层前原地翻转一次就少 30 分。
+- 不改 `RunState` 与求解器：清层加分只在出口结算时计算，续玩快照、回放与分享全部自动兼容。清层浮层的 `bonus` 采用合计值，避免界面显示的基础分与实际入账不一致（最初实现只显示基础分，浏览器实测发现 `+200` 与得分 625 对不上后改为合计）。
+
+### 验证记录
+
+- `npm run format && npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **248 项**单元测试全绿；覆盖率语句 94.71%、分支 90.81%、函数 97.09%、行 97.26%。
+- `npm run build && npm run size`：`play.html` 271.8 KB（gzip 73.7 KB）；`dist/sw.js` 8 项预缓存（hash `432707ab28`）；体积预算 3/3 通过——JS 168.4 / 51.8 KB（96% / 86%）、CSS 48.5 / 9.4 KB（87% / 78%）、单文件 271.8 / 73.7 KB（97% / 92%），累计 gzip 134.8 KB。
+- `npm run test:e2e`：**30 项**全部通过（1.1m）。
+- 浏览器实测（生产预览，脚本 `.scratch/verify-a13.ts` 与 `.scratch/shot-a13-modules.ts`，控制台零报错）：1280×800 与 390×844 中英文帮助页「强化模块」7 项完整显示（末项 `◇ 余能回收 清层时每点未使用的翻转 +30 分 / Salvage Cell +30 points per unused flip when a sector is cleared`），横向溢出 0；自由回路种子 1 第 1 扇区三选一为 `salvage / pulse / greedy`，按 `1` 选到余能回收后 HUD 模块行显示「余能回收」、第 2 扇区开局翻转 3；清第 2 扇区时剩余 2 次翻转，得分 225 → 625（清层奖励 200 + 余能 2 × 30 = 60，另含第 2 扇区途中拾取与击破得分），清层浮层显示 `+260`，切换英文后仍为 `+260` 且提示文本本地化。截图见 `.scratch/a13-help-modules-desktop-zh.png`、`.scratch/a13-help-modules-mobile-zh.png`、`.scratch/a13-clear-desktop-zh.png`（帮助页模块区不在既有 `docs/screenshots/` 取景内，未刷新截图）。
+
+### 下一步
+
+- v0.10.0 已积累 D12、E9、A13；可继续为 v0.10.0 挑选新迭代，或在收集 1–2 项后按 `docs/GIT_FLOW.md` 从 `release/v0.10.0` 发版；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞。
+
+## 2026-12-31 · E9 自由模式种子链接闭环 — 结算页复制种子链接与返回标题保留 `?seed=` 种子
+
+### 做了什么
+
+- **结算页复制种子链接（`index.html` / `src/styles.css` / `src/ui/app.ts`）**：`#result-card` 的种子行包进 `.result-seed-row`（flex，两端对齐、可换行，`gap: 4px 10px`），种子文本右侧新增幽灵按钮 `#btn-result-seed-link`（复用 `.seed-link-btn` 样式与 `title.free.shareSeed` 文案「复制种子链接 / Copy seed link」，`data-i18n` 同步静态回退文本，默认 `hidden`）。`showResult()` 中 `resultSeedLink.hidden = state.mode !== 'free'`、`resultSeedLink.textContent = t(lang, 'title.free.shareSeed')`，因此仅自由模式结算显示（每日 / 试炼隐藏），在结算页切换语言或退出回放时重新渲染就地更新文案。
+- **复制逻辑复用（`src/ui/app.ts`）**：新增 `App.copySeedLink(code)`，以 `buildSeedLink(window.location.href, code)` 生成保留其他 query 参数、清除 hash 的链接交给 `copyText` 并提示 `toast.seedLinkCopied` / `toast.copyFailed`；标题页 `handleSeedLink()` 与新增的 `handleResultSeedLink()` 共用它（后者仅接受 `state.mode === 'free'`，使用 `seedToCode(state.seed)`）。
+- **返回标题保留 URL 种子（`src/ui/app.ts`）**：`App` 新增 `sharedSeed: string | null`，`applySharedSeed()` 解析 `?seed=` 成功时记录规范 7 位种子码（仍填入 `#seed-input` 并提示 `toast.seedLoaded`）；`showTitle()` 在 `!options.preserveSeed` 时把 `#seed-input` 重置为 `this.sharedSeed ?? ''`，因此通过 `?seed=` 链接进入的玩家打完 / 退出后返回标题仍预填同一颗种子，可立即再开或继续分享；没有 `?seed=` 时保持原有的清空行为（从标题页帮助返回仍走 `preserveSeed: true` 保留手动输入）。
+- **测试（`e2e/game.desktop.spec.ts`）**：新增「copies a seed link from the free-run result and keeps the shared seed on return」——打开 `/?seed=000003f` → 开始自由回路 → 用规划器走到完整度归零进入自由模式结算，核对 `FREE RUN · 000003F` 与 `种子 · 000003F`、`#btn-result-seed-link` 可见且文案为「复制种子链接」、点击后 toast「种子链接已复制」且剪贴板含 `?seed=000003F`、切换语言按钮变为 `Copy seed link` 再切回中文、点击「返回标题」后 `#seed-input` 保留 `000003F`；每日通关结算与试炼结算用例补充 `#btn-result-seed-link` 隐藏断言，自由模式失败结算用例补充按钮可见断言（E2E 29 → **30 项**）。
+- **文档**：同步 `CHANGELOG.md`、`docs/ROADMAP.md`（E9 标为完成并更新推荐顺序）、`docs/ARCHITECTURE.md`（种子链接 / 结算 / 帮助段落与 E2E 用例说明）、`README.md`（自由回路种子链接说明与 E2E 数量）、`CLAUDE.md`。
+
+### 为什么这样做
+
+- E9 是路线图推荐顺序第一项：此前只能在标题页复制种子链接，自由模式结算页只展示 7 位种子码，玩家想把自己刚打完的这一局分享出去必须返回标题重新输入种子；而通过好友的 `?seed=` 链接进入后打完 / 退出，`showTitle()` 会清空输入框，想再开同一局又得重新打开或粘贴链接，种子链接的传播闭环断在两头。
+- 结算按钮放在种子行右侧而不是塞进已有 4 个按钮的 `.result-actions`（390px 下按钮已逐个全宽堆叠），复用标题页同一文案键与 `.seed-link-btn` 样式，不新增文案键；`copySeedLink` 合并两处复制逻辑避免重复。返回标题只在「页面本就带 `?seed=`」时预填，不改变无链接进入时的重置语义，也不引入新的持久化字段。
+
+### 验证记录
+
+- `npm run format && npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **247 项**单元测试全绿；覆盖率语句 94.71%、分支 90.81%、函数 97.06%、行 97.26%（无 core 逻辑改动，未新增单测）。
+- `npm run build && npm run size`：`play.html` 270.9 KB（gzip 73.4 KB）；`dist/sw.js` 8 项预缓存（hash `8b7f518a6a`）；体积预算 3/3 通过——JS 167.9 / 51.6 KB（95% / 86%）、CSS 48.5 / 9.4 KB（87% / 78%）、单文件 270.9 / 73.4 KB（97% / 92%），累计 gzip 134.3 KB。
+- `npm run test:e2e`：**30 项**全部通过（1.6m），含新增种子链接闭环用例与每日 / 试炼 / 自由结算按钮可见性断言。
+- 浏览器实测（生产预览 4188，脚本 `.scratch/verify-e9.ts`，控制台零报错）：1280×800 中文 `/?seed=000003f` → 自由模式结算显示 `种子 · 000003F` 与行内右侧「复制种子链接」（按钮右缘 968 ≤ 卡片右缘 1010，且在模块行上方不重叠）；点击后 toast「种子链接已复制」、剪贴板 `http://127.0.0.1:4188/?seed=000003F`；切英文按钮变 `Copy seed link`、种子行 `Seed · 000003F`、横向溢出 0，切回中文恢复；返回标题 `#seed-input` 为 `000003F`、溢出 0。390×844 中英文按钮与种子行同行显示（按钮 84×32、右缘 348 ≤ 卡片右缘 374）、不压模块行、横向溢出 0，返回标题输入框保留 `000003F`。截图见 `.scratch/e9-result-desktop-zh.png`、`e9-result-desktop-en.png`、`e9-result-mobile-zh.png`、`e9-result-mobile-en.png`（结算页按钮不在既有 `docs/screenshots/` 取景内，未刷新截图）。
+
+### 下一步
+
+- v0.10.0 已积累 D12、E9；D6（升级 TypeScript 7）仍待 `typescript-eslint` 解除阻塞，可继续为 v0.10.0 挑选新的玩法 / 体验迭代（例如新的模块、图块或可访问性打磨），或在合适时机按 Git Flow 发布 v0.10.0。
+
+## 2026-12-31 · D12 测试夹具与覆盖补强 — 真实每日夹具、相位镜不变量与试炼大师集成测试
+
+### 做了什么
+
+- **真实每日夹具（`tests/rating.test.ts` / `tests/share.test.ts`）**：每日夹具从教学层之前的 14 校验位 / 33 数据核更新为真实每日配置 15 校验位 / 29 数据核（第 1–6 层逐层 2/2、2/1、2/5、3/6、3/7、3/8），步数预算改为 `parStepsFor(6, 15) === 165`；`tests/rating.test.ts` 新增「matches the real daily shard and mote totals」，对 `2026-12-19` / `2026-12-31` / `2027-01-01` 三个日期经 `seedForDay` + `resolveFloor` 求和并核对 15 / 29 与 165；S/A 边界改为 18 枚数据核与 165 步保持 S、17 枚与 166 步降为 A，拆解文本同步为 `≤165 步 / steps`；`tests/share.test.ts` 的每日 `floorLog` 逐层合计与总数字段一致，断言「校验位 15/15」「数据核 15/29」「每层评价 S · A · B · A · S · S」。
+- **生成器相位镜不变量与 11–12 层（`tests/generator.test.ts`）**：结构约束测试从 5 种子 × 8 层扩展到 12 层，新增相位镜位置不变量——每面镜子距起点 BFS 步数 ≥ 2、与起点 / 出口曼哈顿距离 ≥ 2、彼此间隔 ≥ 3、无 `parity`；深层分裂体 / 相位镜 / 传送门 / 压力板数量与可解性测试从 7–10 层扩展到 7–12 层；参数测试断言 11–12 层为 13×13、2 组压力板 / 传送门 / 相位镜 / 哨兵 / 分裂体、6 个故障体与 3 枚校验位。
+- **试炼大师集成测试（`tests/trials.test.ts`）**：新增「unlocks trial-master after clearing all seven trials under real rules」——7 张试炼逐张经 `planFloorClear` + 真实规则 `applyAction` 通关并 `advanceFloor` 结算，依次 `applyRunResult`；前 6 张不解锁，第 7 张后 `progress.trials` 覆盖全部试炼并解锁 `trial-master`。
+- **文档同步**：`docs/ARCHITECTURE.md` 与 `README.md` 更新分裂体分裂格排除 `portal` 与 `shutter`（开启 / 关闭联动闸门均不可落子，与 `canHostSplitChild` 一致）以及哨兵视线被关闭的联动闸门阻挡、开启的联动闸门不阻挡；`docs/ARCHITECTURE.md` 测试策略、`CHANGELOG.md`、`docs/ROADMAP.md`（D12 完成、新建 v0.10.0 段、推荐顺序更新）、`CLAUDE.md` 同步。
+
+### 为什么这样做
+
+- 教学层加入后每日实际为 15 校验位 / 29 数据核，旧的 14 / 33 夹具让评级与分享测试基于不存在的每日配置，边界值（60% 数据核、步数 par）失真；改用真实总数并直接核对 `resolveFloor` 结果，能在生成参数变化时第一时间暴露漂移。
+- 生成器已支持 13×13 深层（11–12 层），但测试只验证到 10 层且没有断言相位镜的最小间距，补上位置不变量与深层覆盖后，后续调整放置逻辑不会悄悄破坏可达性或间距约定。`trial-master` 此前只用伪造记录验证判定，这次用真实规则完整通关 7 张试炼，覆盖规划、结算与成就写入的整条链路。
+
+### 验证记录
+
+- `npm run format && npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **247 项**单元测试全绿；覆盖率语句 94.71%、分支 90.81%、函数 97.06%、行 97.26%。
+- `npm run build && npm run size`：无运行时代码改动，`play.html` 270.0 KB（gzip 73.2 KB）、`dist/sw.js` hash `24860400cf` 均与 v0.9.0 一致；体积预算 3/3 通过（JS 167.5 / 51.5 KB、CSS 48.4 / 9.3 KB、单文件 270.0 / 73.2 KB）。
+- 本次仅改测试与文档，未改界面 / 输入 / 运行时，未重跑 E2E、未刷新截图。
+
+### 下一步
+
+- 继续 E9（自由模式种子链接闭环）或为 v0.10.0 挑选新的玩法 / 体验迭代；D6 仍待 `typescript-eslint` 解除阻塞。
+
 ## 2026-12-30 · 发布 v0.9.0 — 相位镜、第七张试炼与体验打磨
 
 ### 做了什么

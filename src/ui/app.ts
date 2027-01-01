@@ -10,11 +10,11 @@ import {
   type Language,
   type StringKey,
 } from '../content/strings';
-import { ACHIEVEMENTS, achievementById, type AchievementId } from '../core/achievements';
+import { ACHIEVEMENTS, achievementById, achievementProgress, type AchievementId } from '../core/achievements';
 import { BALANCE } from '../core/balance';
 import { activeStreak, dailyCalendar, formatDayLabel, formatMonthDay, localDayKey } from '../core/daily';
 import { hintForState } from '../core/hint';
-import { formatModuleList, MODULES, rollModuleChoices } from '../core/modules';
+import { floorClearBonusFor, formatModuleList, MODULES, rollModuleChoices } from '../core/modules';
 import { applyRunResult, type Progress, type SaveData, type Settings } from '../core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../core/rating';
 import { formatReplayFrame, replayRun, type ReplayFrame } from '../core/replay';
@@ -162,6 +162,7 @@ export class App {
   private previewIndex = 0;
   private previewActive = false;
   private choosingModule = false;
+  private sharedSeed: string | null = null;
 
   constructor() {
     this.save = loadSave();
@@ -260,6 +261,9 @@ export class App {
     this.replayScrub.addEventListener('input', () => this.scrubReplay(Number(this.replayScrub.value)));
     byId<HTMLButtonElement>('btn-copy').addEventListener('click', () => {
       void this.handleCopy();
+    });
+    byId<HTMLButtonElement>('btn-result-seed-link').addEventListener('click', () => {
+      void this.handleResultSeedLink();
     });
     byId<HTMLButtonElement>('btn-back').addEventListener('click', () => this.showTitle());
 
@@ -387,7 +391,10 @@ export class App {
       this.floorBanner.textContent = this.floorBannerText(state);
     }
     if (state.phase === 'floorClear') {
-      this.updateClearOverlayText(state, BALANCE.score.floorClearPerFloor * state.floorNumber);
+      this.updateClearOverlayText(
+        state,
+        floorClearBonusFor(state.modules, state.floorNumber, state.floor.player.flips),
+      );
       if (this.choosingModule) this.openModulePicker();
     }
   }
@@ -731,8 +738,12 @@ export class App {
           name: nameText,
           description: descText,
         });
-        item.setAttribute('aria-label', label);
-        item.title = label;
+        const meter = achievementProgress(achievement.id, progress);
+        const progressLabel = meter
+          ? t(lang, 'title.achievements.progressAria', { current: meter.current, target: meter.target })
+          : '';
+        item.setAttribute('aria-label', meter ? `${label} · ${progressLabel}` : label);
+        item.title = meter ? `${label} · ${progressLabel}` : label;
         const glyph = document.createElement('span');
         glyph.className = 'achievement-glyph';
         glyph.setAttribute('aria-hidden', 'true');
@@ -744,6 +755,25 @@ export class App {
         const desc = document.createElement('small');
         desc.textContent = descText;
         text.append(name, desc);
+        if (meter) {
+          const meterRow = document.createElement('span');
+          meterRow.className = 'achievement-meter';
+          const track = document.createElement('span');
+          track.className = 'achievement-meter-track';
+          track.setAttribute('aria-hidden', 'true');
+          const fill = document.createElement('i');
+          fill.className = 'achievement-meter-fill';
+          fill.style.width = `${Math.round((meter.current / meter.target) * 100)}%`;
+          track.append(fill);
+          const count = document.createElement('span');
+          count.className = 'achievement-meter-count';
+          count.textContent = t(lang, 'title.achievements.progress', {
+            current: meter.current,
+            target: meter.target,
+          });
+          meterRow.append(track, count);
+          text.append(meterRow);
+        }
         item.append(glyph, text);
         return item;
       }),
@@ -774,7 +804,10 @@ export class App {
     this.updateGameUi();
     this.blurActive();
     if (saved.phase === 'floorClear') {
-      this.showClearOverlay(saved, BALANCE.score.floorClearPerFloor * saved.floorNumber);
+      this.showClearOverlay(
+        saved,
+        floorClearBonusFor(saved.modules, saved.floorNumber, saved.floor.player.flips),
+      );
     } else {
       this.showFloorBanner();
     }
@@ -790,8 +823,14 @@ export class App {
   private applySharedSeed(): void {
     const code = sharedSeedFromSearch(window.location.search);
     if (!code) return;
+    this.sharedSeed = code;
     byId<HTMLInputElement>('seed-input').value = code;
     this.showToast(t(this.language, 'toast.seedLoaded'));
+  }
+
+  private async copySeedLink(code: string): Promise<void> {
+    const ok = await copyText(buildSeedLink(window.location.href, code));
+    this.showToast(t(this.language, ok ? 'toast.seedLinkCopied' : 'toast.copyFailed'));
   }
 
   private async handleSeedLink(): Promise<void> {
@@ -811,8 +850,13 @@ export class App {
       code = seedToCode(seed);
       input.value = code;
     }
-    const ok = await copyText(buildSeedLink(window.location.href, code));
-    this.showToast(t(this.language, ok ? 'toast.seedLinkCopied' : 'toast.copyFailed'));
+    await this.copySeedLink(code);
+  }
+
+  private async handleResultSeedLink(): Promise<void> {
+    const state = this.state;
+    if (!state || state.mode !== 'free') return;
+    await this.copySeedLink(seedToCode(state.seed));
   }
 
   private handleFreeSubmit(): void {
@@ -1440,6 +1484,9 @@ export class App {
     seedCode.textContent = seedToCode(state.seed);
     resultSeed.replaceChildren(`${t(lang, 'result.seed')} · `, seedCode);
     resultSeed.hidden = trial !== null;
+    const resultSeedLink = byId<HTMLButtonElement>('btn-result-seed-link');
+    resultSeedLink.hidden = state.mode !== 'free';
+    resultSeedLink.textContent = t(lang, 'title.free.shareSeed');
     const resultModules = byId('result-modules');
     const moduleName = document.createElement('b');
     moduleName.textContent = formatModuleList(state.modules, lang);
@@ -1721,7 +1768,7 @@ export class App {
     this.hideClearOverlay();
     this.hideHint();
     this.clearHurt();
-    if (!options.preserveSeed) byId<HTMLInputElement>('seed-input').value = '';
+    if (!options.preserveSeed) byId<HTMLInputElement>('seed-input').value = this.sharedSeed ?? '';
     this.renderTitle();
     this.showScreen('title');
     this.startPreview();
