@@ -6,6 +6,11 @@
 
 ## v0.11.0 — 开发中
 
+- [x] **C14 回放倍速切换**（2027-01-02 完成）
+  - `core/replay.ts` 新增 `REPLAY_SPEEDS` / `ReplaySpeed` / `replayStepMs` / `nextReplaySpeed` 纯函数（1× / 2× / 4× 对应 420 / 210 / 105 ms 每步）；回放控制条新增 `#replay-speed`「速度 N×」按钮与中英文 `replay.speed` / `replay.aria.speed` 文案，帮助页回放说明同步。
+  - `App.replay` 增加 `speed` 字段；`cycleReplaySpeed()` 在播放中切换倍速立即重排定时器，保持当前帧与播放状态；`updateReplayControls()` 同步按钮文本与 aria-label。
+  - 验收：`tests/replay.test.ts` 新增倍速用例（单元测试 259 项）；E2E 每日通关回放用例断言倍速循环与当前帧不变、英文用例断言 `Speed 1×`（31 项）；浏览器实测 1280×800 与 390×844 中英文倍速按钮、4× 播放与播放中切换、零溢出零报错；`play.html` 280.6 KB（体积预算 3/3 通过）；未刷新截图。
+
 - [x] **A14 新模块「共振器」**（2027-01-04 完成）
   - `ModuleId` 新增 `'resonator'`（共振器 / Resonator，`△`），`BALANCE.modules.resonatorFlipBonus = 1`，新增纯函数 `resonatorFlipsFor(modules)`（同类叠加）；`applyAction` 击破分支执行 `player.flips += resonatorFlipsFor(next.modules)`，三类敌人均生效，非击破行动不触发；模块池 8 选 3，旧存档 / 续玩 / 回放兼容。
   - 帮助页模块列表与 `help.modules.resonator.*` 中英文新增第 8 项。
@@ -401,7 +406,7 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **为 v0.11.0 挑选新的玩法 / 体验迭代** —— C13（读屏回合播报）与 A14（共振器模块）已完成；可继续新增规模合适的内聚条目（例如新图块 / 可访问性或交互细节打磨），并在实现前登记到下方候选列表
+1. **为 v0.11.0 挑选新的玩法 / 体验迭代** —— C13、A14、C14（回放倍速切换）已完成；可继续新增规模合适的内聚条目（例如新图块 / 可访问性或交互细节打磨），并在实现前登记到下方候选列表
 2. **D6 升级 TypeScript 7** —— 仍被 `typescript-eslint` 阻塞（当前 8.76.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2），解除阻塞后再安排升级
 3. **评估发布 v0.11.0** —— v0.10.0 已发布；C13 读屏播报可在 v0.11.0 中发布，或继续收集 1–2 个新迭代后按 `docs/GIT_FLOW.md` 从 `release/v0.11.0` 发版
 

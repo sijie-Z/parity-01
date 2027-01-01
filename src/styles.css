@@ -1552,6 +1552,11 @@ body.is-scrolled .topbar {
   font-weight: 700;
 }
 
+.replay-speed {
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
 .replay-exit {
   border-color: var(--danger);
   color: var(--danger);

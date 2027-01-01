@@ -295,8 +295,8 @@ const STRINGS = {
     en: 'Touch: swipe on the board to move, tap the board or the Flip button to flip in place, or use the on-screen D-pad. Progress and settings stay in your browser; Settings in the top bar toggles sound effects, ambient audio, reduced motion and high contrast.',
   },
   'help.controls.replayHtml': {
-    zh: '结算页的「重放本局」会用同一颗种子与记录下来的操作逐步重现整局（也可在结算页按 <kbd>R</kbd> 进入）：<kbd>←</kbd> <kbd>→</kbd> 切换步骤，<kbd>Home</kbd> / <kbd>End</kbd> 跳到起点 / 终点，<kbd>Space</kbd> 播放 / 暂停，<kbd>Esc</kbd> 退出回放。回放只读，不影响存档。',
-    en: '"Replay run" on the result screen rebuilds the whole run from the same seed and recorded actions (or press <kbd>R</kbd> on the result screen): <kbd>←</kbd> <kbd>→</kbd> step through, <kbd>Home</kbd> / <kbd>End</kbd> jump to the start / end, <kbd>Space</kbd> plays / pauses, <kbd>Esc</kbd> exits replay. Replay is read-only and never touches your save.',
+    zh: '结算页的「重放本局」会用同一颗种子与记录下来的操作逐步重现整局（也可在结算页按 <kbd>R</kbd> 进入）：<kbd>←</kbd> <kbd>→</kbd> 切换步骤，<kbd>Home</kbd> / <kbd>End</kbd> 跳到起点 / 终点，<kbd>Space</kbd> 播放 / 暂停，速度按钮在 <kbd>1× / 2× / 4×</kbd> 间切换，<kbd>Esc</kbd> 退出回放。回放只读，不影响存档。',
+    en: '"Replay run" on the result screen rebuilds the whole run from the same seed and recorded actions (or press <kbd>R</kbd> on the result screen): <kbd>←</kbd> <kbd>→</kbd> step through, <kbd>Home</kbd> / <kbd>End</kbd> jump to the start / end, <kbd>Space</kbd> plays / pauses, the speed button cycles <kbd>1× / 2× / 4×</kbd>, <kbd>Esc</kbd> exits replay. Replay is read-only and never touches your save.',
   },
   'help.back': { zh: '← 返回', en: '← Back' },
 
@@ -611,6 +611,8 @@ const STRINGS = {
   'replay.pause': { zh: '暂停', en: 'Pause' },
   'replay.restart': { zh: '重播', en: 'Replay' },
   'replay.exit': { zh: '退出回放', en: 'Exit replay' },
+  'replay.speed': { zh: '速度 {speed}×', en: 'Speed {speed}×' },
+  'replay.aria.speed': { zh: '切换回放速度，当前 {speed} 倍', en: 'Change replay speed, currently {speed}×' },
   'replay.aria.play': { zh: '播放回放', en: 'Play replay' },
   'replay.aria.pause': { zh: '暂停回放', en: 'Pause replay' },
   'replay.aria.restart': { zh: '从头重播', en: 'Replay from start' },

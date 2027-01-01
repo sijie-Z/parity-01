@@ -364,6 +364,7 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#hud-steps')).toHaveText('0');
     await expect(page.locator('#hud-score')).toHaveText('0');
     await expect(page.locator('#replay-prev')).toBeDisabled();
+    await expect(page.locator('#replay-speed')).toHaveText('速度 1×');
     await expect(page.locator('#touch-controls')).toBeHidden();
     await expect(page.locator('#btn-exit')).toBeHidden();
 
@@ -404,6 +405,16 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#replay-next')).toBeDisabled();
     await expect(page.locator('#replay-toggle')).toHaveText('重播');
     expect(pausedCounter).not.toBe(`第 ${totalFrames} / ${totalFrames} 步`);
+
+    // Speed button cycles 1× → 2× → 4× → 1× without changing the current frame.
+    const beforeSpeed = await page.locator('#replay-counter').textContent();
+    await page.click('#replay-speed');
+    await expect(page.locator('#replay-speed')).toHaveText('速度 2×');
+    await expect(page.locator('#replay-counter')).toHaveText(beforeSpeed!);
+    await page.click('#replay-speed');
+    await expect(page.locator('#replay-speed')).toHaveText('速度 4×');
+    await page.click('#replay-speed');
+    await expect(page.locator('#replay-speed')).toHaveText('速度 1×');
 
     // Keyboard shortcuts keep working while the progress slider holds focus.
     await page.locator('#replay-scrub').focus();
@@ -1303,6 +1314,7 @@ test.describe('PARITY//01 language', () => {
     await expect(page.locator('#replay-next')).toHaveText('Next →');
     await expect(page.locator('#replay-exit')).toHaveText('Exit replay');
     await expect(page.locator('#replay-toggle')).toHaveText('Play');
+    await expect(page.locator('#replay-speed')).toHaveText('Speed 1×');
     await page.click('#replay-next');
     await expect(page.locator('#replay-counter')).toHaveText('Step 2 / 11');
     await expect(page.locator('#replay-label')).toHaveText('Move down · Sector 01');

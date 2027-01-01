@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { planFloorClear, planGameOver } from '../e2e/helpers';
 import { MODULES, rollModuleChoices } from '../src/core/modules';
-import { formatReplayFrame, replayRun, type ReplayFrame } from '../src/core/replay';
+import {
+  formatReplayFrame,
+  nextReplaySpeed,
+  REPLAY_SPEEDS,
+  replayRun,
+  replayStepMs,
+  type ReplayFrame,
+} from '../src/core/replay';
 import { advanceFloor, applyAction, createRun, getValidDirections } from '../src/core/rules';
 import type { ModuleId, RunState } from '../src/core/types';
 import { makeFloor, makeRun, play } from './helpers';
@@ -330,5 +337,15 @@ describe('formatReplayFrame', { timeout: 30_000 }, () => {
     const lost = loseOnFloorTwo('2026-12-22');
     const lostFrames = replayRun(lost);
     expect(formatReplayFrame(lostFrames.at(-1)!)).toMatch(/ · 信号中断$/);
+  });
+
+  it('computes playback delays and cycles through replay speeds', () => {
+    expect(REPLAY_SPEEDS).toEqual([1, 2, 4]);
+    expect(replayStepMs(1)).toBe(420);
+    expect(replayStepMs(2)).toBe(210);
+    expect(replayStepMs(4)).toBe(105);
+    expect(nextReplaySpeed(1)).toBe(2);
+    expect(nextReplaySpeed(2)).toBe(4);
+    expect(nextReplaySpeed(4)).toBe(1);
   });
 });
