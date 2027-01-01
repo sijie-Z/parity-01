@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2027-01-03
+
 ### Added
 
 - **读屏回合播报（路线图 C13）**：新增纯函数 `core/announce.ts`——`announceTurn(events, state, lang)` 把一回合的事件流整理成一句读屏文本（校验位 / 数据核 / 电容格得分、干扰区 / 故障体 / 哨兵三种伤害来源、缓冲核心吸收、按种类击破敌人、分裂体子体数量或湮灭、敌方攻击被抵消、传送、压力板联动、相位镜再翻转，附更新后的形态 / 剩余翻转 / 完整度 / 校验位状态行；阻挡与出口锁定交给板面提示，清层与致死回合省略状态行），`describeFloorEntry(state, module, lang)` 播报进入的教学层 / 扇区 / 试炼（含主题代码）与本次装配的模块。`enemyKilled` 事件新增 `kind: EnemyKind` 字段（由 `applyAction` 写入，渲染器与音效不读取）。`index.html` 新增 `#sr-announcer`（`role="status" aria-live="polite" aria-atomic="true"`，`.sr-only` 视觉隐藏），并移除每次移动都会改写的 `#next-card` 上的 `aria-live`；`App.beginRun` / `resumeRun` / `advance` 播报入场，`handleAction` 播报回合结果，`clearTimers` 清除待写播报。新增 `sr.*` 与 `unit.glitch / unit.glitchOne` 中英文文案；体积预算上调 JS 176 / 60 → 180 / 62 KB、单文件 280 / 80 → 288 / 82 KB。`tests/announce.test.ts` 新增 7 项（单元测试 250 → **257 项**）；E2E 新增「announces turn outcomes through a polite live region」（30 → **31 项**）；`play.html` 278.4 KB（体积预算 3/3 通过）。

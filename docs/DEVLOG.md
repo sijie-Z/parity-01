@@ -29,6 +29,29 @@
 
 - v0.10.0 已积累 D12、E9、A13、E10、B8 与 C13，可按 `docs/GIT_FLOW.md` 从 `release/v0.10.0` 发版；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；Dependabot 的 3 个升级 PR 处于 BEHIND 状态，可择机 rebase 合并。
 
+## 2027-01-03 · 发布 v0.10.0 — 成就进度、第八张试炼、余能回收与种子链接闭环
+
+### 做了什么
+
+- **版本与发布分支**：从 `origin/develop`（B8 合并提交 `792ca67`）切 `release/v0.10.0`（因另一会话在同一工作区进行 C13 未提交改动，发布在 `.scratch/wt-release-v0.10.0` 独立 worktree 完成），`npm version 0.10.0 --no-git-tag-version` 升级 `package.json` / `package-lock.json`；`CHANGELOG.md` 将 `[Unreleased]` 内容归入 `## [0.10.0] - 2027-01-03`（新增：B8 成就进度显示、E10 第八张试炼「棱镜回廊」、A13 新模块「余能回收」、E9 自由模式种子链接闭环；变更：D12 测试夹具与覆盖补强）；同步 `index.html` 页脚 `v0.10.0 · MIT License`、`docs/ARCHITECTURE.md` 适用版本、`CLAUDE.md` 版本行、`docs/ROADMAP.md` 的 v0.10.0 标题与汇总行、推荐顺序改为继续为 v0.11.0 收集；重新生成根目录 `play.html`（内嵌 v0.10.0 页脚）与 `dist/sw.js`。
+- **本版涵盖迭代**：D12 测试夹具与覆盖补强、E9 自由模式种子链接闭环、A13 新模块「余能回收」（清层未使用翻转 +30 分）、E10 第八张试炼「棱镜回廊」（跳签 25 步 / 6 相位镜 / 7 交替闸门）、B8 成就进度显示（4 项累计成就进度条）。
+- **文档**：`CHANGELOG.md`、`docs/ROADMAP.md`、`docs/DEVLOG.md`、`docs/ARCHITECTURE.md`、`CLAUDE.md`、`index.html`、`package.json`、`package-lock.json`、`play.html`。
+
+### 为什么这样做
+
+- v0.10.0 已积累五个已完成迭代（含新模块、新试炼、成就进度与测试补强），按 Git Flow 从 `release/v0.10.0` → `main` 发稳定版并打 `v0.10.0` 标签，触发 Release 附件与 GitHub Pages 部署；`develop` 保持集成分支不直接推送。
+
+### 验证记录
+
+- `npm run check`：格式、ESLint（零警告）、类型通过；22 个测试文件 / **250 项**单元测试全绿；覆盖率语句 94.74%、分支 90.89%、函数 97.12%、行 97.28%。
+- `npm run build && npm run size`：`play.html` 274.1 KB（gzip 74.3 KB）；`dist/sw.js` 8 项预缓存（hash `1778f35ebe`）；体积预算 3/3 通过——JS 170.4 / 52.3 KB（97% / 87%）、CSS 48.9 / 9.4 KB（87% / 78%）、单文件 274.1 / 74.3 KB（98% / 93%），累计 gzip 136.0 KB。
+- `npm run test:e2e`：**30 项**全部通过（1.5m）。
+- 核对 `play.html` 内嵌页脚为 `v0.10.0 · MIT License`；合并后在 `main` 打 `v0.10.0` 标签并核对 Release 附件与线上 Pages 页脚 / manifest / `sw.js`。
+
+### 下一步
+
+- 从 `main` 回合并到 `develop` 并同步；下一轮候选：D6 升级 TypeScript 7（仍被 `typescript-eslint` 阻塞）、Dependabot 升级 PR，以及新的玩法 / 体验迭代。
+
 ## 2027-01-03 · B8 成就进度显示 — 累计型成就带进度条与当前 / 目标计数
 
 ### 做了什么

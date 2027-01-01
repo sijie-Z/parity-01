@@ -12,6 +12,12 @@
   - 体积预算显式上调：JS 176 / 60 → 180 / 62 KB、单文件 280 / 80 → 288 / 82 KB（CSS 不变）。
   - 验收：`tests/announce.test.ts` 新增 7 项（单元测试 250 → **257 项**）；E2E 新增「announces turn outcomes through a polite live region」（30 → **31 项**）；浏览器实测 1280×800 与 390×844 中英文播报、撞墙静音、英文切换与干扰区命中文本正确，横向溢出 0、控制台零报错；`play.html` 278.4 KB（体积预算 3/3 通过：JS 97% / 86%、单文件 97% / 92%）；无可见界面变化，未刷新截图。
 
+- [x] 单元测试 257 项（含 C13 读屏播报 7 项）、Playwright E2E 31 项、覆盖率语句 94.89% / 分支 91.07% / 函数 97.20% / 行 97.36%，`play.html` 278.4 KB（体积预算 3/3 通过：JS 180/62 KB、单文件 288/82 KB）
+
+## v0.10.0 — 成就进度、第八张试炼、余能回收与种子链接闭环（2027-01-03 发布）
+
+- [x] 单元测试 250 项、Playwright E2E 30 项、覆盖率门槛维持 90/85/90/90，`play.html` 约 274 KB（体积预算 3/3 通过：JS 176/60 KB、单文件 280/80 KB）
+
 - [x] **B8 成就进度显示**（2027-01-03 完成）
   - `core/achievements.ts` 新增 `achievementProgress(id, progress)`：累计型成就 `hunter-20` / `streak-7` / `deep-free` / `trial-master` 返回 `{ current, target }`（超出阈值钳制、已解锁恒满格），其余单局型成就返回 `null`。
   - 标题页成就卡片 `renderAchievements` 为累计型成就追加 `.achievement-meter`（进度轨 + 等宽 `current / target`，未解锁蓝 / 已解锁出口绿），`aria-label` 与 `title` 追加「进度 current / target」（`title.achievements.progress` / `progressAria` 中英文）。
@@ -39,8 +45,6 @@
   - `tests/trials.test.ts` 新增「unlocks trial-master after clearing all seven trials under real rules」：7 张试炼逐张经真实规则规划通关并 `applyRunResult`，前 6 张不解锁、第 7 张后写入全部记录并解锁 `trial-master`。
   - 文档：`docs/ARCHITECTURE.md` / `README.md` 同步分裂体分裂格排除 `portal` 与 `shutter`（开启 / 关闭均不可落子）以及哨兵视线被关闭的联动闸门阻挡、开启的联动闸门不阻挡。
   - 验收：单元测试 245 → **247 项**（22 个文件），覆盖率语句 94.71%、分支 90.81%、函数 97.06%、行 97.26%；`npm run check`、`npm run build`、`npm run size` 3/3 通过，`play.html` 270.0 KB 不变（无运行时代码改动）；无界面变化，未重跑 E2E / 未刷新截图。
-
-- [x] 单元测试 257 项（含 C13 读屏播报 7 项）、Playwright E2E 31 项、覆盖率语句 94.89% / 分支 91.07% / 函数 97.20% / 行 97.36%，`play.html` 278.4 KB（体积预算 3/3 通过：JS 180/62 KB、单文件 288/82 KB）
 
 ## v0.9.0 — 相位镜、第七张试炼与体验打磨（2026-12-30 发布）
 
