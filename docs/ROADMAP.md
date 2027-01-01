@@ -4,7 +4,19 @@
 > 单个条目应能在一次 20–40 分钟的会话内完成；大功能先拆成小步再逐日推进。
 > 状态：`[x]` 已完成 · `[ ]` 待做 · `[~]` 进行中（若标记进行中，请在 DEVLOG 写明剩余步骤）。
 
+## v0.11.0 — 开发中
+
+- [x] **C13 读屏回合播报**（2027-01-01 完成）
+  - `core/announce.ts` 新增纯函数 `announceTurn(events, state, lang)`（本回合结果片段去重拼接 + 更新后的形态 / 下一次落点 / 剩余翻转 / 完整度 / 校验位状态行；`blocked` 与 `exitLocked` 回合交由 `#board-hint` 播报而返回空串；清层 / 致死回合只播报结果不附状态行；英文首字母大写与 `, ` / `. ` 标点）与 `describeFloorEntry(state, module, lang)`（进入教学层 / 扇区 NN / 试炼名 + 主题代码 + 本次装配模块）。
+  - `enemyKilled` 事件新增 `kind: EnemyKind`（`applyAction` 写入 `victim.kind`）；`index.html` 新增 `<div id="sr-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true">` 并移除 `#next-card` 的 `aria-live`；`App.announce()` 清空后延迟 30ms 写入以重读相同文本，`beginRun` / `resumeRun` / `advance` 播报入场、`handleAction` 播报回合，`clearTimers` 清除待写定时器；新增 `sr.*` 24 个文案键 + `unit.glitch / unit.glitchOne`。
+  - 体积预算显式上调：JS 176 / 60 → 180 / 62 KB、单文件 280 / 80 → 288 / 82 KB（CSS 不变）。
+  - 验收：`tests/announce.test.ts` 新增 7 项（单元测试 250 → **257 项**）；E2E 新增「announces turn outcomes through a polite live region」（30 → **31 项**）；浏览器实测 1280×800 与 390×844 中英文播报、撞墙静音、英文切换与干扰区命中文本正确，横向溢出 0、控制台零报错；`play.html` 278.4 KB（体积预算 3/3 通过：JS 97% / 86%、单文件 97% / 92%）；无可见界面变化，未刷新截图。
+
+- [x] 单元测试 257 项（含 C13 读屏播报 7 项）、Playwright E2E 31 项、覆盖率语句 94.89% / 分支 91.07% / 函数 97.20% / 行 97.36%，`play.html` 278.4 KB（体积预算 3/3 通过：JS 180/62 KB、单文件 288/82 KB）
+
 ## v0.10.0 — 成就进度、第八张试炼、余能回收与种子链接闭环（2027-01-03 发布）
+
+- [x] 单元测试 250 项、Playwright E2E 30 项、覆盖率门槛维持 90/85/90/90，`play.html` 约 274 KB（体积预算 3/3 通过：JS 176/60 KB、单文件 280/80 KB）
 
 - [x] **B8 成就进度显示**（2027-01-03 完成）
   - `core/achievements.ts` 新增 `achievementProgress(id, progress)`：累计型成就 `hunter-20` / `streak-7` / `deep-free` / `trial-master` 返回 `{ current, target }`（超出阈值钳制、已解锁恒满格），其余单局型成就返回 `null`。
@@ -33,8 +45,6 @@
   - `tests/trials.test.ts` 新增「unlocks trial-master after clearing all seven trials under real rules」：7 张试炼逐张经真实规则规划通关并 `applyRunResult`，前 6 张不解锁、第 7 张后写入全部记录并解锁 `trial-master`。
   - 文档：`docs/ARCHITECTURE.md` / `README.md` 同步分裂体分裂格排除 `portal` 与 `shutter`（开启 / 关闭均不可落子）以及哨兵视线被关闭的联动闸门阻挡、开启的联动闸门不阻挡。
   - 验收：单元测试 245 → **247 项**（22 个文件），覆盖率语句 94.71%、分支 90.81%、函数 97.06%、行 97.26%；`npm run check`、`npm run build`、`npm run size` 3/3 通过，`play.html` 270.0 KB 不变（无运行时代码改动）；无界面变化，未重跑 E2E / 未刷新截图。
-
-- [x] 单元测试 250 项、Playwright E2E 30 项、覆盖率门槛维持 90/85/90/90，`play.html` 约 274 KB（体积预算 3/3 通过：JS 176/60 KB、单文件 280/80 KB）
 
 ## v0.9.0 — 相位镜、第七张试炼与体验打磨（2026-12-30 发布）
 
@@ -386,9 +396,9 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **为 v0.11.0 挑选新的玩法 / 体验迭代** —— v0.10.0 已发布（D12 测试夹具与覆盖补强、E9 自由模式种子链接闭环、A13 余能回收模块、E10 第八张试炼「棱镜回廊」、B8 成就进度显示）；可继续新增规模合适的内聚条目（例如新图块 / 可访问性或交互细节打磨），并在实现前登记到下方候选列表
+1. **为 v0.11.0 挑选新的玩法 / 体验迭代** —— v0.10.0 已发布（D12、E9、A13、E10、B8）且 C13（读屏回合播报）已合入 `develop`；可继续新增规模合适的内聚条目（例如新图块 / 可访问性或交互细节打磨），并在实现前登记到下方候选列表
 2. **D6 升级 TypeScript 7** —— 仍被 `typescript-eslint` 阻塞（当前 8.76.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2），解除阻塞后再安排升级
-3. **评估发布 v0.11.0** —— 继续为 v0.11.0 收集迭代；D6（升级 TypeScript 7）解除阻塞后再安排升级
+3. **评估发布 v0.11.0** —— v0.10.0 已发布；C13 读屏播报可在 v0.11.0 中发布，或继续收集 1–2 个新迭代后按 `docs/GIT_FLOW.md` 从 `release/v0.11.0` 发版
 
 ## 明确不做
 

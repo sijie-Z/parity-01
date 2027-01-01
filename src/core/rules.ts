@@ -439,7 +439,13 @@ export function applyAction(state: RunState, action: Action): Transition {
             : victim.kind === 'splitter'
               ? splitterKillValueFor(next.modules)
               : killValueFor(next.modules);
-        events.push({ type: 'enemyKilled', enemyId: victim.id, pos: { ...to }, parity: victim.parity });
+        events.push({
+          type: 'enemyKilled',
+          enemyId: victim.id,
+          kind: victim.kind,
+          pos: { ...to },
+          parity: victim.parity,
+        });
         if (victim.kind === 'splitter') splitterOrigin = { ...to };
       }
     }

@@ -546,6 +546,63 @@ test.describe('PARITY//01 desktop flows', () => {
     await expect(page.locator('#screen-result')).toBeHidden();
   });
 
+  test('announces turn outcomes through a polite live region', async ({ page }) => {
+    // The NEXT card updates on every move, so it must not be a live region; the announcer carries events.
+    await page.goto('/');
+    await expect(page.locator('#next-card')).not.toHaveAttribute('aria-live', /.*/);
+    await expect(page.locator('#sr-announcer')).toHaveAttribute('aria-live', 'polite');
+    await expect(page.locator('#sr-announcer')).toHaveAttribute('role', 'status');
+
+    await page.click('#btn-daily');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect(page.locator('#sr-announcer')).toHaveText(
+      '进入闸门与干扰区 · SPACE。剩余翻转 3 次，完整度 4/4。',
+    );
+
+    // A blocked attempt stays with the board hint instead of repeating a status line.
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('#board-hint')).toHaveText('前面是墙');
+    await expect(page.locator('#sr-announcer')).toHaveText(
+      '进入闸门与干扰区 · SPACE。剩余翻转 3 次，完整度 4/4。',
+    );
+
+    // A plain move speaks the updated status line.
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('#sr-announcer')).toHaveText(
+      '当前形态 1，下一次落点 0，剩余翻转 3 次，完整度 4/4，校验位 0/2。',
+    );
+
+    // A resume snapshot lands a matching hazard: the damage source and new integrity are spoken.
+    const hazardFloor = buildFloorFromMap(['#######', '#Sy.aE#', '#.....#', '#....y#', '#######'], {
+      label: 'announce',
+      index: 1,
+    });
+    const snapshot = {
+      ...createRun({ mode: 'free', seed: 123 }),
+      floor: hazardFloor,
+      floorNumber: 1,
+      shardsAvailable: hazardFloor.shardsTotal,
+      motesAvailable: hazardFloor.motesTotal,
+    };
+    await page.addInitScript((state) => {
+      window.localStorage.setItem('parity01.run.v1', JSON.stringify(state));
+    }, snapshot);
+    await page.goto('/');
+    await page.click('#btn-resume');
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#sr-announcer')).toHaveText(
+      '干扰区命中 −1。当前形态 1，下一次落点 0，剩余翻转 3 次，完整度 3/4，校验位 0/1。',
+    );
+
+    // Switching language speaks the following turn in English.
+    await page.click('#lang-btn');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('#sr-announcer')).toHaveText(
+      'Parity 0, next landing 1, flips left 3, integrity 3/4, shards 0/1.',
+    );
+  });
+
   test('loads a shared seed from the URL and copies seed links', async ({ page }) => {
     await page.goto('/?seed=000003f');
     await expect(page.locator('#screen-title')).toBeVisible();
