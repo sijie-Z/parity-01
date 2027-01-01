@@ -2,6 +2,31 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2027-01-02 · C14 回放倍速切换 — 1× / 2× / 4× 与播放中即时重排
+
+### 做了什么
+
+- **核心（`src/core/replay.ts`）**：新增 `REPLAY_SPEEDS = [1, 2, 4]`、`ReplaySpeed` 类型、`replayStepMs(speed)`（基础 420ms 除以倍速，即 420 / 210 / 105 ms 每步）与 `nextReplaySpeed(speed)`（循环下一个倍速）纯函数；`App` 不再持有自己的 `REPLAY_STEP_MS` 常量。
+- **界面（`index.html` / `src/ui/app.ts` / `src/styles.css` / `src/content/strings.ts`）**：回放控制条 `#replay-actions` 新增 `#replay-speed`「速度 N×」按钮（`.replay-speed` 等宽加粗，`replay.speed` / `replay.aria.speed` 中英文文案）；`ReplaySession` 增加 `speed: ReplaySpeed`，`startReplay()` 初始为 1×；`cycleReplaySpeed()` 点击后更新倍速、调用 `updateReplayControls()` 刷新按钮文本与 aria-label，若正在播放则 `scheduleReplayTick()` 立即清除旧定时器并按新间隔重排下一步（保持当前帧与 `playing` 状态）；`updateReplayControls()` 在切语言 / 步进 / 暂停时也同步倍速按钮；帮助页 `help.controls.replayHtml` 中英文补充倍速说明。
+- **测试**：`tests/replay.test.ts` 新增「computes playback delays and cycles through replay speeds」（倍速数组、三档延迟、循环顺序），单元测试 258 → **259 项**；`e2e/game.desktop.spec.ts` 每日通关回放用例断言 `#replay-speed` 初始「速度 1×」、`1× → 2× → 4× → 1×` 循环且当前帧不变，英文回放用例断言 `Speed 1×`（31 项）。
+- **文档**：`README.md` 回放与操作段、`docs/ARCHITECTURE.md`（回放段、单元测试数与覆盖率）、`CHANGELOG.md` `[Unreleased]`、`docs/ROADMAP.md`（C14 勾选、推荐顺序更新）、`CLAUDE.md`。
+
+### 为什么这样做
+
+- 路线图推荐为 v0.11.0 继续挑选体验迭代。回放固定 420ms 每步，每日通关一局上百帧完整观看需 40 秒以上；倍速切换让玩家可以快进熟悉的长局、再降速看关键一手，是低成本高收益的体验补齐。
+- 间隔计算放在 `core/replay.ts` 纯函数里便于单测，UI 只负责按钮与定时器；播放中切换倍速不重置当前帧、不暂停，符合「调速」的直觉，也不会打断正在观察的粒子 / 音效序列。
+
+### 验证记录
+
+- `npm run format && npm run check`：格式、ESLint（零警告）、类型通过；23 个测试文件 / **259 项**单元测试全绿；覆盖率语句 94.91%、分支 91.07%、函数 97.23%、行 97.37%。
+- `npm run build && npm run size`：`play.html` 280.6 KB（gzip 75.8 KB）；`dist/sw.js` 8 项预缓存（hash `eadc74a79c`）；体积预算 3/3 通过——JS 175.9 / 53.7 KB（98% / 87%）、CSS 48.9 / 9.4 KB（87% / 79%）、单文件 280.6 / 75.8 KB（97% / 92%），累计 gzip 139.0 KB。JS 原始已达预算 98%。
+- `npm run test:e2e`：**31 项**全部通过（1.1m）。
+- 浏览器实测（生产预览，脚本 `.scratch/verify-c14.ts`，控制台零报错）：试炼 01 通关后进入回放，`#replay-speed` 初始「速度 1×」、aria-label「切换回放速度，当前 1 倍」；两次点击到「速度 4×」后按 `Space` 播放，帧从「第 1 / 11 步」推进到「第 2 / 11 步」；播放中再点倍速回到「速度 1×」，按钮仍为「暂停」（播放未中断）；切英文后为 `Speed 1×` / `Change replay speed, currently 1×`；1280×800 与 390×844 回放控制条 5 个按钮分两行显示、无横向溢出。截图见 `.scratch/c14-replay-desktop-zh.png`、`.scratch/c14-replay-desktop-en.png`、`.scratch/c14-replay-mobile-zh.png`；未刷新 `docs/screenshots/`。
+
+### 下一步
+
+- v0.11.0 已积累 C13、A14、C14；可继续挑选新迭代或按 `docs/GIT_FLOW.md` 从 `release/v0.11.0` 发版；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；Dependabot 的 3 个升级 PR 处于 BEHIND 状态，可择机 rebase 合并。
+
 ## 2027-01-04 · A14 新模块「共振器」— 击破敌人换本扇区翻转次数
 
 ### 做了什么

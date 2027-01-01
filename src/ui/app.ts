@@ -18,7 +18,14 @@ import { hintForState } from '../core/hint';
 import { floorClearBonusFor, formatModuleList, MODULES, rollModuleChoices } from '../core/modules';
 import { applyRunResult, type Progress, type SaveData, type Settings } from '../core/progress';
 import { dailyRating, floorRatings, formatGradeDetail } from '../core/rating';
-import { formatReplayFrame, replayRun, type ReplayFrame } from '../core/replay';
+import {
+  formatReplayFrame,
+  nextReplaySpeed,
+  replayRun,
+  replayStepMs,
+  type ReplayFrame,
+  type ReplaySpeed,
+} from '../core/replay';
 import { isResumable } from '../core/resume';
 import { parseSeedCode, randomSeed, seedToCode } from '../core/rng';
 import { advanceFloor, applyAction, createRun, flip } from '../core/rules';
@@ -49,10 +56,9 @@ interface ReplaySession {
   frames: ReplayFrame[];
   index: number;
   playing: boolean;
+  speed: ReplaySpeed;
   timer: number;
 }
-
-const REPLAY_STEP_MS = 420;
 
 /** Owns screen routing, run lifecycle, persistence, and UI glue. Rules stay in core/. */
 export class App {
@@ -126,6 +132,7 @@ export class App {
   private readonly replayPrev = byId<HTMLButtonElement>('replay-prev');
   private readonly replayNext = byId<HTMLButtonElement>('replay-next');
   private readonly replayToggle = byId<HTMLButtonElement>('replay-toggle');
+  private readonly replaySpeed = byId<HTMLButtonElement>('replay-speed');
   private readonly replayExit = byId<HTMLButtonElement>('replay-exit');
 
   private readonly clearOverlay = byId('clear-overlay');
@@ -260,6 +267,7 @@ export class App {
     this.replayPrev.addEventListener('click', () => this.stepReplay(-1));
     this.replayNext.addEventListener('click', () => this.stepReplay(1));
     this.replayToggle.addEventListener('click', () => this.toggleReplayPlayback());
+    this.replaySpeed.addEventListener('click', () => this.cycleReplaySpeed());
     this.replayExit.addEventListener('click', () => this.exitReplay());
     this.replayScrub.addEventListener('input', () => this.scrubReplay(Number(this.replayScrub.value)));
     byId<HTMLButtonElement>('btn-copy').addEventListener('click', () => {
@@ -1526,7 +1534,7 @@ export class App {
     this.clearTimers();
     this.stopReplay();
     const frames = replayRun(state);
-    this.replay = { frames, index: 0, playing: false, timer: 0 };
+    this.replay = { frames, index: 0, playing: false, speed: 1, timer: 0 };
     document.body.classList.add('replay-active');
     this.replayBar.hidden = false;
     this.touchControls.hidden = true;
@@ -1580,6 +1588,8 @@ export class App {
       'aria-label',
       t(lang, replay.playing ? 'replay.aria.pause' : atEnd ? 'replay.aria.restart' : 'replay.aria.play'),
     );
+    this.replaySpeed.textContent = t(lang, 'replay.speed', { speed: replay.speed });
+    this.replaySpeed.setAttribute('aria-label', t(lang, 'replay.aria.speed', { speed: replay.speed }));
   }
 
   private pauseReplay(): void {
@@ -1622,6 +1632,16 @@ export class App {
     this.scheduleReplayTick();
   }
 
+  private cycleReplaySpeed(): void {
+    const replay = this.replay;
+    if (!replay) return;
+    this.unlockAudio();
+    this.sfx.play('click');
+    replay.speed = nextReplaySpeed(replay.speed);
+    this.updateReplayControls();
+    if (replay.playing) this.scheduleReplayTick();
+  }
+
   private scheduleReplayTick(): void {
     const replay = this.replay;
     if (!replay?.playing) return;
@@ -1635,7 +1655,7 @@ export class App {
       this.showReplayFrame(replay.index + 1);
       if (replay.index >= replay.frames.length - 1) this.pauseReplay();
       else this.scheduleReplayTick();
-    }, REPLAY_STEP_MS);
+    }, replayStepMs(replay.speed));
   }
 
   private exitReplay(): void {

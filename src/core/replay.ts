@@ -65,6 +65,20 @@ export function replayRun(source: RunState): ReplayFrame[] {
 }
 
 /** Short caption for a replay frame, used by the replay control bar. */
+export const REPLAY_SPEEDS = [1, 2, 4] as const;
+export type ReplaySpeed = (typeof REPLAY_SPEEDS)[number];
+const BASE_STEP_MS = 420;
+
+/** Playback delay per frame for the selected speed; pure so the UI timing stays testable. */
+export function replayStepMs(speed: ReplaySpeed): number {
+  return BASE_STEP_MS / speed;
+}
+
+export function nextReplaySpeed(speed: ReplaySpeed): ReplaySpeed {
+  const index = REPLAY_SPEEDS.indexOf(speed);
+  return REPLAY_SPEEDS[(index + 1) % REPLAY_SPEEDS.length]!;
+}
+
 export function formatReplayFrame(frame: ReplayFrame, lang: Language = 'zh'): string {
   const trial = frame.state.mode === 'trial';
   if (frame.kind === 'start') {
