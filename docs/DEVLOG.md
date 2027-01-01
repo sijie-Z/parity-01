@@ -2,6 +2,33 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2027-01-01 · C13 读屏回合播报 — `#sr-announcer` 实时区域、`core/announce.ts` 与 `enemyKilled.kind`
+
+### 做了什么
+
+- **核心（`src/core/announce.ts`）**：新增纯函数 `announceTurn(events, state, lang)`——把一回合的事件流整理成一句读屏文本：先按事件顺序列出本回合结果（校验位 +50 剩 N、数据核 / 电容格 +N、干扰区 / 故障体 / 哨兵分别命中的伤害、缓冲核心吸收、击破故障体 / 哨兵 / 分裂体、分裂出 N 只故障体或「无处分裂，湮灭」、敌方攻击被抵消、传送、压力板联动、相位镜再翻转），再附上更新后的状态行（当前形态、下一次落点、剩余翻转、完整度、校验位）；重复的相同片段去重；`blocked` 与被板面提示接管且不造成任何结果的 `exitLocked` 回合返回空字符串（由 `#board-hint` 播报）；清层 / 致死的回合只播报本回合结果，不附状态行（清层弹层或结算页接管）。英文首字母大写、片段用 `, ` 连接、句末补句号。另新增 `describeFloorEntry(state, module, lang)`：开局 / 续玩 / 选完模块进入下一层时播报「进入{教学层 / 扇区 NN / 试炼名} · 主题代码[，模块名]。剩余翻转 N 次，完整度 a/b。」
+- **事件字段（`src/core/types.ts` / `src/core/rules.ts`）**：`enemyKilled` 事件新增 `kind: EnemyKind`，`applyAction` 击破时写入 `victim.kind`，供播报区分故障体 / 哨兵 / 分裂体；渲染器与音效不读取该字段，既有行为不变。
+- **界面（`index.html` / `src/ui/app.ts` / `src/content/strings.ts`）**：`index.html` 新增 `<div id="sr-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true">`，并移除 `#next-card` 的 `aria-live="polite"`（它每次移动都会改写当前 / 落点形态，会反复打断读屏）；`App.announce(message)` 先清空再延迟 30ms 写入，保证连续两次相同文本也会重读；`beginRun`、`resumeRun`（非清层快照）、`advance`（带本次装配的模块）调用 `describeFloorEntry`，`handleAction` 调用 `announceTurn`，`clearTimers()` 经 `clearAnnouncer()` 清除待写定时器与文本。新增 `sr.*` 文案键 24 个 + `unit.glitch / unit.glitchOne`（中英文）。
+- **体积预算（`scripts/size-budget.json`）**：为容纳播报文案显式上调 JS 176 / 60 KB → 180 / 62 KB、单文件 280 / 80 KB → 288 / 82 KB（CSS 不变）；当前 JS 174.6 / 53.3 KB（97% / 86%）、单文件 278.4 / 75.4 KB（97% / 92%）。
+- **测试**：新增 `tests/announce.test.ts` 7 项（纯移动与阻挡 / 锁定出口静音、校验位 / 数据核 / 电容格拾取、三类伤害来源与缓冲吸收、按种类击破与分裂体 2 / 1 / 0 只子体、传送 / 压力板 / 相位镜 / 抵消、清层与致死回合省略状态行、教学层 / 扇区 / 试炼 + 模块的入场播报，中英文）；`e2e/game.desktop.spec.ts` 新增「announces turn outcomes through a polite live region」（`#next-card` 无 `aria-live`、`#sr-announcer` 为 `role=status` `aria-live=polite`、开局入场播报、普通移动状态行、撞墙后保持上一次播报、续玩干扰区快照命中播报 `干扰区命中 −1…`、切换英文后下一回合播报英文）。
+- **文档**：`README.md`、`docs/ARCHITECTURE.md`、`CHANGELOG.md` `[Unreleased]`、`docs/ROADMAP.md`（新增 C13 并勾选、推荐顺序更新）、`CLAUDE.md`。
+
+### 为什么这样做
+
+- 路线图推荐为 v0.10.0 继续挑选新的体验 / 可访问性迭代。此前棋盘上的结果（校验位、数据核、伤害、击破、传送、联动）只存在于 Canvas 粒子和音效里，读屏用户听不到任何一回合发生了什么；而唯一与回合相关的实时区域 `#next-card` 每次行动都会改写文本，反复打断；`#board-hint` 只播报阻挡 / 出口提示。新增一个礼貌的 `#sr-announcer` 实时区域与纯函数播报器，把核心事件流翻译成一句可读的结果 + 状态，是真正的可访问性缺口修复。
+- 播报放在 `core/announce.ts` 纯函数里，便于单测覆盖全部事件类型与中英文，UI 只负责写入实时区域；阻挡 / 出口锁定交给已有的 `#board-hint` 播报，避免一次操作被读出两遍；空结果时仍读状态行，让视障玩家每步都知道新的形态与剩余翻转。
+
+### 验证记录
+
+- `npm run format && npm run check`：格式、ESLint（零警告）、类型通过；23 个测试文件 / **257 项**单元测试全绿；覆盖率语句 94.89%、分支 91.07%、函数 97.20%、行 97.36%。
+- `npm run build && npm run size`：`play.html` 278.4 KB（gzip 75.4 KB）；`dist/sw.js` 8 项预缓存（hash `7b31f679b5`）；体积预算 3/3 通过——JS 174.6 / 53.3 KB（97% / 86%）、CSS 48.9 / 9.4 KB（87% / 78%）、单文件 278.4 / 75.4 KB（97% / 92%），累计 gzip 138.1 KB。
+- `npm run test:e2e`：**31 项**全部通过（2.9m），含新增的实时区域用例。
+- 浏览器实测（生产预览 4193，脚本 `.scratch/verify-c13.ts`，控制台零报错）：1280×800 中文开局播报「进入闸门与干扰区 · SPACE。剩余翻转 3 次，完整度 4/4。」，按每日规划器走 8 步依次读到状态行与「校验位 +50，剩 1。当前形态 1，…校验位 1/2。」；撞墙后播报文本不变；切英文后下一回合读英文状态行；`#sr-announcer` 为 1×1 裁剪、`role=status` `aria-live=polite` `aria-atomic=true`；`#next-card` 无 `aria-live`；干扰区续玩快照第一步读「干扰区命中 −1。当前形态 1，下一次落点 0，剩余翻转 3 次，完整度 3/4，校验位 0/1。」；390×844 触屏方向键 / 翻转按钮播报与英文切换正常，横向溢出 0。无可见界面变化，未刷新截图。
+
+### 下一步
+
+- v0.10.0 已积累 D12、E9、A13、E10、B8 与 C13，可按 `docs/GIT_FLOW.md` 从 `release/v0.10.0` 发版；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；Dependabot 的 3 个升级 PR 处于 BEHIND 状态，可择机 rebase 合并。
+
 ## 2027-01-03 · B8 成就进度显示 — 累计型成就带进度条与当前 / 目标计数
 
 ### 做了什么

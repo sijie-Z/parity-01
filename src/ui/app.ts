@@ -11,6 +11,7 @@ import {
   type StringKey,
 } from '../content/strings';
 import { ACHIEVEMENTS, achievementById, achievementProgress, type AchievementId } from '../core/achievements';
+import { announceTurn, describeFloorEntry } from '../core/announce';
 import { BALANCE } from '../core/balance';
 import { activeStreak, dailyCalendar, formatDayLabel, formatMonthDay, localDayKey } from '../core/daily';
 import { hintForState } from '../core/hint';
@@ -147,12 +148,14 @@ export class App {
   private readonly touchControls = byId('touch-controls');
   private readonly waitButton = this.touchControls.querySelector<HTMLButtonElement>('[data-action="wait"]');
   private readonly toast = byId('toast');
+  private readonly announcer = byId('sr-announcer');
   private readonly confirmDialog = byId<HTMLDialogElement>('confirm-dialog');
   private readonly board = byId('board');
 
   private pendingResultTimer = 0;
   private bannerTimer = 0;
   private hintTimer = 0;
+  private announceTimer = 0;
   private hintBanner: { key: StringKey; tone: 'warn' | 'info'; sticky: boolean } | null = null;
   private toastTimer = 0;
   private copyTimer = 0;
@@ -810,6 +813,7 @@ export class App {
       );
     } else {
       this.showFloorBanner();
+      this.announce(describeFloorEntry(saved, null, this.language));
     }
   }
 
@@ -906,6 +910,7 @@ export class App {
     this.renderer.attach(state);
     this.updateGameUi();
     this.showFloorBanner();
+    this.announce(describeFloorEntry(state, null, this.language));
     this.blurActive();
   }
 
@@ -928,6 +933,7 @@ export class App {
     this.updateGameUi();
     this.hideHint();
     this.processUiEvents(events, state);
+    this.announce(announceTurn(events, state, this.language));
   }
 
   private processUiEvents(events: readonly GameEvent[], state: RunState): void {
@@ -1136,6 +1142,8 @@ export class App {
     }
     this.hideHint();
     this.showFloorBanner();
+    const equipped = state.modules.length > previous.modules.length ? state.modules.at(-1) : undefined;
+    this.announce(describeFloorEntry(state, equipped ?? null, this.language));
   }
 
   private scheduleResult(): void {
@@ -1837,6 +1845,23 @@ export class App {
     this.hintNote.hidden = true;
   }
 
+  /** Writes a sentence into the polite live region; an empty message is ignored. */
+  private announce(message: string): void {
+    if (!message) return;
+    window.clearTimeout(this.announceTimer);
+    this.announcer.textContent = '';
+    this.announceTimer = window.setTimeout(() => {
+      this.announcer.textContent = message;
+      this.announceTimer = 0;
+    }, 30);
+  }
+
+  private clearAnnouncer(): void {
+    window.clearTimeout(this.announceTimer);
+    this.announceTimer = 0;
+    this.announcer.textContent = '';
+  }
+
   private showToast(text: string): void {
     this.toast.textContent = text;
     this.toast.classList.add('show');
@@ -1865,6 +1890,7 @@ export class App {
     window.clearTimeout(this.bannerTimer);
     this.hideToast();
     this.hideHint();
+    this.clearAnnouncer();
     window.clearTimeout(this.copyTimer);
     this.pendingResultTimer = 0;
     this.bannerTimer = 0;

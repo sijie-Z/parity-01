@@ -152,7 +152,7 @@ export type GameEvent =
   | { type: 'exitOpen' }
   | { type: 'hurt'; pos: Pos; amount: number; source: DamageSource; remaining: number }
   | { type: 'absorbed'; pos: Pos; source: DamageSource }
-  | { type: 'enemyKilled'; enemyId: number; pos: Pos; parity: Parity }
+  | { type: 'enemyKilled'; enemyId: number; kind: EnemyKind; pos: Pos; parity: Parity }
   | { type: 'enemiesSpawned'; from: Pos; spawned: SpawnedEnemy[] }
   | { type: 'enemyFizzle'; enemyId: number; pos: Pos }
   | { type: 'enemyMove'; enemyId: number; from: Pos; to: Pos }
