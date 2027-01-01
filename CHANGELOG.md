@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2027-01-03
+
 ### Added
 
 - **成就进度显示（路线图 B8）**：`core/achievements.ts` 新增纯函数 `achievementProgress(id, progress)`，对 4 项累计型成就返回 `{ current, target }`（`hunter-20` 累计击破 / 20、`streak-7` 连续完成天数 / 7、`deep-free` 自由模式最高扇区 / 7、`trial-master` 已通关试炼数 / 8，超出阈值钳制到目标值、已解锁恒为满格），单局型成就返回 `null`。标题页成就卡片 `renderAchievements` 在累计型成就底部追加 `.achievement-meter`（进度轨 + 等宽 `current / target`，未解锁蓝色、已解锁出口绿），并把 `进度 current / target` 并入每项的 `aria-label` / `title`；`strings.ts` 新增 `title.achievements.progress` / `progressAria` 中英文。`tests/achievements.test.ts` 新增「reports numeric progress for threshold achievements and null for binary ones」（单元测试 249 → **250 项**）；E2E 每日通关用例补充成就进度条断言（`streak-7` 为 `1 / 7` 且填充 `14%`、`hunter-20` 与存活计数一致、单局成就无进度条；30 项）；`play.html` 274.1 KB（体积预算 3/3 通过）。
