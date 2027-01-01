@@ -6,6 +6,11 @@
 
 ## v0.11.0 — 开发中
 
+- [x] **A14 新模块「共振器」**（2027-01-04 完成）
+  - `ModuleId` 新增 `'resonator'`（共振器 / Resonator，`△`），`BALANCE.modules.resonatorFlipBonus = 1`，新增纯函数 `resonatorFlipsFor(modules)`（同类叠加）；`applyAction` 击破分支执行 `player.flips += resonatorFlipsFor(next.modules)`，三类敌人均生效，非击破行动不触发；模块池 8 选 3，旧存档 / 续玩 / 回放兼容。
+  - 帮助页模块列表与 `help.modules.resonator.*` 中英文新增第 8 项。
+  - 验收：`tests/modules.test.ts` / `tests/rules.test.ts` 新增用例、`tests/replay.test.ts` 模块清单补全（单元测试 258 项）、E2E 帮助页断言 8 个模块与共振器文案（31 项）；浏览器实测 1280×800 与 390×844 中英文帮助页 8 项无溢出、自由回路选到共振器后 HUD 显示正常、控制台零报错；`play.html` 279.4 KB（体积预算 3/3 通过）；未刷新截图。
+
 - [x] **C13 读屏回合播报**（2027-01-01 完成）
   - `core/announce.ts` 新增纯函数 `announceTurn(events, state, lang)`（本回合结果片段去重拼接 + 更新后的形态 / 下一次落点 / 剩余翻转 / 完整度 / 校验位状态行；`blocked` 与 `exitLocked` 回合交由 `#board-hint` 播报而返回空串；清层 / 致死回合只播报结果不附状态行；英文首字母大写与 `, ` / `. ` 标点）与 `describeFloorEntry(state, module, lang)`（进入教学层 / 扇区 NN / 试炼名 + 主题代码 + 本次装配模块）。
   - `enemyKilled` 事件新增 `kind: EnemyKind`（`applyAction` 写入 `victim.kind`）；`index.html` 新增 `<div id="sr-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true">` 并移除 `#next-card` 的 `aria-live`；`App.announce()` 清空后延迟 30ms 写入以重读相同文本，`beginRun` / `resumeRun` / `advance` 播报入场、`handleAction` 播报回合，`clearTimers` 清除待写定时器；新增 `sr.*` 24 个文案键 + `unit.glitch / unit.glitchOne`。
@@ -396,7 +401,7 @@
 
 ## 推荐顺序（接下来 5 天）
 
-1. **为 v0.11.0 挑选新的玩法 / 体验迭代** —— v0.10.0 已发布（D12、E9、A13、E10、B8）且 C13（读屏回合播报）已合入 `develop`；可继续新增规模合适的内聚条目（例如新图块 / 可访问性或交互细节打磨），并在实现前登记到下方候选列表
+1. **为 v0.11.0 挑选新的玩法 / 体验迭代** —— C13（读屏回合播报）与 A14（共振器模块）已完成；可继续新增规模合适的内聚条目（例如新图块 / 可访问性或交互细节打磨），并在实现前登记到下方候选列表
 2. **D6 升级 TypeScript 7** —— 仍被 `typescript-eslint` 阻塞（当前 8.76.0 的 peer 为 `typescript >=4.8.4 <6.1.0`，TypeScript 最新为 7.1.2），解除阻塞后再安排升级
 3. **评估发布 v0.11.0** —— v0.10.0 已发布；C13 读屏播报可在 v0.11.0 中发布，或继续收集 1–2 个新迭代后按 `docs/GIT_FLOW.md` 从 `release/v0.11.0` 发版
 

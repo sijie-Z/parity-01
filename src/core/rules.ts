@@ -9,6 +9,7 @@ import {
   maxIntegrityFor,
   moteValueFor,
   overclockFlipsFor,
+  resonatorFlipsFor,
   rollModuleChoices,
   sentinelKillValueFor,
   splitterKillValueFor,
@@ -439,6 +440,7 @@ export function applyAction(state: RunState, action: Action): Transition {
             : victim.kind === 'splitter'
               ? splitterKillValueFor(next.modules)
               : killValueFor(next.modules);
+        player.flips += resonatorFlipsFor(next.modules);
         events.push({
           type: 'enemyKilled',
           enemyId: victim.id,

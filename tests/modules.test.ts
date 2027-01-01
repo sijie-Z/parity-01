@@ -13,6 +13,7 @@ import {
   MODULES,
   moteValueFor,
   overclockFlipsFor,
+  resonatorFlipsFor,
   rollModuleChoices,
   startFlipsFor,
 } from '../src/core/modules';
@@ -60,6 +61,7 @@ describe('module metadata and effects', () => {
       '缓冲核心',
       '超频线圈',
       '余能回收',
+      '共振器',
     ]);
     for (const id of MODULE_IDS) {
       expect(MODULES[id].id).toBe(id);
@@ -78,6 +80,7 @@ describe('module metadata and effects', () => {
     expect(sentinelKillValueFor([])).toBe(BALANCE.score.sentinelKill);
     expect(splitterKillValueFor([])).toBe(BALANCE.score.splitterKill);
     expect(overclockFlipsFor([])).toBe(0);
+    expect(resonatorFlipsFor([])).toBe(0);
     expect(salvageBonusFor([], 3)).toBe(0);
     expect(salvageBonusFor(['salvage'], 0)).toBe(0);
     expect(salvageBonusFor(['salvage'], -2)).toBe(0);
@@ -103,6 +106,8 @@ describe('module metadata and effects', () => {
       'overclock',
       'salvage',
       'salvage',
+      'resonator',
+      'resonator',
     ];
     expect(maxIntegrityFor(modules)).toBe(BALANCE.maxIntegrity + 2);
     expect(startFlipsFor(modules)).toBe(BALANCE.startFlips + 1);
@@ -111,6 +116,7 @@ describe('module metadata and effects', () => {
     expect(sentinelKillValueFor(modules)).toBe(BALANCE.score.sentinelKill + 40);
     expect(splitterKillValueFor(modules)).toBe(BALANCE.score.splitterKill + 40);
     expect(overclockFlipsFor(modules)).toBe(2);
+    expect(resonatorFlipsFor(modules)).toBe(2);
     expect(salvageBonusFor(modules, 2)).toBe(2 * 2 * BALANCE.modules.salvageFlipBonus);
   });
 
@@ -127,5 +133,7 @@ describe('module metadata and effects', () => {
     expect(formatModuleList(['overclock'], 'en')).toBe('Overclock Coil');
     expect(formatModuleList(['salvage', 'salvage'])).toBe('余能回收 ×2');
     expect(formatModuleList(['salvage'], 'en')).toBe('Salvage Cell');
+    expect(formatModuleList(['resonator', 'resonator'])).toBe('共振器 ×2');
+    expect(formatModuleList(['resonator'], 'en')).toBe('Resonator');
   });
 });

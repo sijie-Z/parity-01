@@ -14,6 +14,7 @@ const ALL_MODULES: readonly ModuleId[] = [
   'buffer',
   'overclock',
   'salvage',
+  'resonator',
 ];
 
 /** Clears the current floor with the enemy-aware A* planner used by the browser tests. */

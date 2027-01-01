@@ -2,6 +2,31 @@
 
 > 每次迭代追加一条（新条目放在最上方），记录：做了什么、为什么这样做、怎么验证的、下一步。
 
+## 2027-01-04 · A14 新模块「共振器」— 击破敌人换本扇区翻转次数
+
+### 做了什么
+
+- **核心（`src/core/types.ts` / `balance.ts` / `modules.ts` / `rules.ts`）**：`ModuleId` 新增 `'resonator'`，`MODULE_IDS` 末尾加入 `'resonator'`，`MODULES.resonator` 定义「共振器 / Resonator」、字形 `△`、中英文描述「每击破一个敌人，本扇区翻转次数 +1 / +1 flip each time an enemy is destroyed this sector」；`BALANCE.modules.resonatorFlipBonus = 1`，新增纯函数 `resonatorFlipsFor(modules) = 数量 × resonatorFlipBonus`（同类叠加）。`applyAction` 击破分支在计分后执行 `player.flips += resonatorFlipsFor(next.modules)`，故障体 / 哨兵 / 分裂体三类击破均触发，非击破行动不触发。
+- **界面（`src/content/strings.ts` / `index.html`）**：帮助页「强化模块」列表新增第 8 项（`△` 共振器 + 说明），`strings.ts` 新增 `help.modules.resonator.title / desc` 中英文，`index.html` 静态回退同步。模块三选一与 HUD / 结算 / 分享列表均从 `MODULES` 自动渲染，无需额外 UI 分支。
+- **测试**：`tests/modules.test.ts` 名册加入「共振器」、`resonatorFlipsFor` 零 / 叠加与中英文展示断言；`tests/rules.test.ts` 新增「grants extra flips when destroying enemies with resonator」（`#Sh.h.#` 击破两只故障体：无模块 3→2、1 枚 3→4、2 枚 3→6、之后原地翻转不增）；`tests/replay.test.ts` 模块清单补全（单元测试 257 → **258 项**）；`e2e/game.desktop.spec.ts` 帮助页用例 `.glyph-module` 7 → 8 并核对共振器标题 / 说明（31 项）。
+- **文档**：`README.md` 模块表、`docs/ARCHITECTURE.md`（`ModuleId`、模块效果段、测试说明、单元数 258 与覆盖率）、`CHANGELOG.md` `[Unreleased]`、`docs/ROADMAP.md`（A14 勾选、推荐顺序更新）、`CLAUDE.md`。
+
+### 为什么这样做
+
+- 路线图推荐为 v0.11.0 继续挑选新的玩法迭代。现有模块里「脉冲电容 / 超频线圈」增加翻转供给、「余能回收」把剩余翻转换成分、「猎手协议」把击破换成分，但「主动击破敌人」本身还没有翻转回报；共振器把战斗与翻转资源连起来，让玩家在「绕开敌人省血」与「击破敌人补翻转（再叠余能回收换分）」之间做取舍，并给猎手协议 / 超频线圈提供组合空间。
+- 不改 `RunState` 与求解器：击破加分在已经纯函数化的 `applyAction` 击破分支内完成，续玩快照、回放与分享全部自动兼容，生成器质量红线不受影响。
+
+### 验证记录
+
+- `npm run format && npm run check`：格式、ESLint（零警告）、类型通过；23 个测试文件 / **258 项**单元测试全绿；覆盖率语句 94.89%、分支 91.07%、函数 97.21%、行 97.37%。
+- `npm run build && npm run size`：`play.html` 279.4 KB（gzip 75.5 KB）；`dist/sw.js` 8 项预缓存（hash `8aae6d3744`）；体积预算 3/3 通过——JS 175.1 / 53.5 KB（97% / 86%）、CSS 48.9 / 9.4 KB（87% / 78%）、单文件 279.4 / 75.5 KB（97% / 92%），累计 gzip 138.4 KB。
+- `npm run test:e2e`：**31 项**全部通过（1.2m）。
+- 浏览器实测（生产预览，脚本 `.scratch/verify-a14.ts`，控制台零报错）：1280×800 与 390×844 中英文帮助页「强化模块」8 项，末项「△ 共振器 / 每击破一个敌人，本扇区翻转次数 +1。」与 `Resonator / +1 flip each time an enemy is destroyed this sector.`；自由回路种子 1 的第 1 扇区三选一为 `pulse / resonator / greedy`，选择共振器后 HUD 模块行显示「共振器」、第 2 扇区开局翻转 3，横向溢出 0。截图见 `.scratch/a14-help-desktop-zh.png`、`.scratch/a14-help-desktop-en.png`、`.scratch/a14-help-mobile-zh.png`（帮助页模块区不在 `docs/screenshots/` 既有取景内，未刷新截图）。
+
+### 下一步
+
+- v0.11.0 已积累 C13、A14；可继续挑选新迭代或按 `docs/GIT_FLOW.md` 从 `release/v0.11.0` 发版；D6（TypeScript 7）仍被 `typescript-eslint` 阻塞；Dependabot 的 3 个升级 PR 处于 BEHIND 状态，可择机 rebase 合并。
+
 ## 2027-01-01 · C13 读屏回合播报 — `#sr-announcer` 实时区域、`core/announce.ts` 与 `enemyKilled.kind`
 
 ### 做了什么

@@ -9,7 +9,7 @@ import {
   hasLineOfSight,
   previewMove,
 } from '../src/core/rules';
-import type { ModuleId, RunState } from '../src/core/types';
+import type { Action, ModuleId, RunState } from '../src/core/types';
 import { makeFloor, makeRun, play } from './helpers';
 
 describe('movement and parity', () => {
@@ -494,6 +494,26 @@ describe('inter-floor modules', () => {
 
     const revisit = play(single.state, ['left']);
     expect(revisit.state.floor.player.flips).toBe(BALANCE.startFlips + 2);
+  });
+
+  it('grants extra flips when destroying enemies with resonator', () => {
+    // Wait between the two parity-1 glitches so the second one cannot close in and attack.
+    const floor = makeFloor(['#######', '#Sh.h.#', '#######']);
+    const actions: Action[] = ['right', 'wait', 'right'];
+    const plain = play(makeRun(floor), actions);
+    expect(plain.state.kills).toBe(2);
+    expect(plain.state.floor.player.flips).toBe(BALANCE.startFlips - 1);
+
+    const single = play(makeRun(floor, { modules: ['resonator'] }), actions);
+    expect(single.state.kills).toBe(2);
+    expect(single.state.floor.player.flips).toBe(BALANCE.startFlips + 1);
+
+    const stacked = play(makeRun(floor, { modules: ['resonator', 'resonator'] }), actions);
+    expect(stacked.state.floor.player.flips).toBe(BALANCE.startFlips + 3);
+
+    // Non-kill moves do not grant flips.
+    const afterKills = play(single.state, ['wait']);
+    expect(afterKills.state.floor.player.flips).toBe(BALANCE.startFlips);
   });
 
   it('converts unused flips into bonus points on floor clear with salvage cell', () => {

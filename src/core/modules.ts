@@ -20,6 +20,7 @@ export const MODULE_IDS: readonly ModuleId[] = [
   'buffer',
   'overclock',
   'salvage',
+  'resonator',
 ];
 
 export const MODULES: Record<ModuleId, ModuleDef> = {
@@ -79,6 +80,14 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     description: '清层时每点未使用的翻转 +30 分',
     descriptionEn: '+30 points per unused flip when a sector is cleared',
   },
+  resonator: {
+    id: 'resonator',
+    name: '共振器',
+    nameEn: 'Resonator',
+    glyph: '△',
+    description: '每击破一个敌人，本扇区翻转次数 +1',
+    descriptionEn: '+1 flip each time an enemy is destroyed this sector',
+  },
 };
 
 /** Deterministic three-way offer for the reward shown after clearing `floorNumber`. */
@@ -121,6 +130,10 @@ export function splitterKillValueFor(modules: readonly ModuleId[]): number {
 
 export function overclockFlipsFor(modules: readonly ModuleId[]): number {
   return countModule(modules, 'overclock') * BALANCE.modules.overclockFlipBonus;
+}
+
+export function resonatorFlipsFor(modules: readonly ModuleId[]): number {
+  return countModule(modules, 'resonator') * BALANCE.modules.resonatorFlipBonus;
 }
 
 /** Unused in-place flips carried into the floor-clear bonus by each Salvage Cell. */
