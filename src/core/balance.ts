@@ -25,6 +25,7 @@ export const BALANCE = {
     bufferDamageReduction: 1,
     overclockFlipBonus: 1,
     salvageFlipBonus: 30,
+    resonatorFlipBonus: 1,
   },
   rating: {
     baseStepsPerFloor: 20,

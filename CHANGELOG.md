@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **新模块「共振器」（路线图 A14）**：新增第八种强化模块 `resonator`（共振器 / Resonator，`△`）：每击破一个敌人，本扇区翻转次数 +1（`BALANCE.modules.resonatorFlipBonus = 1`），故障体 / 哨兵 / 分裂体均生效，同类可叠加（2 枚每击破 +2 翻转），非击破行动不触发；新增纯函数 `resonatorFlipsFor(modules)`，规则层 `applyAction` 击破分支调用，`MODULE_IDS` / `MODULES` 与层间三选一（8 选 3）自动包含，旧存档 / 续玩 / 回放兼容，求解器与生成器仍按基础数值校验可解性。帮助页模块列表与 `help.modules.resonator.title / desc` 中英文新增第 8 项；`tests/modules.test.ts` 新增名册 / 叠加 / 展示断言、`tests/rules.test.ts` 新增「grants extra flips when destroying enemies with resonator」（击破 2 敌：无模块 2 翻转、1 枚 +2、2 枚 +4、原地翻转不触发）、`tests/replay.test.ts` 模块清单补全（单元测试 257 → **258 项**）；E2E 帮助页断言 8 个模块与共振器标题 / 说明（31 项）；`play.html` 279.4 KB（体积预算 3/3 通过）。
+
 ## [0.10.0] - 2027-01-03
 
 ### Added

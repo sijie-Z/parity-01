@@ -279,6 +279,11 @@ const STRINGS = {
     zh: '清层时每点未使用的翻转 +30 分。',
     en: '+30 points per unused flip when a sector is cleared.',
   },
+  'help.modules.resonator.title': { zh: '共振器', en: 'Resonator' },
+  'help.modules.resonator.desc': {
+    zh: '每击破一个敌人，本扇区翻转次数 +1。',
+    en: '+1 flip each time an enemy is destroyed this sector.',
+  },
 
   'help.controls.title': { zh: '操作', en: 'Controls' },
   'help.controls.keysHtml': {
